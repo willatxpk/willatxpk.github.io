@@ -16,10 +16,13 @@
   const SKIN = "#f1d2b4", SKIN2 = "#d9ad88", GOLD = "url(#gold)", INK = "#1a1020";
 
   // ---------------------------------------------------------------- tiny SVG helpers
+  // Stained glass: every filled shape in a scene gets a dark lead line (CSS in DEFS), except tiny ones.
+  const NL = (small, e) => small && !/stroke=/.test(e) ? e + ' stroke="none"' : e;
   const P = (d, fill, x = "") => `<path d="${d}" fill="${fill}" ${x}/>`;
-  const C = (x, y, r, fill, e = "") => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}" ${e}/>`;
-  const E = (x, y, rx, ry, fill, e = "") => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" ${e}/>`;
-  const R = (x, y, w, h, fill, e = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${e}/>`;
+  const C = (x, y, r, fill, e = "") => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}" ${NL(r < 2.2, e)}/>`;
+  const E = (x, y, rx, ry, fill, e = "") => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" ${NL(rx < 2.2 || ry < 1.6, e)}/>`;
+  const R = (x, y, w, h, fill, e = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${NL(w < 2.6 || h < 2.6, e)}/>`;
+  const LEAD = "#17110c";
   const L = (x1, y1, x2, y2, s, w, e = "") => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${e}/>`;
   const G = (t, inner, e = "") => `<g transform="${t}" ${e}>${inner}</g>`;
   const S = (c, w) => `stroke="${c}" stroke-width="${w}"`;
@@ -54,13 +57,27 @@
   const lemn = (cx, cy, w, c, sw = 1.8) => `<path d="M${cx},${cy} C${cx + w * .35},${cy - w * .45} ${cx + w},${cy - w * .45} ${cx + w},${cy} S${cx + w * .35},${cy + w * .45} ${cx},${cy} S${cx - w},${cy + w * .45} ${cx - w},${cy} S${cx - w * .35},${cy - w * .45} ${cx},${cy}Z" fill="none" ${S(c, sw)}/>`;
 
   // ---------------------------------------------------------------- landscape pieces
-  const sky = k => R(0, 0, 200, 300, `url(#sky-${k})`);
+  let curR = Math.random; // the current card's generator, so its panes are the same every time
+  function panes(top = 40, bottom = 290, cols = 5, rows = 8) {
+    const r = curR, x0 = 12, x1 = 188, pts = [];
+    for (let j = 0; j <= rows; j++) { pts.push([]); for (let i = 0; i <= cols; i++) { const ex = i === 0 || i === cols, ey = j === 0 || j === rows; pts[j].push([x0 + (x1 - x0) * i / cols + (ex ? 0 : (r() - .5) * 22), top + (bottom - top) * j / rows + (ey ? 0 : (r() - .5) * 20)]); } }
+    const tint = () => r() < .5 ? `rgba(255,250,235,${f(.05 + r() * .16)})` : `rgba(10,0,30,${f(.05 + r() * .2)})`;
+    const poly = (ps) => `<path d="M${ps.map(([a, b]) => f(a) + "," + f(b)).join("L")}Z" fill="${tint()}" stroke="${LEAD}" stroke-width="1" stroke-linejoin="round"/>`;
+    let s = "";
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i];
+      if (r() < .45) s += r() < .5 ? poly([a, b, c]) + poly([a, c, d]) : poly([a, b, d]) + poly([b, c, d]);
+      else s += poly([a, b, c, d]);
+    }
+    return s;
+  }
+  const sky = k => R(0, 0, 200, 300, `url(#sky-${k})`, 'stroke="none"') + panes();
   function glow(x, y, r, k = "w", o = 1) { return C(x, y, r, `url(#glow-${k})`, o < 1 ? `opacity="${o}"` : ""); }
   function stars(r, n, y0 = 52, y1 = 170, c = "#fff6d8") {
     let s = "";
     for (let i = 0; i < n; i++) {
       const x = 22 + r() * 156, y = y0 + r() * (y1 - y0), z = r();
-      s += z > .9 ? P(starPath(x, y, 3.2, .8, 4), c) : C(x, y, .4 + z * .9, c, `opacity="${f(.4 + z * .6)}"`);
+      s += z > .9 ? P(starPath(x, y, 3.2, .8, 4), c, 'stroke="none"') : C(x, y, .4 + z * .9, c, `opacity="${f(.4 + z * .6)}"`);
     }
     return s;
   }
@@ -90,6 +107,7 @@
   }
   function sea(y, fill = "url(#sea)", r = null) {
     let s = R(0, y, 200, 300 - y, fill);
+    for (let i = 1; i <= 3; i++) { const yy = y + i * 11; s += `<path d="M0,${yy} Q50,${yy - 4} 100,${yy} T200,${yy}" fill="none" stroke="${LEAD}" stroke-width=".9"/>`; }
     for (let i = 0; i < 6; i++) { const yy = y + 5 + i * 7, o = r ? r() * 20 : i * 13; s += `<path d="M${f(10 + o)},${yy} q6,-3 12,0 t12,0 M${f(90 + o)},${yy + 2} q6,-3 12,0 t12,0" fill="none" ${S("#d8f0ff", .7)} opacity="${f(.5 - i * .05)}"/>`; }
     return s;
   }
@@ -125,6 +143,7 @@
       : o.seated ? "M-11,-76 Q-15,-52 -17,-36 Q-19,-26 -15,-22 L-14,0 H14 L15,-22 Q19,-26 17,-36 Q15,-52 11,-76Z" : "M-11,-76 Q-15,-40 -21,0 H21 Q15,-40 11,-76Z";
     if (o.rider) g += P("M2,-40 L8,-16 L14,-16 L10,-40Z", o.leg || "url(#steel)") + P("M7,-17 H17 V-12 H7Z", "#3a2414");
     g += P(body, robe);
+    if (!o.nude) g += P(o.rider ? "M-6,-70 Q-8,-54 -9,-40 M6,-70 Q8,-54 9,-40" : o.seated ? "M-7,-70 Q-10,-52 -11,-36 M7,-70 Q10,-52 11,-36 M-8,-20 L-8,0 M8,-20 L8,0" : "M-6,-70 Q-9,-36 -13,0 M6,-70 Q9,-36 13,0", "none", `stroke="${LEAD}" stroke-width=".9" opacity=".75"`);
     if (o.ermine && !o.nude) g += P("M-11,-76 Q-15,-52 -17,-36 L-12,-36 Q-10,-52 -6,-74Z M11,-76 Q15,-52 17,-36 L12,-36 Q10,-52 6,-74Z", "#fbf8f0") + [[-13, -60], [-14, -46], [13, -60], [14, -46], [-9, -68], [9, -68]].map(([a, b]) => R(a - .6, b, 1.2, 2.4, INK)).join("");
     if (o.under && !o.nude) g += P(o.rider ? "M-4,-74 L4,-74 L5,-38 L-5,-38Z" : o.seated ? "M-4,-74 L4,-74 L6,-36 L-6,-36Z M-5,-22 L5,-22 L5,0 L-5,0Z" : "M-4,-74 L4,-74 L7,0 L-7,0Z", o.under, `opacity=".9"`);
     if (o.belt) g += R(-12, -48, 24, 3, o.belt);
@@ -133,7 +152,7 @@
     const sleeve = o.nude ? skin : (o.sleeve || robe);
     (o.arms || [[-12, 26], [12, 26]]).forEach(([dx, dy], i) => {
       const sx = i ? 10 : -10, sy = -73;
-      g += L(sx, sy, sx + dx, sy + dy, sleeve, 5.4) + C(sx + dx, sy + dy, 2.6, skin);
+      g += L(sx, sy, sx + dx, sy + dy, LEAD, 7.4) + L(sx, sy, sx + dx, sy + dy, sleeve, 5.4) + C(sx + dx, sy + dy, 2.6, skin);
     });
     g += R(-2.4, -82, 4.8, 6, skin);
     if (o.hood) g += P("M-10,-80 Q-11,-99 0,-100 Q11,-99 10,-80 L8,-74 H-8Z", o.hood);
@@ -419,7 +438,7 @@
         R(30, 226, 140, 8, "url(#wood)") + R(36, 234, 6, 40, "#5a3418") + R(158, 234, 6, 40, "#5a3418") +
         at(52, 214, wand(22, false), 70) + at(82, 214, cup(20)) + at(116, 212, sword(26), 90) + at(146, 216, pentacle(18));
       case 2: return sky("night") + stars(r, 20) + sea(206, "url(#sea)", r) +
-        P("M48,74 H152 V250 H48Z", "url(#veil)") + C(70, 104, 5, "#c8203a") + C(130, 104, 5, "#c8203a") + C(100, 136, 5, "#c8203a") + C(70, 168, 5, "#c8203a") + C(130, 168, 5, "#c8203a") +
+        P("M48,74 H152 V250 H48Z", "url(#veil)") + panes(74, 250, 3, 5) + C(70, 104, 5, "#c8203a") + C(130, 104, 5, "#c8203a") + C(100, 136, 5, "#c8203a") + C(70, 168, 5, "#c8203a") + C(130, 168, 5, "#c8203a") +
         pillar(30, 74, 196, "B", true) + pillar(152, 74, 196, "J", false) +
         person(100, 262, 1.55, { robe: BLUE, under: W, crown: "moon", arms: [[-8, 22], [8, 22]], trim: "#bfe0ff", extra: P("M-10,-60 L10,-60 L6,-44 L-6,-44Z", W) + TX(0, -49, "TORA", 4.4, "#1a2a4a") + P("M-6,-70 h12 M0,-76 v12", "none", S("#1a2a4a", 1.4)) }) +
         P("M76,262 a24,9 0 0 0 48,0 a24,6 0 0 1 -48,0Z", "#f4f2ff");
@@ -433,7 +452,7 @@
         P("M48,262 V110 H152 V262Z", "url(#stone)") + ram(48, 112) + ram(152, 112, -1) + ram(100, 104, 0) + ram(48, 200) + ram(152, 200, -1) +
         person(100, 262, 1.6, { seated: true, robe: RED, sleeve: "url(#steel)", under: "url(#steel)", crown: "king", hair: "#e8e8e8", beard: "#f0f0f0", trim: "#e8c86a", arms: [[-12, 8], [12, -10]],
           extra: C(-22, -66, 4, GOLD) + C(22, -84, 3, "none", S(GOLD, 1.6)) + L(22, -81, 22, -60, GOLD, 1.8) + L(18, -76, 26, -76, GOLD, 1.6) });
-      case 5: return sky("grey") + R(20, 50, 160, 240, "url(#stone)") + pillar(28, 74, 186, "", false, "#8a8a96") + pillar(154, 74, 186, "", false, "#8a8a96") +
+      case 5: return sky("grey") + R(20, 50, 160, 240, "url(#stone)") + panes(40, 290, 4, 7) + pillar(28, 74, 186, "", false, "#8a8a96") + pillar(154, 74, 186, "", false, "#8a8a96") +
         P("M44,250 V110 H156 V250Z", "#6a6a78") +
         person(100, 236, 1.5, { seated: true, robe: RED, under: "#f0e8e8", crown: "tiara", trim: "#e8c86a", arms: [[-14, -8], [10, -16]],
           extra: L(-24, -84, -24, -50, GOLD, 1.6) + L(-29, -80, -19, -80, GOLD, 1.3) + L(-28, -75, -20, -75, GOLD, 1.3) + L(-27, -70, -21, -70, GOLD, 1.3) }) +
@@ -464,7 +483,7 @@
         [[38, 118, "angel"], [162, 118, "eagle"], [36, 262, "bull"], [164, 262, "lion"]].forEach(([x, y, w]) => s += tetra(x, y, w));
         return s;
       }
-      case 11: return sky("grey") + R(20, 50, 160, 240, "#4a3a5a") + P("M44,82 H156 V260 H44Z", "url(#robe-major)") + pillar(30, 76, 190, "", false, "#8a8a96") + pillar(152, 76, 190, "", false, "#8a8a96") +
+      case 11: return sky("grey") + R(20, 50, 160, 240, "#4a3a5a") + panes(40, 290, 4, 7) + P("M44,82 H156 V260 H44Z", "url(#robe-major)") + pillar(30, 76, 190, "", false, "#8a8a96") + pillar(152, 76, 190, "", false, "#8a8a96") +
         R(46, 254, 108, 20, "url(#stone)") +
         person(100, 254, 1.6, { seated: true, robe: RED, under: "#2e7a4a", crown: "king", hair: "#a86a3a", hairLong: true, trim: "#e8c86a", arms: [[-14, -6], [14, -4]], extra: "" }) +
         at(122, 118, sword(64)) + L(62, 150, 90, 150, GOLD, 1.4) + L(76, 144, 76, 150, GOLD, 1.4) + pan(64, 150) + pan(88, 150);
@@ -570,7 +589,7 @@
     return `<svg viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg" class="face">` +
       R(0, 0, 200, 340, `url(#bg-${card.arcana === "major" ? "major" : card.suit})`, `rx="12"`) +
       R(6, 6, 188, 328, "url(#filig)", `rx="8"`) +
-      `<g clip-path="url(#archclip)">${scene}</g>` +
+      `<g clip-path="url(#archclip)"><g class="sg">${scene}</g>` + R(0, 0, 200, 300, "url(#glassvig)", 'stroke="none"') + R(0, 0, 200, 300, "url(#glasslight)", 'stroke="none"') + `</g>` +
       // pillars beside the arch and its gilded edge
       R(13, 132, 7, 146, "url(#goldV)") + R(180, 132, 7, 146, "url(#goldV)") + R(11, 126, 11, 6, GOLD) + R(178, 126, 11, 6, GOLD) +
       `<path d="M16,278 V130 A84,84 0 0 1 184,130 V278" fill="none" stroke="url(#gold)" stroke-width="1"/>` +
@@ -597,7 +616,7 @@
   const cache = new Map();
   function face(card) {
     if (cache.has(card.id)) return cache.get(card.id);
-    const r = rng(card.id);
+    const r = rng(card.id); curR = rng(card.id + "/panes");
     let scene, top;
     if (card.arcana === "major") { top = ROMAN[card.rank]; scene = major(card.rank, r); }
     else {
@@ -651,9 +670,9 @@
      ["robe-white", "#ffffff", "#c8c4d8"], ["robe-grey", "#9a98a8", "#4a4858"], ["robe-royal", "#c8302a", "#5a0c10"], ["robe-fool", "#f0c040", "#c8402a"], ["robe-roses", "#e85a6a", "#8a1a2a"],
      ["robe-lilies", "#f4f2f8", "#b8b8c8"], ["robe-devil", "#7a4a2a", "#2a120a"]].map(([id, a, b]) => lg(id, [[0, a], [1, b]], .6, 1)).join("") +
     [["gr-major", "#4a3a6a", "#1a1430"], ["gr-wands", "#a8642a", "#4a2410"], ["gr-cups", "#2a6a6a", "#0c2a30"], ["gr-swords", "#5a5a6e", "#22222e"], ["gr-pentacles", "#5a8a32", "#1e3a14"]].map(([id, a, b]) => lg(id, [[0, a], [1, b]])).join("") +
-    [["day", "#3a7ad0", "#9ccdf0", "#fff0d0"], ["dawn", "#3a2a6a", "#c86a8a", "#ffd090"], ["dusk", "#141640", "#7a3a6a", "#ff9a50"], ["night", "#03041a", "#10164a", "#2a2a62"],
-     ["storm", "#1e1e2c", "#3e3e54", "#7a7a94"], ["gold", "#f0c850", "#fff2c0", "#f8d878"], ["void", "#000000", "#1a0614", "#4a0c0c"], ["teal", "#0a2a48", "#2a6a92", "#a8d8e8"],
-     ["mist", "#6a7a9a", "#b8c4d8", "#eef0f6"], ["grey", "#3e3e4a", "#6e6e7c", "#a4a4b0"]].map(([id, a, b, c]) => lg("sky-" + id, [[0, a], [.55, b], [1, c]])).join("") +
+    [["day", "#1240a8", "#3a8ae0", "#bfe4f8"], ["dawn", "#2a1a78", "#c0408a", "#ffb850"], ["dusk", "#120e5a", "#8a2a7a", "#ff7a30"], ["night", "#040634", "#0e1a7a", "#2a2a8a"],
+     ["storm", "#1a1a40", "#3a3a6a", "#6a6a9a"], ["gold", "#e89a10", "#ffd850", "#f8b830"], ["void", "#080010", "#3a0620", "#8a0c14"], ["teal", "#04305a", "#0a7aa0", "#7ad0e0"],
+     ["mist", "#3a4a8a", "#7a8ac8", "#c4cce8"], ["grey", "#2a2a4a", "#5a5a7a", "#9a9ab4"]].map(([id, a, b, c]) => lg("sky-" + id, [[0, a], [.55, b], [1, c]])).join("") +
     rg("glow-w", [[0, "#ffffff", .9], [.4, "#fff8e0", .35], [1, "#fff8e0", 0]]) + rg("glow-g", [[0, "#fff4c0", .95], [.45, "#f0c860", .4], [1, "#f0c860", 0]]) +
     rg("glow-s", [[0, "#fffbe0", 1], [.3, "#ffe28a", .55], [1, "#ffcf60", 0]]) + rg("glow-o", [[0, "#fff0c0", 1], [.35, "#ff9a4a", .55], [1, "#ff6a2a", 0]]) +
     rg("glow-m", [[0, "#f4f6ff", .9], [.4, "#c8d4ff", .3], [1, "#c8d4ff", 0]]) +
@@ -661,6 +680,9 @@
     rg("bg-back", [[0, "#3a2c78"], [.6, "#1c1440"], [1, "#0c0820"]], .5, .5, .7) +
     `<pattern id="filig" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M6,0 L12,6 L6,12 L0,6Z" fill="none" stroke="#e8c870" stroke-width=".5" opacity=".28"/><circle cx="6" cy="6" r=".8" fill="#e8c870" opacity=".4"/></pattern>` +
     `<pattern id="backstars" width="24" height="24" patternUnits="userSpaceOnUse"><path d="${starPath(6, 6, 2.2, .6, 4)}" fill="#e8c870" opacity=".5"/><circle cx="18" cy="18" r=".7" fill="#fff" opacity=".6"/><path d="M0,12 L12,0 M12,24 L24,12" stroke="#e8c870" stroke-width=".3" opacity=".25"/></pattern>` +
+    rg("glassvig", [[0, "#fff8e0", .14], [.55, "#fff8e0", 0], [1, "#000010", .45]], .5, .42, .75) +
+    lg("glasslight", [[0, "#ffffff", 0], [.42, "#ffffff", 0], [.5, "#ffffff", .13], [.58, "#ffffff", 0], [1, "#ffffff", 0]], 1, 1) +
+    `<style>.sg path:not([stroke]):not([fill^="url(#glow"]),.sg circle:not([stroke]):not([fill^="url(#glow"]),.sg ellipse:not([stroke]),.sg rect:not([stroke]){stroke:${LEAD};stroke-width:1.15;stroke-linejoin:round}</style>` +
     `<clipPath id="archclip"><path d="${ARCH}"/></clipPath>` +
     `</defs></svg>`;
   document.body.insertAdjacentHTML("afterbegin", DEFS);
