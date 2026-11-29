@@ -630,19 +630,38 @@
 
   // ---------------------------------------------------------------- the back of every card
   const BACK = (() => {
-    const cx = 100, cy = 170;
-    let petals = "";
-    for (let i = 0; i < 16; i++) petals += G(`rotate(${i * 22.5} ${cx} ${cy})`, P(`M${cx},${cy - 30} Q${cx + 9},${cy - 46} ${cx},${cy - 62} Q${cx - 9},${cy - 46} ${cx},${cy - 30}Z`, i % 2 ? "url(#gold)" : "#3a2c6a", `stroke="url(#gold)" stroke-width=".6"`));
-    let dots = ""; for (let i = 0; i < 24; i++) { const a = i * 15 * Math.PI / 180; dots += C(cx + 70 * Math.cos(a), cy + 70 * Math.sin(a), 1.6, "#f6e0a0"); }
-    const moons = [[-1, -118], [1, 118]].map(([d, dy]) => C(cx, cy + dy, 9, "#f4eccc") + C(cx + 4 * d, cy + dy - 2 * d, 8, "#1c1440")).join("");
+    // A leaded rose window on a paned night-blue ground.
+    const cx = 100, cy = 170, rad = Math.PI / 180;
+    const pt = (r, a) => f(cx + r * Math.cos(a * rad)) + "," + f(cy + r * Math.sin(a * rad));
+    const sector = (r1, r2, a1, a2) => `M${pt(r1, a1)} L${pt(r2, a1)} A${r2},${r2} 0 0 1 ${pt(r2, a2)} L${pt(r1, a2)} A${r1},${r1} 0 0 0 ${pt(r1, a1)}Z`;
+    const lancet = (r1, r2, a, w) => `M${pt(r1, a - w)} Q${pt((r1 + r2) / 2, a - w * 1.1)} ${pt(r2, a)} Q${pt((r1 + r2) / 2, a + w * 1.1)} ${pt(r1, a + w)} A${r1},${r1} 0 0 0 ${pt(r1, a - w)}Z`;
+    const JEWEL = ["url(#gem-ruby)", "url(#gem-sapphire)", "url(#gem-emerald)", "url(#gem-sun)", "url(#gem-amethyst)"];
+    curR = rng("card-back");
+    let g = R(0, 0, 200, 340, "url(#sky-night)", 'stroke="none"') + panes(8, 332, 5, 10);
+    // outer ring: deep blue sectors carrying sixteen jewel roundels
+    g += C(cx, cy, 84, "#0a0a2a");
+    for (let i = 0; i < 16; i++) g += P(sector(58, 82, i * 22.5 - 90, (i + 1) * 22.5 - 90), i % 2 ? "#14286a" : "#1c3a8a");
+    for (let i = 0; i < 16; i++) { const a = i * 22.5 - 90 + 11.25; g += C(cx + 70 * Math.cos(a * rad), cy + 70 * Math.sin(a * rad), 8.4, JEWEL[i % 2 ? 0 : 3]); }
+    // middle ring: lancet petals
+    g += C(cx, cy, 58, "#2a0a3a");
+    for (let i = 0; i < 16; i++) g += P(lancet(30, 57, i * 22.5 - 90, 9), i % 2 ? "url(#gem-emerald)" : "url(#gem-sapphire)");
+    // inner ring and centre star
+    for (let i = 0; i < 8; i++) g += P(sector(16, 30, i * 45 - 112.5, (i + 1) * 45 - 112.5), i % 2 ? "url(#gem-amethyst)" : "url(#gem-ruby)");
+    g += C(cx, cy, 16, "url(#gem-opal)") + P(starPath(cx, cy, 14, 5, 8), "url(#gem-sun)");
+    // roundels above and below: sun and moon
+    const roundel = (y, inner) => C(cx, y, 22, "#0e1a5a") + C(cx, y, 16, "#1c2e80") + inner;
+    g += roundel(46, P(starPath(cx, 46, 13, 7, 12), "url(#gem-sun)") + C(cx, 46, 6.5, "#fff2b0"));
+    g += roundel(294, C(cx, 294, 11, "#f4f0d8") + C(cx + 5, 291, 9.6, "#1c2e80"));
+    // diamond quarries in the corners
+    [[34, 46], [166, 46], [34, 294], [166, 294]].forEach(([x, y], i) => g += P(`M${x},${y - 14} L${x + 10},${y} L${x},${y + 14} L${x - 10},${y}Z`, JEWEL[[1, 4, 4, 1][i]]) + C(x, y, 3, "#fff2b0"));
     return `<svg viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg" class="back">` +
-      R(0, 0, 200, 340, "url(#bg-back)", `rx="12"`) + R(10, 10, 180, 320, "url(#backstars)", `rx="6"`) +
-      R(4, 4, 192, 332, "none", `rx="10" stroke="url(#gold)" stroke-width="2.4"`) + R(10, 10, 180, 320, "none", `rx="6" stroke="url(#gold)" stroke-width=".8"`) +
+      R(0, 0, 200, 340, "url(#bg-back)", `rx="12"`) +
+      `<g clip-path="url(#backclip)"><g class="sg">${g}</g>` + R(0, 0, 200, 340, "url(#glassvig)", 'stroke="none"') + R(0, 0, 200, 340, "url(#glasslight)", 'stroke="none"') + `</g>` +
+      C(cx, cy, 84, "none", `stroke="url(#gold)" stroke-width="3"`) + C(cx, cy, 58, "none", `stroke="url(#gold)" stroke-width="1.4"`) + C(cx, cy, 30, "none", `stroke="url(#gold)" stroke-width="1.2"`) +
+      C(cx, 46, 22, "none", `stroke="url(#gold)" stroke-width="2"`) + C(cx, 294, 22, "none", `stroke="url(#gold)" stroke-width="2"`) +
+      R(4, 4, 192, 332, "none", `rx="10" stroke="url(#gold)" stroke-width="2.4"`) + R(10, 10, 180, 320, "none", `rx="6" stroke="url(#gold)" stroke-width="1.4"`) +
       `<rect x="7" y="7" width="186" height="326" rx="8.5" fill="none" stroke="#f6e0a0" stroke-width="1.3" stroke-dasharray="0.1 4.2" stroke-linecap="round" opacity=".7"/>` +
       corner + G("translate(200 0) scale(-1 1)", corner) + G("translate(0 340) scale(1 -1)", corner) + G("translate(200 340) scale(-1 -1)", corner) +
-      C(cx, cy, 82, "url(#glow-g)", `opacity=".5"`) + C(cx, cy, 76, "#140e2e", `stroke="url(#gold)" stroke-width="1.6"`) + dots + C(cx, cy, 64, "none", S(GOLD, .6)) +
-      petals + C(cx, cy, 28, "url(#gem-opal)", `stroke="url(#gold)" stroke-width="1.6"`) + P(starPath(cx, cy, 22, 8, 8), GOLD) + C(cx, cy, 6, "#140e2e", S(GOLD, 1)) +
-      moons + P(starPath(cx, 32, 7, 2.4, 4), GOLD) + P(starPath(cx, 308, 7, 2.4, 4), GOLD) +
       `</svg>`;
   })();
 
@@ -683,6 +702,7 @@
     rg("glassvig", [[0, "#fff8e0", .14], [.55, "#fff8e0", 0], [1, "#000010", .45]], .5, .42, .75) +
     lg("glasslight", [[0, "#ffffff", 0], [.42, "#ffffff", 0], [.5, "#ffffff", .13], [.58, "#ffffff", 0], [1, "#ffffff", 0]], 1, 1) +
     `<style>.sg path:not([stroke]):not([fill^="url(#glow"]),.sg circle:not([stroke]):not([fill^="url(#glow"]),.sg ellipse:not([stroke]),.sg rect:not([stroke]){stroke:${LEAD};stroke-width:1.15;stroke-linejoin:round}</style>` +
+    `<clipPath id="backclip"><rect x="10" y="10" width="180" height="320" rx="6"/></clipPath>` +
     `<clipPath id="archclip"><path d="${ARCH}"/></clipPath>` +
     `</defs></svg>`;
   document.body.insertAdjacentHTML("afterbegin", DEFS);
