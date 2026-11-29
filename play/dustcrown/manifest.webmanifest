@@ -1,0 +1,10 @@
+{
+  "name": "Dustcrown",
+  "short_name": "Dustcrown",
+  "start_url": "./?touch",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120a0c",
+  "theme_color": "#120a0c"
+}

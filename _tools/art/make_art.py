@@ -249,6 +249,31 @@ out['dewey'] = doc(["Libre+Baskerville:wght@700", "Inter:wght@500", "IBM+Plex+Mo
 {T(725, "Your daily research-paper digest", "Inter", 40, "#56665d", 500)}
 {T(790, "ARXIV · JOURNALS · RANKED FOR YOU", "IBM Plex Mono", 28, "#3d8b6e", 500, 5)}''')
 
+# ---------------------------------------------------------------- Dustcrown
+dunes = "".join(f'<path d="M0,{y} C300,{y-40-i*6} 520,{y+30} 800,{y-10} S1300,{y-60} 1600,{y-20} V1000 H0 Z" fill="{c}"/>'
+                for i, (y, c) in enumerate([(700, "#5a2418"), (760, "#43180f"), (830, "#2c0e0a"), (900, "#1a0806")]))
+fort = ("M520,700 V600 H545 V560 L560,540 L575,560 V600 H640 V585 H660 V600 H720 V575 H740 V600 H800 V520 H790 V495 L812,470 L834,495 H824 V600 "
+        "H900 V585 H920 V600 H980 V575 H1000 V600 H1055 V560 L1070,540 L1085,560 V600 H1110 V700 Z")
+shards = "".join(f'<path d="M{800+dx},{330} L{800+dx+w},{330-h} L{800+dx+2*w},{330} Z" fill="url(#glassg)" stroke="#bff8f0" stroke-width="2" opacity=".95"/>'
+                 for dx, w, h in [(-150, 22, 70), (-100, 24, 110), (-48, 24, 150), (0, 24, 110), (52, 22, 70)])
+out['dustcrown'] = doc(["Cinzel:wght@700;900", "Rajdhani:wght@600"], f'''
+<rect width="1600" height="1000" fill="url(#dbg)"/>
+<circle cx="800" cy="640" r="330" fill="#ff6a2a" opacity=".35" filter="url(#glow)"/>
+<circle cx="800" cy="660" r="250" fill="url(#sun)"/>
+<g opacity=".45" stroke-width="10" fill="none" filter="url(#soft)">
+ <path d="M80,190 C400,90 700,230 1000,120 S1450,200 1560,100" stroke="#3ae0a0"/>
+ <path d="M40,260 C380,170 720,300 1040,200 S1460,260 1580,170" stroke="#9a5af0"/>
+</g>
+<path d="{fort}" fill="#120606"/>
+{dunes}
+<g>{shards}<rect x="642" y="330" width="316" height="22" rx="4" fill="#2a6a68" stroke="#bff8f0" stroke-width="2"/></g>
+{T(560, "DUSTCROWN", "Cinzel", 150, "url(#dgold)", 900, 16, extra='stroke="#2a0a06" stroke-width="3"')}
+{T(640, "BREAK THE FORTRESSES · BIND THEIR WARLORDS", "Rajdhani", 40, "#ffd8b0", 600, 8)}''',
+'''<linearGradient id="dbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e0814"/><stop offset=".55" stop-color="#3a1420"/><stop offset="1" stop-color="#8a3a1a"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd0a0"/><stop offset=".6" stop-color="#ff7a3a"/><stop offset="1" stop-color="#c8401a"/></radialGradient>
+<linearGradient id="glassg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bff8f0"/><stop offset="1" stop-color="#2a9a94"/></linearGradient>
+<linearGradient id="dgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0d0"/><stop offset=".6" stop-color="#f0a050"/><stop offset="1" stop-color="#b8502a"/></linearGradient>''')
+
 for k, v in out.items():
     with open(os.path.join(HERE, f"{k}.svg"), "w", encoding="utf-8") as f:
         f.write(v)

@@ -25,6 +25,34 @@
                  ],
     "games":  [
                   {
+                      "id":  "dustcrown",
+                      "title":  "Dustcrown",
+                      "tagline":  "Break the fortresses. Bind their warlords. Take the crown.",
+                      "description":  "A 3D siege-combat game on Qareth, a tidally locked desert world under a red sun that never sets. Hunt the captains of four warbands through a living hierarchy: they remember you, are promoted when they kill you, and come back scarred when you fail to finish them. Learn their weaknesses, break them and bind them to your cause, then lead your army against the fortresses. Plays on a phone too.",
+                      "tags":  [
+                                   "Action",
+                                   "3D",
+                                   "Siege"
+                               ],
+                      "icon":  "⚔️",
+                      "accent":  "#e8703a",
+                      "source":  "../dustcrown",
+                      "play":  true,
+                      "playMobile":  true,
+                      "download":  true,
+                      "excludeDirs":  [
+                                          "playtest"
+                                      ],
+                      "excludeFiles":  [
+                                       ],
+                      "version":  1,
+                      "updated":  "2026-11-29",
+                      "hash":  null,
+                      "size":  71235,
+                      "type":  "game",
+                      "image":  "img/art/dustcrown.jpg"
+                  },
+                  {
                       "id":  "hearthlands",
                       "title":  "Hearthlands",
                       "tagline":  "Grow a village into a civilisation.",
