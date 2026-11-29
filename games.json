@@ -25,6 +25,34 @@
                  ],
     "games":  [
                   {
+                      "id":  "arcana",
+                      "title":  "Arcana",
+                      "tagline":  "Shuffle, cut and draw from the complete 78-card tarot deck.",
+                      "description":  "A tarot reading game with all 78 cards: the 22 Major Arcana and the full suits of Wands, Cups, Swords and Pentacles. Ask a question, shuffle and cut the deck, then pick your cards from the fan. Six spreads from a single card to the Celtic Cross, with upright and reversed meanings, imagery, love and work readings, and patterns across the spread. Includes a card library, a study quiz and a journal. Plays on a phone too.",
+                      "tags":  [
+                                   "Cards",
+                                   "Tarot",
+                                   "Reflection"
+                               ],
+                      "icon":  "🃏",
+                      "accent":  "#e3c06e",
+                      "source":  "../arcana",
+                      "play":  true,
+                      "playMobile":  true,
+                      "download":  true,
+                      "excludeDirs":  [
+                                          "playtest"
+                                      ],
+                      "excludeFiles":  [
+                                       ],
+                      "version":  1,
+                      "updated":  "2026-11-29",
+                      "hash":  null,
+                      "size":  70810,
+                      "type":  "game",
+                      "image":  "img/art/arcana.jpg"
+                  },
+                  {
                       "id":  "dustcrown",
                       "title":  "Dustcrown",
                       "tagline":  "Break the fortresses. Bind their warlords. Take the crown.",

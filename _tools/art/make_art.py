@@ -274,6 +274,34 @@ out['dustcrown'] = doc(["Cinzel:wght@700;900", "Rajdhani:wght@600"], f'''
 <linearGradient id="glassg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bff8f0"/><stop offset="1" stop-color="#2a9a94"/></linearGradient>
 <linearGradient id="dgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0d0"/><stop offset=".6" stop-color="#f0a050"/><stop offset="1" stop-color="#b8502a"/></linearGradient>''')
 
+# ---------------------------------------------------------------- Arcana
+def _star(cx, cy, R, r, n, rot=-90):
+    pts = []
+    for i in range(2 * n):
+        a = math.radians(rot + i * 180 / n); rr = r if i % 2 else R
+        pts.append(f"{cx + rr * math.cos(a):.1f},{cy + rr * math.sin(a):.1f}")
+    return "M" + " L".join(pts) + " Z"
+random.seed(78)
+sky = "".join(f'<circle cx="{random.uniform(0,1600):.0f}" cy="{random.uniform(0,1000):.0f}" r="{random.uniform(.8,2.4):.1f}" fill="#f6dfa0" opacity="{random.uniform(.15,.7):.2f}"/>' for _ in range(160))
+fan = ""
+for i in range(11):
+    a = -40 + i * 8
+    fan += (f'<g transform="rotate({a} 800 980)"><rect x="730" y="150" width="140" height="238" rx="10" fill="#241a48" stroke="#e3c06e" stroke-width="3"/>'
+            f'<rect x="742" y="162" width="116" height="214" rx="6" fill="none" stroke="#e3c06e" stroke-width="1.2" opacity=".6"/>'
+            f'<circle cx="800" cy="269" r="34" fill="none" stroke="#e3c06e" stroke-width="2"/><path d="{_star(800, 269, 28, 10, 8)}" fill="#e3c06e" opacity=".85"/></g>')
+out['arcana'] = doc(["Cinzel:wght@700", "Cormorant+Garamond:ital,wght@1,500"], f"""
+<rect width="1600" height="1000" fill="url(#abg)"/>{sky}
+<circle cx="800" cy="420" r="330" fill="#7a5ad0" opacity=".25" filter="url(#glow)"/>
+{fan}
+<g transform="rotate(0 800 980)"><rect x="715" y="120" width="170" height="289" rx="12" fill="#2f2558" stroke="#f6dfa0" stroke-width="4"/>
+<circle cx="800" cy="250" r="50" fill="#fff1c8"/>
+{"".join(f'<line x1="{800+58*math.cos(math.radians(k*15)):.1f}" y1="{250+58*math.sin(math.radians(k*15)):.1f}" x2="{800+76*math.cos(math.radians(k*15)):.1f}" y2="{250+76*math.sin(math.radians(k*15)):.1f}" stroke="#e9c977" stroke-width="3" stroke-linecap="round"/>' for k in range(24))}
+<text x="800" y="160" text-anchor="middle" font-family="Cinzel" font-size="22" font-weight="700" fill="#e9c977">XIX</text></g>
+{T(640, "ARCANA", "Cinzel", 150, "#f6dfa0", 700, 22)}
+{rules(720, "#e3c06e", 220, 420)}
+{T(732, "Shuffle, draw and read all 78 cards", "Cormorant Garamond", 46, "#d8cfe8", 500, 0, "italic")}""",
+'<linearGradient id="abg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2254"/><stop offset="1" stop-color="#0e0a1c"/></linearGradient>')
+
 for k, v in out.items():
     with open(os.path.join(HERE, f"{k}.svg"), "w", encoding="utf-8") as f:
         f.write(v)
