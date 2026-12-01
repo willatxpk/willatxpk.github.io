@@ -302,6 +302,30 @@ out['arcana'] = doc(["Cinzel:wght@700", "Cormorant+Garamond:ital,wght@1,500"], f
 {T(732, "Shuffle, draw and read all 78 cards", "Cormorant Garamond", 46, "#d8cfe8", 500, 0, "italic")}""",
 '<linearGradient id="abg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2254"/><stop offset="1" stop-color="#0e0a1c"/></linearGradient>')
 
+# ---------------------------------------------------------------- Wick
+strata = "".join(f'<path d="M0,{y} Q400,{y + 18 * ((i % 3) - 1)} 800,{y + 6} T1600,{y}" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/>' for i, y in enumerate(range(120, 1000, 70)))
+roots = "".join(f'<path d="M{x},0 C{x + 30},{120 + i * 9} {x - 40},{220 + i * 7} {x + 10},{330 + (i % 4) * 40}" stroke="#0b0807" stroke-width="{4 + i % 5}" fill="none"/>' for i, x in enumerate(range(60, 1600, 130)))
+out['wick'] = doc(["IM+Fell+English+SC", "IM+Fell+English:ital@1"], f"""
+<rect width="1600" height="1000" fill="url(#wbg)"/>{strata}{roots}
+<path d="M560,0 L1040,0 L940,1000 L660,1000 Z" fill="#000" opacity=".45"/>
+<circle cx="800" cy="760" r="300" fill="#ff9a3c" opacity=".16" filter="url(#glow)"/>
+<circle cx="800" cy="760" r="120" fill="#ffc77a" opacity=".22" filter="url(#glow)"/>
+<g transform="translate(800,800) scale(5)">
+ <rect x="-3" y="-3" width="2" height="3" fill="#15131a"/><rect x="1" y="-3" width="2" height="3" fill="#15131a"/>
+ <path d="M-5,-2 L-3,-10 L3,-10 L5,-2 Z" fill="#2a2733"/>
+ <circle cx="0.5" cy="-12.5" r="3.6" fill="#e6ddd0"/>
+ <rect x="1.5" y="-13" width="1" height="2" fill="#0b0a0d"/><rect x="3.5" y="-13" width="1" height="2" fill="#0b0a0d"/>
+ <path d="M-3.7,-15 A4.2,2.2 0 0 1 4.7,-15 Z" fill="#6b5634"/>
+ <rect x="-0.5" y="-20" width="2" height="4" fill="#e9dcc0"/>
+ <ellipse cx="0.5" cy="-22" rx="1.6" ry="2.8" fill="#ffb347"/><ellipse cx="0.5" cy="-21.3" rx=".8" ry="1.4" fill="#fff3c4"/>
+ <path d="M0,-9 Q-6,-8 -11,-6" stroke="#a8322a" stroke-width="1.6" fill="none"/>
+</g>
+<g opacity=".55"><rect x="1210" y="420" width="6" height="7" fill="#e8e0d0"/><rect x="1228" y="420" width="6" height="7" fill="#e8e0d0"/></g>
+{T(330, "WICK", "IM Fell English SC", 200, "#f1dfb8", 400, 40)}
+{rules(395, "#a8322a", 200, 380)}
+{T(408, "A little light, a long way down", "IM Fell English", 46, "#d6c494", 400, 0, "italic")}""",
+'<linearGradient id="wbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1410"/><stop offset="1" stop-color="#070505"/></linearGradient>')
+
 for k, v in out.items():
     with open(os.path.join(HERE, f"{k}.svg"), "w", encoding="utf-8") as f:
         f.write(v)

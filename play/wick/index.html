@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0908">
+<meta name="description" content="A side-scrolling horror game. Dig down through the salt under Lanternmouth to find your sister, and the hungry light that took her.">
+<title>Wick</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#e8dcc4; --dim:#9c8f7a; --gold:#e6b866; --red:#b03a2e; --bg:#0b0908; --panel:rgba(16,12,10,.94); --line:#4a3a2c; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font:18px/1.45 'IM Fell English', Georgia, serif; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+canvas#game { position:fixed; inset:0; width:100vw; height:100vh; image-rendering:pixelated; image-rendering:crisp-edges; display:block; touch-action:none; }
+[hidden] { display:none !important; }
+button { font:inherit; color:var(--ink); background:rgba(40,30,22,.8); border:1px solid var(--line); border-radius:3px; padding:7px 16px; cursor:pointer; }
+button:hover:not(:disabled), button.sel { border-color:var(--gold); color:#fff3d6; }
+button:disabled { opacity:.35; cursor:default; }
+button:focus-visible { outline:1px solid var(--gold); }
+.sc { font-family:'IM Fell English SC', Georgia, serif; letter-spacing:.06em; }
+
+/* HUD */
+#hud { position:fixed; left:calc(14px + env(safe-area-inset-left)); top:12px; pointer-events:none; text-shadow:0 1px 3px #000; }
+#hearts { display:flex; gap:4px; }
+.hp { width:16px; height:20px; background:#e8d7b0; clip-path:path('M8 0 C8 0 16 10 16 14 A8 6 0 0 1 0 14 C0 10 8 0 8 0Z'); filter:drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+.hp.empty { background:rgba(232,215,176,.15); }
+#row2 { display:flex; align-items:center; gap:10px; margin-top:6px; }
+#embers { display:flex; gap:3px; }
+.em { width:7px; height:7px; border-radius:50%; background:rgba(255,190,90,.15); border:1px solid rgba(255,190,90,.35); }
+.em.on { background:#ffb347; box-shadow:0 0 6px #ff9a2e; }
+#candle { width:70px; height:6px; border:1px solid rgba(230,220,200,.35); border-radius:3px; overflow:hidden; }
+#fuel { height:100%; background:linear-gradient(90deg,#c9772e,#ffd98a); width:100%; }
+#candle.off #fuel { background:#555; }
+#row3 { margin-top:5px; font-size:14px; color:var(--dim); display:flex; gap:12px; }
+#row3 b { color:var(--ink); font-weight:normal; }
+#regionTitle { position:fixed; left:0; right:0; top:22%; text-align:center; font-size:40px; color:#f3e6c8; text-shadow:0 2px 12px #000; opacity:0; transition:opacity 1.2s; pointer-events:none; }
+#regionTitle small { display:block; font-size:16px; color:var(--dim); font-style:italic; }
+#sub { position:fixed; left:50%; bottom:calc(9% + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(760px, 90vw); text-align:center; font-size:21px; color:#f2e8d4; text-shadow:0 0 6px #000, 0 1px 3px #000, 0 0 16px #000; opacity:0; transition:opacity .5s; pointer-events:none; }
+#sub.whisper { color:#c9d6e8; font-style:italic; }
+#hint { position:fixed; left:50%; top:14px; transform:translateX(-50%); max-width:min(640px,80vw); padding:7px 14px; background:rgba(14,10,8,.78); border:1px solid rgba(200,160,100,.3); border-radius:3px; font-size:16px; text-align:center; opacity:0; transition:opacity .4s; pointer-events:none; }
+#bossbar { position:fixed; left:50%; bottom:calc(3% + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(520px,70vw); text-align:center; pointer-events:none; }
+#bossbar span { font-size:17px; color:#e6cfa8; text-shadow:0 1px 4px #000; }
+#bossbar div { height:6px; margin-top:3px; background:rgba(0,0,0,.6); border:1px solid #5a4430; }
+#bossbar i { display:block; height:100%; background:linear-gradient(90deg,#8a2a20,#d0653c); width:100%; transition:width .2s; }
+#fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .9s; display:flex; align-items:center; justify-content:center; font-size:26px; color:#cdbfa6; text-align:center; padding:20px; }
+#fade.on { opacity:1; pointer-events:auto; }
+#flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .4s; }
+
+/* modals and screens */
+.modal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); padding:16px; z-index:10; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:22px 26px; max-width:620px; width:100%; max-height:88vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,.7); }
+.card h2 { margin:0 0 4px; font-weight:normal; font-size:26px; color:#f3e1b8; }
+.card .where { color:var(--dim); font-style:italic; font-size:15px; margin-bottom:12px; }
+.card p { margin:0 0 10px; }
+.card .foot { color:var(--dim); font-size:14px; margin-top:14px; text-align:right; }
+#shrine .card { max-width:720px; }
+.recipes { display:grid; gap:6px; margin:10px 0; }
+.rec { display:grid; grid-template-columns:1fr auto; gap:4px 12px; align-items:center; padding:8px 12px; border:1px solid var(--line); border-radius:3px; background:rgba(30,22,16,.6); cursor:pointer; text-align:left; }
+.rec.sel { border-color:var(--gold); }
+.rec .nm { font-size:18px; }
+.rec .ds { grid-column:1; color:var(--dim); font-size:14px; }
+.rec .cost { grid-column:2; grid-row:1 / span 2; font-size:14px; text-align:right; white-space:nowrap; }
+.rec .cost .no { color:#c96a5a; }
+.rec.done { opacity:.4; }
+.invline { color:var(--dim); font-size:15px; display:flex; flex-wrap:wrap; gap:4px 14px; }
+.invline b { color:var(--ink); font-weight:normal; }
+#mapCard { max-width:none; width:auto; padding:12px; }
+#mapCanvas { display:block; image-rendering:pixelated; width:min(900px, 92vw); height:auto; max-height:76vh; object-fit:contain; background:#050404; }
+.legend { color:var(--dim); font-size:14px; margin-top:6px; display:flex; gap:16px; flex-wrap:wrap; }
+.screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; z-index:20; }
+#title { background:radial-gradient(ellipse at 50% 60%, rgba(0,0,0,.2), rgba(0,0,0,.92) 70%); }
+#title h1 { font-family:'IM Fell English SC', Georgia, serif; font-weight:normal; font-size:min(120px, 22vw); letter-spacing:.22em; margin:0 0 0 .22em; color:#f1dfb8; text-shadow:0 0 30px rgba(255,170,80,.35), 0 4px 10px #000; line-height:1; }
+#title .tag { font-style:italic; color:var(--dim); font-size:20px; margin:8px 0 30px; }
+#title .menu { display:flex; flex-direction:column; gap:10px; min-width:240px; }
+#title .menu button { font-size:20px; padding:9px 20px; }
+#title .small { margin-top:26px; color:#6f6455; font-size:14px; max-width:520px; }
+#crawl { background:#000; cursor:pointer; }
+#crawl p { font-size:min(28px, 6vw); max-width:780px; color:#e8dcc4; opacity:0; transition:opacity 1.4s; margin:0; }
+#crawl .skip { position:fixed; bottom:20px; right:24px; color:#5c5246; font-size:14px; }
+#ending { background:#000; overflow:auto; justify-content:flex-start; padding-top:10vh; }
+#ending h2 { font-weight:normal; font-size:30px; color:#f1dfb8; margin:0 0 24px; }
+#ending p { font-size:21px; max-width:720px; margin:0 0 18px; opacity:0; transition:opacity 1.6s; }
+#ending .choices { display:flex; flex-direction:column; gap:12px; margin-top:20px; min-width:280px; }
+#ending .choices button { font-size:20px; }
+#ending .stats { color:var(--dim); font-size:16px; margin-top:18px; }
+.controls { display:grid; grid-template-columns:auto 1fr; gap:4px 18px; text-align:left; font-size:16px; }
+.controls kbd { font-family:inherit; color:var(--gold); }
+.row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+.journal { display:grid; gap:4px; margin-top:8px; }
+.journal button { text-align:left; font-size:16px; }
+input[type=range] { width:180px; accent-color:var(--gold); vertical-align:middle; }
+
+/* touch */
+#touch { position:fixed; inset:0; pointer-events:none; z-index:5; }
+#touch .tb { position:absolute; pointer-events:auto; width:58px; height:58px; border-radius:50%; background:rgba(30,24,20,.42); border:1px solid rgba(230,210,170,.28); color:rgba(240,228,200,.85); display:flex; align-items:center; justify-content:center; font-size:15px; touch-action:none; }
+#touch .tb.on { background:rgba(230,180,100,.35); }
+#touch .tb.sm { width:42px; height:42px; font-size:13px; }
+body.touch #hud { transform:scale(.85); transform-origin:0 0; }
+body.touch #hint { top:auto; bottom:calc(150px + env(safe-area-inset-bottom)); font-size:14px; }
+body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom)); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div id="hearts"></div>
+  <div id="row2"><div id="embers"></div><div id="candle" title="Candle"><div id="fuel"></div></div></div>
+  <div id="row3"><span>◆ <b id="motes">0</b></span><span>torches <b id="torches">0</b></span><span>salves <b id="salves">0</b></span></div>
+</div>
+<div id="regionTitle"></div>
+<div id="hint"></div>
+<div id="sub"></div>
+<div id="bossbar" hidden><span class="sc" id="bossName"></span><div><i id="bossHp"></i></div></div>
+<div id="flash"></div>
+
+<div id="panel" class="modal" hidden><div class="card"><h2 id="panelTitle"></h2><div class="where" id="panelWhere"></div><div id="panelBody"></div><div class="foot">E, Enter or click to close</div></div></div>
+
+<div id="shrine" class="modal" hidden><div class="card">
+  <h2 id="shrineName"></h2>
+  <div class="where">You rest. Your wounds close, your candle is made whole, and the shrine remembers you.</div>
+  <div class="invline" id="shrineInv"></div>
+  <div class="recipes" id="recipes"></div>
+  <div class="row"><button id="shrineLeave">Leave (Esc)</button></div>
+</div></div>
+
+<div id="map" class="modal" hidden><div class="card" id="mapCard"><canvas id="mapCanvas"></canvas>
+  <div class="legend"><span style="color:#ffd98a">● you</span><span style="color:#f0a050">▲ shrine</span><span style="color:#c9c0b0">◆ memory found</span><span>Only what your light has touched is drawn.</span><span>M or Esc to close</span></div></div></div>
+
+<div id="pause" class="modal" hidden><div class="card">
+  <h2 class="sc">Paused</h2>
+  <div class="row" style="justify-content:flex-start"><button id="resume">Resume</button><button id="openJournal">Journal</button><button id="openControls">Controls</button><button id="quit">Quit to title</button></div>
+  <p style="margin-top:14px">Volume <input type="range" id="vol" min="0" max="1" step="0.05"></p>
+  <p style="color:var(--dim);font-size:15px">The game saves when you rest at a shrine. Quitting loses anything since then.</p>
+  <div id="pauseExtra"></div>
+</div></div>
+
+<div id="title" class="screen">
+  <h1>Wick</h1>
+  <div class="tag">A little light, a long way down.</div>
+  <div class="menu">
+    <button id="btnContinue" hidden>Continue</button>
+    <button id="btnNew">New game</button>
+    <button id="btnControls">Controls</button>
+  </div>
+  <div id="titleExtra"></div>
+  <div class="small">Play with headphones, in the dark. Keyboard, keyboard and mouse, or touch on a phone.</div>
+</div>
+
+<div id="crawl" class="screen" hidden><p id="crawlText"></p><div class="skip">click or press any key</div></div>
+<div id="ending" class="screen" hidden></div>
+<div id="fade"></div>
+<div id="touch" hidden></div>
+
+<script src="js/util.js"></script>
+<script src="js/story.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/render.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

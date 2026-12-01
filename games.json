@@ -399,6 +399,27 @@
                       "size":  51962,
                       "type":  "app",
                       "image":  "img/art/dewey.jpg"
+                  },
+                  {
+                      "id":  "wick",
+                      "title":  "Wick",
+                      "tagline":  "A little light, a long way down.",
+                      "description":  "A side-scrolling horror game. Every winter the Chandlers send one child into the salt under Lanternmouth to bring back more light, and last winter they sent your sister. Dig your own way down with your father's pick, craft better tools at shrines, hide from giants who see by candlelight, and snuff your own candle to hear the children who live in the dark. Four regions, three bosses, twelve memories to find and three endings. Plays on a phone too.",
+                      "tags":  ["Horror", "Metroidvania", "Mining"],
+                      "icon":  "\ud83d\udd6f\ufe0f",
+                      "accent":  "#a8322a",
+                      "source":  "../wick",
+                      "play":  true,
+                      "playMobile":  true,
+                      "download":  true,
+                      "excludeDirs":  ["playtest"],
+                      "excludeFiles":  [],
+                      "version":  1,
+                      "updated":  "2026-12-01",
+                      "hash":  null,
+                      "size":  52189,
+                      "type":  "game",
+                      "image":  "img/art/wick.jpg"
                   }
               ]
 }

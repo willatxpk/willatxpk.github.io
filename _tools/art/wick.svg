@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs>
+<style>@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&amp;family=IM+Fell+English:ital@1&amp;display=block');</style>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<linearGradient id="wbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1410"/><stop offset="1" stop-color="#070505"/></linearGradient>
+</defs>
+
+<rect width="1600" height="1000" fill="url(#wbg)"/><path d="M0,120 Q400,102 800,126 T1600,120" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,190 Q400,190 800,196 T1600,190" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,260 Q400,278 800,266 T1600,260" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,330 Q400,312 800,336 T1600,330" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,400 Q400,400 800,406 T1600,400" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,470 Q400,488 800,476 T1600,470" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,540 Q400,522 800,546 T1600,540" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,610 Q400,610 800,616 T1600,610" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,680 Q400,698 800,686 T1600,680" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,750 Q400,732 800,756 T1600,750" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,820 Q400,820 800,826 T1600,820" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,890 Q400,908 800,896 T1600,890" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M0,960 Q400,942 800,966 T1600,960" stroke="#3a2c24" stroke-opacity=".5" stroke-width="3" fill="none"/><path d="M60,0 C90,120 20,220 70,330" stroke="#0b0807" stroke-width="4" fill="none"/><path d="M190,0 C220,129 150,227 200,370" stroke="#0b0807" stroke-width="5" fill="none"/><path d="M320,0 C350,138 280,234 330,410" stroke="#0b0807" stroke-width="6" fill="none"/><path d="M450,0 C480,147 410,241 460,450" stroke="#0b0807" stroke-width="7" fill="none"/><path d="M580,0 C610,156 540,248 590,330" stroke="#0b0807" stroke-width="8" fill="none"/><path d="M710,0 C740,165 670,255 720,370" stroke="#0b0807" stroke-width="4" fill="none"/><path d="M840,0 C870,174 800,262 850,410" stroke="#0b0807" stroke-width="5" fill="none"/><path d="M970,0 C1000,183 930,269 980,450" stroke="#0b0807" stroke-width="6" fill="none"/><path d="M1100,0 C1130,192 1060,276 1110,330" stroke="#0b0807" stroke-width="7" fill="none"/><path d="M1230,0 C1260,201 1190,283 1240,370" stroke="#0b0807" stroke-width="8" fill="none"/><path d="M1360,0 C1390,210 1320,290 1370,410" stroke="#0b0807" stroke-width="4" fill="none"/><path d="M1490,0 C1520,219 1450,297 1500,450" stroke="#0b0807" stroke-width="5" fill="none"/>
+<path d="M560,0 L1040,0 L940,1000 L660,1000 Z" fill="#000" opacity=".45"/>
+<circle cx="800" cy="760" r="300" fill="#ff9a3c" opacity=".16" filter="url(#glow)"/>
+<circle cx="800" cy="760" r="120" fill="#ffc77a" opacity=".22" filter="url(#glow)"/>
+<g transform="translate(800,800) scale(5)">
+ <rect x="-3" y="-3" width="2" height="3" fill="#15131a"/><rect x="1" y="-3" width="2" height="3" fill="#15131a"/>
+ <path d="M-5,-2 L-3,-10 L3,-10 L5,-2 Z" fill="#2a2733"/>
+ <circle cx="0.5" cy="-12.5" r="3.6" fill="#e6ddd0"/>
+ <rect x="1.5" y="-13" width="1" height="2" fill="#0b0a0d"/><rect x="3.5" y="-13" width="1" height="2" fill="#0b0a0d"/>
+ <path d="M-3.7,-15 A4.2,2.2 0 0 1 4.7,-15 Z" fill="#6b5634"/>
+ <rect x="-0.5" y="-20" width="2" height="4" fill="#e9dcc0"/>
+ <ellipse cx="0.5" cy="-22" rx="1.6" ry="2.8" fill="#ffb347"/><ellipse cx="0.5" cy="-21.3" rx=".8" ry="1.4" fill="#fff3c4"/>
+ <path d="M0,-9 Q-6,-8 -11,-6" stroke="#a8322a" stroke-width="1.6" fill="none"/>
+</g>
+<g opacity=".55"><rect x="1210" y="420" width="6" height="7" fill="#e8e0d0"/><rect x="1228" y="420" width="6" height="7" fill="#e8e0d0"/></g>
+<text x="800" y="330" text-anchor="middle" font-family="IM Fell English SC" font-size="200" font-weight="400" font-style="normal" letter-spacing="40" fill="#f1dfb8" >WICK</text>
+<line x1="220" y1="395" x2="420" y2="395" stroke="#a8322a" stroke-width="2"/><line x1="1180" y1="395" x2="1380" y2="395" stroke="#a8322a" stroke-width="2"/>
+<text x="800" y="408" text-anchor="middle" font-family="IM Fell English" font-size="46" font-weight="400" font-style="italic" letter-spacing="0" fill="#d6c494" >A little light, a long way down</text>
+</svg>
