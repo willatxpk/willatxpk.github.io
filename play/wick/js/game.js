@@ -29,7 +29,7 @@ addEventListener("keydown", e => {
   if (a) { e.preventDefault(); if (!e.repeat && !consumed) I.pressed[a] = true; I.down[a] = true; }
 });
 addEventListener("keyup", e => { const a = KEYS[e.code]; if (a) I.down[a] = false; });
-addEventListener("blur", () => { I.down = {}; if (G.running && !G.modal && !G.ending) openPause(); });
+addEventListener("blur", () => { I.down = {}; I.mouseHeld = false; if (typeof releaseAll === "function") releaseAll(); if (G.running && !G.modal && !G.ending) openPause(); });
 
 function toWorld(e) {
   const r = cv.getBoundingClientRect();
@@ -55,8 +55,12 @@ function boot() {
   mapInit();
   newState();
   if (TOUCH) { document.body.classList.add("touch"); buildTouch(); }
+  // iOS ignores user-scalable=no, so block its pinch and double-tap gestures directly
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { I.down = {}; I.mouseHeld = false; if (TOUCH) releaseAll(); if (G.running && !G.modal && !G.ending) openPause(); } });
   const c = $("game");
-  c.addEventListener("mousedown", e => { if (!G.running || G.modal) return; SND.init(); if (e.button === 0) { I.aim = toWorld(e); I.mouseHeld = true; I.down.attack = true; I.pressed.attack = true; } else if (e.button === 2) { placeTorch(toWorld(e)); } });
+  if (!TOUCH) c.addEventListener("mousedown", e => { if (!G.running || G.modal) return; SND.init(); if (e.button === 0) { I.aim = toWorld(e); I.mouseHeld = true; I.down.attack = true; I.pressed.attack = true; } else if (e.button === 2) { placeTorch(toWorld(e)); } });
   addEventListener("mousemove", e => { if (I.mouseHeld) I.aim = toWorld(e); });
   addEventListener("mouseup", e => { if (e.button === 0) { I.mouseHeld = false; I.down.attack = false; I.aim = null; } });
   c.addEventListener("contextmenu", e => e.preventDefault());
@@ -119,6 +123,7 @@ function crawlNext() {
 function beginPlay() {
   G.running = true; G.modal = null;
   $("hud").hidden = false; $("touch").hidden = !TOUCH;
+  if (TOUCH) requestAnimationFrame(measureTouch);
   updateHud();
   G.region = null;
 }
@@ -590,25 +595,101 @@ function endingNext() {
 }
 
 // ---------------------------------------------------------------- touch controls
+// Every finger is tracked directly and the held buttons are worked out again on each touch event,
+// so a button can never stay held after the finger has gone. The left thumb uses a d-pad zone.
+const TB = [];          // { id, el, cx, cy, r, pad }
+let padC = null, touchHeld = new Set();
 function buildTouch() {
   const t = $("touch");
   const btns = [
-    { id: "left", l: "◀", x: 18, y: 92, side: "l" }, { id: "right", l: "▶", x: 132, y: 92, side: "l" }, { id: "up", l: "▲", x: 75, y: 150, side: "l" }, { id: "down", l: "▼", x: 75, y: 34, side: "l" },
+    { id: "left", l: "◀", x: 18, y: 92, side: "l", pad: 1 }, { id: "right", l: "▶", x: 132, y: 92, side: "l", pad: 1 }, { id: "up", l: "▲", x: 75, y: 150, side: "l", pad: 1 }, { id: "down", l: "▼", x: 75, y: 34, side: "l", pad: 1 },
     { id: "jump", l: "Jump", x: 18, y: 40, side: "r" }, { id: "attack", l: "Pick", x: 86, y: 70, side: "r" }, { id: "dash", l: "Dash", x: 18, y: 112, side: "r" },
     { id: "interact", l: "E", x: 152, y: 40, side: "r", sm: 1 }, { id: "candle", l: "F", x: 150, y: 110, side: "r", sm: 1 }, { id: "heal", l: "Q", x: 92, y: 140, side: "r", sm: 1 },
     { id: "torch", l: "T", x: 140, y: 170, side: "r", sm: 1 }, { id: "salve", l: "R", x: 30, y: 180, side: "r", sm: 1 },
+    { id: "map", l: "Map", top: 14, sm: 1, tap: 1 }, { id: "pause", l: "II", top: 64, sm: 1, tap: 1 },
   ];
   for (const b of btns) {
     const el = document.createElement("div"); el.className = "tb" + (b.sm ? " sm" : ""); el.textContent = b.l;
-    el.style[b.side === "l" ? "left" : "right"] = `calc(${b.x}px + env(safe-area-inset-${b.side === "l" ? "left" : "right"}))`;
-    el.style.bottom = `calc(${b.y}px + env(safe-area-inset-bottom))`;
-    const on = e => { e.preventDefault(); SND.init(); if (G.modal || !G.running) { uiKey(b.id === "attack" ? "interact" : b.id === "jump" ? "jump" : b.id); return; } I.down[b.id] = true; I.pressed[b.id] = true; el.classList.add("on"); };
-    const off = e => { e.preventDefault(); I.down[b.id] = false; el.classList.remove("on"); };
-    el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
+    if (b.top != null) { el.style.top = "calc(10px + env(safe-area-inset-top))"; el.style.right = `calc(${b.top}px + env(safe-area-inset-right))`; }
+    else {
+      el.style[b.side === "l" ? "left" : "right"] = `calc(${b.x}px + env(safe-area-inset-${b.side === "l" ? "left" : "right"}))`;
+      el.style.bottom = `calc(${b.y}px + env(safe-area-inset-bottom))`;
+    }
     t.appendChild(el);
+    TB.push({ id: b.id, el, pad: !!b.pad, tap: !!b.tap });
   }
-  const top = (l, x, a) => { const el = document.createElement("div"); el.className = "tb sm"; el.textContent = l; el.style.top = "10px"; el.style.right = `calc(${x}px + env(safe-area-inset-right))`; el.addEventListener("pointerdown", e => { e.preventDefault(); SND.init(); if (a === "map") { if (G.modal === "map") closeMap(); else if (!G.modal) openMap(); } else { if (G.modal === "pause") closePause(); else if (!G.modal) openPause(); } }); t.appendChild(el); };
-  top("Map", 14, "map"); top("II", 64, "pause");
+  measureTouch();
+  addEventListener("resize", () => setTimeout(measureTouch, 50));
+  addEventListener("orientationchange", () => setTimeout(measureTouch, 300));
+  const opt = { passive: false };
+  document.addEventListener("touchstart", onTouch, opt);
+  document.addEventListener("touchmove", onTouch, opt);
+  document.addEventListener("touchend", onTouch, opt);
+  document.addEventListener("touchcancel", onTouch, opt);
+}
+function measureTouch() {
+  for (const b of TB) { const r = b.el.getBoundingClientRect(); b.cx = r.left + r.width / 2; b.cy = r.top + r.height / 2; b.r = r.width / 2; }
+  const L = TB.filter(b => b.pad);
+  if (L.length) padC = { x: L.reduce((a, b) => a + b.cx, 0) / L.length, y: L.reduce((a, b) => a + b.cy, 0) / L.length };
+}
+function playing() { return G.running && !G.modal && !G.ending && $("crawl").hidden; }
+function buttonsAt(x, y) {
+  // the d-pad: direction from its centre, with diagonals
+  if (padC) {
+    const dx = x - padC.x, dy = y - padC.y, d = Math.hypot(dx, dy);
+    if (d < 130 && x < innerWidth / 2) {
+      const out = [];
+      if (d < 14) return out;
+      const a = Math.atan2(dy, dx);
+      if (Math.cos(a) > .38) out.push("right"); if (Math.cos(a) < -.38) out.push("left");
+      if (Math.sin(a) < -.6) out.push("up"); if (Math.sin(a) > .6) out.push("down");
+      return out;
+    }
+  }
+  // other buttons: the nearest one, if the finger is on or close to it
+  let best = null, bd = 1e9;
+  for (const b of TB) { if (b.pad) continue; const d = Math.hypot(x - b.cx, y - b.cy); if (d < b.r + 14 && d < bd) { bd = d; best = b; } }
+  return best ? [best.id] : [];
+}
+function onTouch(e) {
+  // Map and pause toggle from anywhere, even over an open menu
+  if (e.type === "touchstart" && G.running && !G.ending) {
+    if (TB.some(b => !b.r)) measureTouch();
+    for (const t of e.changedTouches) {
+      const id = buttonsAt(t.clientX, t.clientY)[0];
+      if (id === "map" && (!G.modal || G.modal === "map")) { e.preventDefault(); if (G.modal === "map") closeMap(); else openMap(); releaseAll(); return; }
+      if (id === "pause" && (!G.modal || G.modal === "pause")) { e.preventDefault(); if (G.modal === "pause") closePause(); else openPause(); releaseAll(); return; }
+    }
+  }
+  const inUi = e.target.closest && e.target.closest(".modal, .screen");
+  // Menus, panels and the title use ordinary taps; everything else belongs to the game and never zooms or scrolls.
+  if (inUi && !playing()) { if (e.touches.length > 1) e.preventDefault(); if (e.type === "touchend" || e.type === "touchcancel") releaseAll(); return; }
+  e.preventDefault();
+  SND.init();
+  if (TB.some(b => !b.r)) measureTouch();
+  const now = new Set();
+  for (const t of e.touches) for (const id of buttonsAt(t.clientX, t.clientY)) now.add(id);
+  // taps that only act on the moment a finger lands
+  if (e.type === "touchstart") for (const t of e.changedTouches) {
+    const ids = buttonsAt(t.clientX, t.clientY);
+    for (const id of ids) {
+      if (id === "map" || id === "pause") continue;
+      if (!playing()) {
+        if (G.modal === "map") closeMap();
+        else uiKey(id === "attack" ? "interact" : id);
+      }
+    }
+  }
+  if (!playing()) { releaseAll(); return; }
+  for (const id of now) if (!touchHeld.has(id)) { I.pressed[id] = true; I.down[id] = true; }
+  for (const id of touchHeld) if (!now.has(id)) I.down[id] = false;
+  touchHeld = now;
+  for (const b of TB) b.el.classList.toggle("on", now.has(b.id));
+}
+function releaseAll() {
+  for (const id of touchHeld) I.down[id] = false;
+  touchHeld = new Set();
+  for (const b of TB) b.el.classList.remove("on");
 }
 
 // ---------------------------------------------------------------- drawing a frame

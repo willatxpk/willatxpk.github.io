@@ -135,7 +135,7 @@ function updatePlayer(p, dt, I) {
     if (G.hp > 0) { p.x = p.safe.x; p.y = p.safe.y; p.vx = p.vy = 0; fadeFlash(); }
   }
   // swinging the pick
-  if ((I.pressed.attack || (I.down.attack && I.mouseHeld)) && p.swingCd <= 0 && !healing) startSwing(p, I);
+  if ((I.pressed.attack || (I.down.attack && (I.mouseHeld || TOUCH))) && p.swingCd <= 0 && !healing) startSwing(p, I);
   if (p.swing > 0 && !p.swingHit && p.swing < p.swingDur - .04) { p.swingHit = true; resolveSwing(p); }
 }
 function standingOnPlatform(p) {
