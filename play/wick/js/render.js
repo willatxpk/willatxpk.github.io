@@ -41,6 +41,7 @@ function buildAtlas() {
       case T.DOOR: g.fillStyle = "#1c1b22"; g.fillRect(ox, oy, TS, TS); g.fillStyle = "#3c3a46"; for (let i = 0; i < 4; i++) g.fillRect(ox + 1 + i * 4, oy, 2, TS); g.fillStyle = "#6a6578"; g.fillRect(ox + 2, oy + 7, 2, 2); break;
       case T.SPIKES: g.clearRect(ox, oy, TS, TS); g.fillStyle = "#cfc6c2"; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(ox + i * 4, oy + TS); g.lineTo(ox + i * 4 + 2, oy + 5 + r() * 4); g.lineTo(ox + i * 4 + 4, oy + TS); g.fill(); } break;
       case T.CAP: g.clearRect(ox, oy, TS, TS); g.fillStyle = "#d6cfc0"; g.fillRect(ox + 7, oy + 10, 2, 6); g.fillStyle = "#e9e0f0"; g.beginPath(); g.ellipse(ox + 8, oy + 10, 5, 3, 0, Math.PI, 0); g.fill(); g.fillStyle = "#a6d8ff"; g.fillRect(ox + 5, oy + 9, 1, 1); g.fillRect(ox + 10, oy + 8, 1, 1); break;
+      case T.PACKED: g.fillStyle = "#2e231c"; g.fillRect(ox, oy, TS, TS); for (let row = 0; row < 2; row++) for (let b = -1; b < 2; b++) { g.fillStyle = shade("#5a4433", .85 + r() * .3); g.fillRect(Math.max(ox, ox + b * 8 + row * 4 + 1), oy + row * 8 + 1, 6, 6); } break;
       default: g.clearRect(ox, oy, TS, TS);
     }
   }
@@ -134,12 +135,12 @@ function lightAt(px, py) {
   if (x < 0 || y < 0 || x >= LM.w || y >= LM.h) return 0;
   return LM.v[y * LM.w + x];
 }
-function drawDarkness(cam) {
+function drawDarkness(cam, maxA = 1) {
   const W = LM.w, H = LM.h;
   if (!LMc || LMc.width !== W || LMc.height !== H) { LMc = canvas(W, H); LMg = LMc.getContext("2d"); LMimg = LMg.createImageData(W, H); }
   const d = LMimg.data, v = LM.v;
   for (let i = 0; i < W * H; i++) {
-    const l = clamp(v[i] / 5, 0, 1), a = 1 - l * l * (3 - 2 * l);
+    const l = clamp(v[i] / 5, 0, 1), a = Math.min(maxA, 1 - l * l * (3 - 2 * l));
     d[i * 4] = 2; d[i * 4 + 1] = 1; d[i * 4 + 2] = 4; d[i * 4 + 3] = a * 255;
   }
   LMg.putImageData(LMimg, 0, 0);
@@ -243,7 +244,13 @@ function drawObjects(cam, time, state) {
         cx.fillStyle = "#e8d7b0"; cx.beginPath(); cx.moveTo(x, y - 3 + b); cx.bezierCurveTo(x - 9, y - 10 + b, x - 4, y - 18 + b, x, y - 12 + b); cx.bezierCurveTo(x + 4, y - 18 + b, x + 9, y - 10 + b, x, y - 3 + b); cx.fill();
         cx.fillStyle = "#b03a2e"; cx.fillRect(x - 1, y - 12 + b, 2, 5);
       } break;
-      case "ability": if (!state.abilities[o.key]) {
+      case "ability": if (!state.abilities[o.key] && o.key === "blade") {
+        const b = Math.sin(time * 2) * 2;
+        cx.fillStyle = "#3a2c20"; cx.fillRect(x - 6, y - 3, 12, 3);
+        cx.strokeStyle = "#d8b45e"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - 8, y - 8 + b); cx.lineTo(x + 8, y - 14 + b); cx.stroke(); cx.lineWidth = 1;
+        cx.fillStyle = "#f0d48a"; cx.beginPath(); cx.arc(x + 9, y - 14.5 + b, 2.5, 0, 7); cx.fill();
+        cx.fillStyle = "#5a3e28"; cx.fillRect(x - 10, y - 8 + b, 4, 2);
+      } else if (!state.abilities[o.key]) {
         const b = Math.sin(time * 2) * 2;
         cx.strokeStyle = "#c0392b"; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x - 7, y - 6 + b); cx.quadraticCurveTo(x, y - 14 + b, x + 7, y - 6 + b); cx.quadraticCurveTo(x + 9, y - 2 + b, x + 5, y + b); cx.stroke(); cx.lineWidth = 1;
       } break;
@@ -308,6 +315,13 @@ function drawWick(p, time) {
   cx.fillStyle = "#e9dcc0"; cx.fillRect(x - 1 + f * .5, y - 20, 2, 4);
   if (p.candleOn) flame(x + f * .5, y - 21, .75, time);
   else { cx.fillStyle = "rgba(170,170,170,.4)"; cx.fillRect(x + f * .5 + Math.sin(time * 3) * 1, y - 24 - (time * 6 % 5), 1, 1); }
+  // guarding with the snuffer
+  if (p.guarding) {
+    cx.strokeStyle = "#c9a45a"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x + f * 6, y - 2); cx.lineTo(x + f * 7, y - 17); cx.stroke();
+    cx.fillStyle = "#e0bd6a"; cx.beginPath(); cx.arc(x + f * 7, y - 17, 2.2, 0, 7); cx.fill(); cx.lineWidth = 1;
+    cx.strokeStyle = `rgba(240,210,140,${p.guardT < .22 ? .8 : .3})`; cx.beginPath(); cx.arc(x, y - 8, 11, f > 0 ? -1 : Math.PI - 1, f > 0 ? 1 : Math.PI + 1); cx.stroke();
+    return;
+  }
   // pick
   const sw = p.swing > 0 ? 1 - p.swing / p.swingDur : -1;
   cx.save(); cx.translate(x + f * 3, y - 7);
@@ -323,10 +337,10 @@ function drawWick(p, time) {
   cx.beginPath(); cx.moveTo(8, -5); cx.quadraticCurveTo(11, 0, 8, 5); cx.lineTo(9.5, 0); cx.fill();
   cx.restore();
   if (sw >= 0 && sw < .6) {
-    cx.strokeStyle = `rgba(230,225,210,${.5 * (1 - sw)})`; cx.lineWidth = 2; cx.beginPath();
+    cx.strokeStyle = p.abilities.blade ? `rgba(240,205,130,${.65 * (1 - sw)})` : `rgba(230,225,210,${.5 * (1 - sw)})`; cx.lineWidth = 2; cx.beginPath();
     const cxp = x + (p.swingDir === "side" ? f * 10 : 0), cyp = y - 8 + (p.swingDir === "up" ? -10 : p.swingDir === "down" ? 10 : 0);
     const base = p.swingDir === "up" ? -Math.PI / 2 : p.swingDir === "down" ? Math.PI / 2 : f > 0 ? 0 : Math.PI;
-    cx.arc(cxp, cyp, 9, base - 1.1, base + 1.1); cx.stroke(); cx.lineWidth = 1;
+    cx.arc(cxp, cyp, p.abilities.blade ? 13 : 9, base - 1.1, base + 1.1); cx.stroke(); cx.lineWidth = 1;
   }
 }
 

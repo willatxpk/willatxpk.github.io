@@ -160,6 +160,7 @@ const SIGNS = {
   pick: "J or click to swing the pick. It digs dirt and salt as well as it hits things. Hold ↑ or ↓ to swing up or down.",
   shrine: "Rest at shrines (E): they mend you, refill your candle, save, and let you make things from what you dig up.",
   heal: "Hitting things fills your embers. Hold Q to spend three embers and mend a heart.",
+  build: "Clay and waxstone you dig are building blocks. B or right-click places one: jump and place one under yourself to climb, or build steps and bridges.",
   torch: "T places a torch. Torches burn forever, and things that hunt by light will find you in them.",
 };
 
@@ -215,4 +216,5 @@ const ABILITY_TEXT = {
   dash: { name: "Rue's Scarf", how: "Press Shift (or C) to dash. It also carries you through the air." },
   cling: { name: "Hooked Mittens", how: "Slide down walls by holding toward them, and jump off them to climb." },
   wings: { name: "Moth Wings", how: "Jump again in the air." },
+  blade: { name: "The Chandlers' Snuffer", how: "A long brass candle-snuffer, its bell hammered into an edge. The Chandlers use these to put out children's candles. It hits harder and reaches further than your pick (which still does the digging). Hold G, or Guard, to block blows from the front. Block just as a blow lands to parry it: the attacker staggers and you catch two embers." },
 };

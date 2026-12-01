@@ -68,6 +68,10 @@ function updatePlayer(p, dt, I) {
     if (p.healT >= .9) { p.healT = 0; G.embers -= 3; G.hp++; SND.play("heal"); floatText(p, "+1", "#ffd98a"); }
   } else p.healT = 0;
   const healing = p.healT > 0;
+  // guarding with the snuffer
+  const guard = I.down.guard && G.abilities.blade && !healing && p.swing <= 0 && p.dashT <= 0;
+  if (guard) { if (!p.guarding) p.guardT = 0; p.guardT += dt; }
+  p.guarding = guard;
 
   const wet = boxTiles({ x: p.x, y: p.y + 6, w: p.w, h: p.h - 6 }, t => t === T.WATER);
   const headWet = boxTiles({ x: p.x, y: p.y, w: p.w, h: 4 }, t => t === T.WATER);
@@ -82,9 +86,9 @@ function updatePlayer(p, dt, I) {
     p.dashT -= dt; p.vy = 0;
     if (Math.random() < .8) spark(p.x + p.w / 2, p.y + rnd(2, 12), "rgba(200,60,50,A)", 1.5, 0);
   } else {
-    const top = PHYS.run * (wet ? .6 : 1);
+    const top = PHYS.run * (wet ? .6 : 1) * (p.guarding ? .35 : 1);
     if (p.wallLock <= 0) p.vx = approach(p.vx, mx * top, (p.ground ? PHYS.accG : PHYS.accA) * dt);
-    if (mx) p.face = mx;
+    if (mx && !p.guarding) p.face = mx;
     p.vy += PHYS.grav * (wet ? .35 : 1) * dt;
     p.vy = Math.min(p.vy, wet ? 70 : PHYS.maxFall);
   }
@@ -135,7 +139,8 @@ function updatePlayer(p, dt, I) {
     if (G.hp > 0) { p.x = p.safe.x; p.y = p.safe.y; p.vx = p.vy = 0; fadeFlash(); }
   }
   // swinging the pick
-  if ((I.pressed.attack || (I.down.attack && (I.mouseHeld || TOUCH))) && p.swingCd <= 0 && !healing) startSwing(p, I);
+  if ((I.pressed.attack || (I.down.attack && (I.mouseHeld || TOUCH))) && p.swingCd <= 0 && !healing && !p.guarding) startSwing(p, I);
+  if (I.pressed.build) placeBlock(I.buildAt || null);
   if (p.swing > 0 && !p.swingHit && p.swing < p.swingDur - .04) { p.swingHit = true; resolveSwing(p); }
 }
 function standingOnPlatform(p) {
@@ -144,7 +149,7 @@ function standingOnPlatform(p) {
   return (TILE[a].platform || !TILE[a].solid) && (TILE[b].platform || !TILE[b].solid) && (TILE[a].platform || TILE[b].platform);
 }
 function startSwing(p, I) {
-  p.swing = p.swingDur; p.swingCd = .3; p.swingHit = false;
+  p.swing = p.swingDur; p.swingCd = G.abilities.blade ? .26 : .3; p.swingHit = false;
   if (I.aim) {
     const ax = I.aim.x - (p.x + p.w / 2), ay = I.aim.y - (p.y + 6);
     p.face = ax < 0 ? -1 : 1;
@@ -160,7 +165,8 @@ function swingBox(p) {
   const cxp = p.x + p.w / 2, cyp = p.y + p.h / 2;
   if (p.swingDir === "up") return { x: cxp - 10, y: p.y - 18, w: 20, h: 20 };
   if (p.swingDir === "down") return { x: cxp - 9, y: p.y + p.h - 2, w: 18, h: 20 };
-  return { x: p.face > 0 ? cxp : cxp - 22, y: cyp - 10, w: 22, h: 18 };
+  const reach = G.abilities.blade ? 30 : 22;
+  return { x: p.face > 0 ? cxp : cxp - reach, y: cyp - 10, w: reach, h: 18 };
 }
 function resolveSwing(p) {
   const box = swingBox(p), dmg = [0, 1, 2, 3][G.tier];
@@ -171,7 +177,7 @@ function resolveSwing(p) {
     if (overlap(box, eb)) {
       if (e.type === "wick" && !e.lit) continue;
       hitSomething = true;
-      if (damageEnemy(e, dmg, p.face, p.swingDir)) gainEmber = true;
+      if (damageEnemy(e, dmg + (G.abilities.blade ? 1 : 0), p.face, p.swingDir)) gainEmber = true;
     }
   }
   if (hitSomething) {
@@ -225,12 +231,60 @@ function mineTile(tx, ty, dmg) {
   if (done >= d.hp) {
     World.set(tx, ty, T.AIR);
     for (let k = 0; k < 6; k++) spark(px, py, col, 2.5, -60);
-    if (d.drop) { G.inv[d.drop] = (G.inv[d.drop] || 0) + 1; floatTextAt(px, py, "+1 " + ({ salt: "salt", copper: "copper", glimmer: "glimmer", tallow: "tallow", rootwood: "rootwood", saltcap: "saltcap", torch: "torch" }[d.drop]), "#e8dcc4"); updateHud(); }
+    if (d.drop) { G.inv[d.drop] = (G.inv[d.drop] || 0) + 1; floatTextAt(px, py, "+1 " + ({ salt: "salt", copper: "copper", glimmer: "glimmer", tallow: "tallow", rootwood: "rootwood", saltcap: "saltcap", torch: "torch", block: "block" }[d.drop]), "#e8dcc4"); if (d.drop === "block" && G.inv.block >= 3 && !G.flags.buildHint) { G.flags.buildHint = true; hint(TOUCH ? "Clay and waxstone you dig are building blocks. Tap Block to place one: jump and place one under yourself to climb, or build steps and bridges. Hold ▲ or ▼ to place above or below." : SIGNS.build, 7); } updateHud(); }
   } else World.dmg.set(i, done);
 }
 
-function hurt(n, fromX, hazard) {
+// ---------------------------------------------------------------- building
+function placeBlock(at) {
+  const p = G.p;
+  if ((G.inv.block || 0) <= 0) { say("You have no blocks. Dig clay or waxstone to get some.", 2.5); return; }
+  let tx, ty;
+  const cxp = p.x + p.w / 2;
+  if (at) {
+    if (dist(at.x, at.y, cxp, p.y + 7) > 5 * TS) return;
+    tx = Math.floor(at.x / TS); ty = Math.floor(at.y / TS);
+  } else if (I.down.down || (!p.ground && !I.down.left && !I.down.right && !I.down.up)) {
+    // under yourself: the first free tile below your feet that something can hold up (so jumping and placing builds a pillar)
+    tx = Math.floor(cxp / TS); ty = Math.floor((p.y + p.h + 1) / TS);
+    for (let k = 0; k < 5 && !canPlace(tx, ty); k++) ty++;
+  }
+  else if (I.down.up) { tx = Math.floor(cxp / TS); ty = Math.floor((p.y - 2) / TS); }
+  else {
+    tx = Math.floor((cxp + p.face * (p.w / 2 + 6)) / TS); ty = Math.floor((p.y + p.h - 2) / TS);
+    if (!canPlace(tx, ty)) ty = Math.floor((p.y + p.h + 2) / TS); // a bridge tile ahead, at floor level
+  }
+  if (!canPlace(tx, ty)) {
+    if (World.noBuild[ty * WW + tx] && World.get(tx, ty) === T.AIR) say("Nothing you build will hold here.", 2);
+    return;
+  }
+  World.set(tx, ty, T.PACKED); G.inv.block--; SND.play("mine", false); updateHud();
+  for (let k = 0; k < 4; k++) spark(tx * TS + 8, ty * TS + 8, "rgba(120,95,70,A)", 2, -20);
+}
+function canPlace(tx, ty) {
+  const t = World.get(tx, ty);
+  if (t !== T.AIR && t !== T.WATER) return false;
+  if (World.noBuild[ty * WW + tx]) return false;
+  const p = G.p, box = { x: tx * TS, y: ty * TS, w: TS, h: TS };
+  if (overlap(box, p)) return false;
+  for (const e of G.enemies) if (!e.dead && e.type !== "chandler" && !e.stalker && overlap(box, enemyBox(e))) return false;
+  const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = World.get(tx + dx, ty + dy); return TILE[n].solid || TILE[n].platform; });
+  return near;
+}
+
+function hurt(n, fromX, hazard, unblockable, src) {
   if (G.dying || G.p.inv > 0 || G.ending) return;
+  const p = G.p, pcx = p.x + p.w / 2;
+  if (p.guarding && !hazard && !unblockable && !p.hidden && (fromX == null || Math.abs(fromX - pcx) < 4 || sign(fromX - pcx) === p.face)) {
+    if (p.guardT < .22) {
+      p.inv = .5; G.embers = Math.min(6, G.embers + 2); SND.play("clink"); SND.play("hit"); G.hitstop = .08; fadeFlash();
+      floatText(p, "parried", "#f0d48a");
+      if (src) { src.stun = .7; src.parried = .8; src.vx = p.face * 160; src.flash = .15; }
+    } else { p.inv = .35; SND.play("clink"); floatText(p, "blocked", "#cdbf9f"); }
+    p.vx = -p.face * 130;
+    for (let i = 0; i < 6; i++) spark(pcx + p.face * 8, p.y + 6, "rgba(255,225,160,A)", 1.5, -40);
+    return;
+  }
   G.hp -= n; G.p.inv = 1.1; G.shake = .3; SND.play("hurt");
   if (!hazard) { G.p.vx = (G.p.x < fromX ? -1 : 1) * 180; G.p.vy = -180; G.p.dashT = 0; }
   if (G.p.hidden) unhide(G.p);
@@ -306,7 +360,7 @@ function updateEnemy(e, dt) {
   const p = G.p, px = p.x + p.w / 2, py = p.y + p.h / 2;
   e.anim += dt; e.flash -= dt; e.t += dt; e.cool -= dt; if (e.stun > 0) e.stun -= dt;
   const dx = px - e.x, dy = py - (e.y - e.h / 2), d = Math.hypot(dx, dy);
-  const touch = () => { if (!p.hidden && overlap(enemyBox(e), p)) hurt(EDEF[e.type].dmg, e.x); };
+  const touch = () => { if (!p.hidden && overlap(enemyBox(e), p)) hurt(EDEF[e.type].dmg, e.x, false, false, e); };
   switch (e.type) {
     case "crawler": {
       const b = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
@@ -341,7 +395,7 @@ function updateEnemy(e, dt) {
       const r = moveBox(b, e.vx * dt, e.vy * dt, false);
       if (r.hx) e.vx *= -.5; if (r.hy) e.vy *= -.5;
       e.x = b.x + b.w / 2; e.y = b.y + b.h / 2; e.face = sign(e.vx) || e.face;
-      if (!p.hidden && overlap({ x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h }, p)) hurt(1, e.x);
+      if (!p.hidden && overlap({ x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h }, p)) hurt(1, e.x, false, false, e);
       break;
     }
     case "waxchild": {
@@ -482,6 +536,7 @@ function updateMatron(e, dt, px, py, dx, dy, d) {
   const A = World.boss1, floor = (A.y1 + 1) * TS, p = G.p;
   e.hittable = true;
   if (e.state === "intro") { if (e.t > 2.2) { e.state = "walk"; e.t = 0; } return; }
+  if (e.parried > 0) { e.parried -= dt; e.arm = 0; if (e.parried <= 0) { e.state = "walk"; e.t = 0; } return; }
   const half = e.hp < e.maxHp / 2;
   if (half && !e.halfDone) { e.halfDone = true; G.lines(BOSS_LINES.matronHalf); SND.play("bossRoar"); }
   const spd = half ? 1.35 : 1;
@@ -516,13 +571,14 @@ function updateMatron(e, dt, px, py, dx, dy, d) {
       break;
   }
   if (!e.air && e.state !== "jump") e.y = floor;
-  if (!p.hidden && overlap({ x: e.x - 18, y: e.y - 100, w: 36, h: 100 }, p)) hurt(1, e.x);
+  if (!p.hidden && overlap({ x: e.x - 18, y: e.y - 100, w: 36, h: 100 }, p)) hurt(1, e.x, false, false, e);
 }
 
 function updateLampBoss(e, dt, px, py, dx, dy, d) {
   const A = World.boss2, floor = (A.y1 + 1) * TS, p = G.p;
   e.hittable = true; e.lampLit = true;
   if (e.state === "intro") { if (e.t > 3) { e.state = "walk"; e.t = 0; } return; }
+  if (e.parried > 0) { e.parried -= dt; e.hookSwing = 0; e.y = floor; if (e.parried <= 0) { e.state = "walk"; e.t = 0; } return; }
   const half = e.hp < e.maxHp / 2;
   if (half && !e.halfDone) { e.halfDone = true; G.lines(BOSS_LINES.lampHalf); SND.play("bossRoar"); }
   e.flare = Math.max(0, (e.flare || 0) - dt);
@@ -546,7 +602,7 @@ function updateLampBoss(e, dt, px, py, dx, dy, d) {
       if (e.t > .45) { e.state = "walk"; e.t = 0; }
       break;
     }
-    case "flareUp": e.glowUp = Math.min(1, e.t / 1.3); if (e.t > 1.3) { e.state = "flare"; e.t = 0; e.flare = .5; SND.play("beam"); if (p.candleOn && !p.hidden) { hurt(2, e.x); say("The lamp saw you burning.", 2); } } break;
+    case "flareUp": e.glowUp = Math.min(1, e.t / 1.3); if (e.t > 1.3) { e.state = "flare"; e.t = 0; e.flare = .5; SND.play("beam"); if (p.candleOn && !p.hidden) { hurt(2, e.x, false, true); say("The lamp saw you burning.", 2); } } break;
     case "flare": e.glowUp = 0; if (e.t > .5) { e.state = "walk"; e.t = 0; } break;
     case "crouch": if (e.t > .5) { e.state = "lunge"; e.t = 0; e.face = sign(dx) || e.face; SND.play("dash"); } break;
     case "lunge":
@@ -560,7 +616,7 @@ function updateLampBoss(e, dt, px, py, dx, dy, d) {
       break;
   }
   e.y = floor;
-  if (!p.hidden && overlap({ x: e.x - 12, y: e.y - 96, w: 24, h: 96 }, p)) hurt(1, e.x);
+  if (!p.hidden && overlap({ x: e.x - 12, y: e.y - 96, w: 24, h: 96 }, p)) hurt(1, e.x, false, false, e);
 }
 
 function updateHeartBoss(e, dt, px, py, dx, dy, d) {
@@ -595,7 +651,7 @@ function updateHeartBoss(e, dt, px, py, dx, dy, d) {
       const k = clamp((b.t - b.tele) / b.dur, 0, 1); b.a = lerp(b.a0, b.a1, k); b.on = true;
       const ap = Math.atan2(py - e.y, px - e.x);
       let diff = Math.atan2(Math.sin(ap - b.a), Math.cos(ap - b.a));
-      if (Math.abs(diff) < .07 && lineClear(e.x, e.y, px, py) && !p.hidden) hurt(1, e.x);
+      if (Math.abs(diff) < .07 && lineClear(e.x, e.y, px, py) && !p.hidden) hurt(1, e.x, false, true);
       if (k >= 1) e.beam = null;
     } else { b.a = b.a0; b.on = false; }
   }

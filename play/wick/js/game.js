@@ -11,7 +11,7 @@ const G = {
   inv: {}, tier: 1, abilities: {}, memories: {}, flags: {}, visited: {},
   shrine: "dorm", enemies: [], parts: [], shocks: [], drips: [], lightSources: [],
   boss: null, shade: null, hitstop: 0, shake: 0, dying: 0, ending: false, region: null,
-  cam: { x: 0, y: 0 }, explored: new Uint8Array(WW * WH), lineQueue: [], lineT: 0, lineCb: null,
+  cam: { x: 0, y: 0 }, bright: parseFloat(storeGet("wick-bright") ?? "0.6"), explored: new Uint8Array(WW * WH), lineQueue: [], lineT: 0, lineCb: null,
 };
 G.lines = (arr, cb, whisper) => { G.lineQueue = arr.slice(); G.lineCb = cb || null; G.lineWhisper = !!whisper; G.lineT = 0; nextLine(); };
 
@@ -20,7 +20,7 @@ const I = { down: {}, pressed: {}, aim: null, mouseHeld: false, mouse: null };
 const KEYS = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
   Space: "jump", KeyZ: "jump", KeyK: "jump", KeyJ: "attack", KeyX: "attack", ShiftLeft: "dash", ShiftRight: "dash", KeyC: "dash", KeyL: "dash",
-  KeyE: "interact", Enter: "confirm", KeyF: "candle", KeyQ: "heal", KeyR: "salve", KeyT: "torch", KeyM: "map", Tab: "map", Escape: "pause", KeyP: "pause",
+  KeyE: "interact", Enter: "confirm", KeyF: "candle", KeyQ: "heal", KeyR: "salve", KeyT: "torch", KeyB: "build", KeyG: "guard", KeyV: "guard", KeyM: "map", Tab: "map", Escape: "pause", KeyP: "pause",
 };
 addEventListener("keydown", e => {
   const a = KEYS[e.code];
@@ -60,7 +60,7 @@ function boot() {
   document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { I.down = {}; I.mouseHeld = false; if (TOUCH) releaseAll(); if (G.running && !G.modal && !G.ending) openPause(); } });
   const c = $("game");
-  if (!TOUCH) c.addEventListener("mousedown", e => { if (!G.running || G.modal) return; SND.init(); if (e.button === 0) { I.aim = toWorld(e); I.mouseHeld = true; I.down.attack = true; I.pressed.attack = true; } else if (e.button === 2) { placeTorch(toWorld(e)); } });
+  if (!TOUCH) c.addEventListener("mousedown", e => { if (!G.running || G.modal) return; SND.init(); if (e.button === 0) { I.aim = toWorld(e); I.mouseHeld = true; I.down.attack = true; I.pressed.attack = true; } else if (e.button === 2) { I.buildAt = toWorld(e); placeBlock(I.buildAt); I.buildAt = null; } });
   addEventListener("mousemove", e => { if (I.mouseHeld) I.aim = toWorld(e); });
   addEventListener("mouseup", e => { if (e.button === 0) { I.mouseHeld = false; I.down.attack = false; I.aim = null; } });
   c.addEventListener("contextmenu", e => e.preventDefault());
@@ -73,6 +73,10 @@ function boot() {
   $("openControls").onclick = () => { $("pauseExtra").innerHTML = controlsHtml(); };
   $("quit").onclick = () => location.reload();
   $("vol").value = SND.volume; $("vol").oninput = e => SND.setVolume(parseFloat(e.target.value));
+  $("bright").value = G.bright; $("bright").oninput = e => { G.bright = parseFloat(e.target.value); storeSet("wick-bright", String(G.bright)); };
+  $("mapClose").onclick = e => { e.stopPropagation(); closeMap(); };
+  $("map").onclick = () => closeMap();
+  if (TOUCH) $("mapHow").textContent = "Tap anywhere to close";
   $("shrineLeave").onclick = closeShrine;
   $("panel").onclick = closePanel;
   $("crawl").onclick = () => crawlNext();
@@ -82,7 +86,7 @@ function boot() {
 }
 
 function newState() {
-  Object.assign(G, { hp: 4, maxHp: 4, embers: 0, motes: 0, fuel: 240, fuelMax: 240, inv: { salt: 0, copper: 0, glimmer: 0, tallow: 0, rootwood: 0, saltcap: 0, torch: 2, salve: 0 }, tier: 1, abilities: {}, memories: {}, flags: {}, visited: {}, shrine: "dorm", shade: null, boss: null, playTime: 0, ending: false });
+  Object.assign(G, { hp: 4, maxHp: 4, embers: 0, motes: 0, fuel: 240, fuelMax: 240, inv: { salt: 0, copper: 0, glimmer: 0, tallow: 0, rootwood: 0, saltcap: 0, torch: 2, salve: 0, block: 0 }, tier: 1, abilities: {}, memories: {}, flags: {}, visited: {}, shrine: "dorm", shade: null, boss: null, playTime: 0, ending: false });
   G.explored.fill(0);
   const s = shrineObj("dorm");
   G.p = makePlayer(s.x * TS - 30, s.y * TS + 2);
@@ -93,8 +97,8 @@ function newState() {
 function shrineObj(id) { return World.objs.find(o => o.type === "shrine" && o.id === id); }
 
 function controlsHtml() {
-  const rows = TOUCH ? [["◀ ▶ ▲ ▼", "move, look, aim the pick"], ["Jump", "jump; again in the air once you have wings"], ["Pick", "swing: fights and digs"], ["Dash", "once you have Rue's scarf"], ["E", "hide, rest, interact"], ["F", "light or snuff your candle"], ["Q", "hold to mend with embers"], ["T / R", "place a torch / drink a salve"]]
-    : [["A D / ← →", "move"], ["Space, Z or K", "jump (hold for higher)"], ["J, X or left-click", "swing the pick at things and at the walls; hold ↑/↓ to swing up or down. Click to dig where you point"], ["Shift, C or L", "dash (once you have Rue's scarf)"], ["E", "hide, rest at shrines, interact"], ["F", "light or snuff your candle"], ["Q (hold)", "mend a heart with three embers"], ["R", "drink a salve"], ["T or right-click", "place a torch"], ["M or Tab", "map"], ["Esc or P", "pause, journal"], ["↓ + jump", "drop through planks"]];
+  const rows = TOUCH ? [["◀ ▶ ▲ ▼", "move, look, aim the pick"], ["Jump", "jump; again in the air once you have wings"], ["Pick", "swing: fights and digs"], ["Dash", "once you have Rue's scarf"], ["Guard", "block with the Snuffer, once you find it"], ["Block", "place a building block (▼ under you, ▲ above)"], ["E", "hide, rest, interact"], ["F", "light or snuff your candle"], ["Q", "hold to mend with embers"], ["T / R", "place a torch / drink a salve"]]
+    : [["A D / ← →", "move"], ["Space, Z or K", "jump (hold for higher)"], ["J, X or left-click", "swing the pick at things and at the walls; hold ↑/↓ to swing up or down. Click to dig where you point"], ["Shift, C or L", "dash (once you have Rue's scarf)"], ["E", "hide, rest at shrines, interact"], ["F", "light or snuff your candle"], ["Q (hold)", "mend a heart with three embers"], ["R", "drink a salve"], ["B or right-click", "place a building block (hold ↓ to place under yourself, ↑ above; click places where you point)"], ["G or V (hold)", "guard with the Snuffer, once you find it; guard just as a blow lands to parry"], ["T", "place a torch"], ["M or Tab", "map"], ["Esc or P", "pause, journal"], ["↓ + jump", "drop through planks"]];
   return `<div class="card" style="margin-top:20px;max-width:560px"><div class="controls">${rows.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div>`;
 }
 function journalHtml() {
@@ -234,7 +238,7 @@ function update(dt) {
   for (const d of G.drips) {
     if (d.wait > 0) { d.wait -= dt; continue; }
     d.vy += 700 * dt; d.y += d.vy * dt;
-    if (!p.hidden && Math.abs(d.x - (p.x + p.w / 2)) < 7 && Math.abs(d.y - (p.y + 6)) < 9) { hurt(1, d.x); d.dead = true; }
+    if (!p.hidden && Math.abs(d.x - (p.x + p.w / 2)) < 7 && Math.abs(d.y - (p.y + 6)) < 9) { hurt(1, d.x, false, true); d.dead = true; }
     if (World.solidPx(d.x, d.y)) { d.dead = true; for (let i = 0; i < 4; i++) spark(d.x, d.y - 2, "rgba(255,210,150,A)", 1.5, -50); }
   }
   G.drips = G.drips.filter(d => !d.dead);
@@ -472,11 +476,12 @@ function fadeFlash() { const f = $("flash"); f.style.transition = "none"; f.styl
 // ---------------------------------------------------------------- HUD
 let hudKey = "";
 function updateHud() {
-  const k = [G.hp, G.maxHp, G.embers, G.motes, G.inv.torch, G.inv.salve, G.p && G.p.candleOn].join(",");
+  const k = [G.hp, G.maxHp, G.embers, G.motes, G.inv.torch, G.inv.salve, G.inv.block, G.p && G.p.candleOn, G.abilities.dash, G.abilities.blade].join(",");
   if (k === hudKey) return; hudKey = k;
   $("hearts").innerHTML = Array.from({ length: G.maxHp }, (_, i) => `<div class="hp${i < G.hp ? "" : " empty"}"></div>`).join("");
   $("embers").innerHTML = Array.from({ length: 6 }, (_, i) => `<div class="em${i < G.embers ? " on" : ""}"></div>`).join("");
-  $("motes").textContent = G.motes; $("torches").textContent = G.inv.torch; $("salves").textContent = G.inv.salve;
+  $("motes").textContent = G.motes; $("torches").textContent = G.inv.torch; $("salves").textContent = G.inv.salve; $("blocks").textContent = G.inv.block || 0;
+  if (TOUCH) for (const b of TB) { if (b.id === "dash") b.el.classList.toggle("dim", !G.abilities.dash); if (b.id === "guard") b.el.classList.toggle("dim", !G.abilities.blade); }
   $("candle").classList.toggle("off", !(G.p && G.p.candleOn));
 }
 function updateHudLive() { $("fuel").style.width = (G.fuel / G.fuelMax * 100).toFixed(1) + "%"; updateHud(); }
@@ -505,7 +510,7 @@ let mapImg = null, mapC = null, mapG = null;
 const MAPCOL = {};
 function mapInit() {
   mapC = canvas(WW, WH); mapG = mapC.getContext("2d"); mapImg = mapG.createImageData(WW, WH);
-  const c = { [T.DIRT]: [74, 58, 48], [T.SALT]: [120, 112, 112], [T.HARDSALT]: [170, 170, 180], [T.BONEWAX]: [190, 175, 140], [T.BEDROCK]: [40, 36, 44], [T.COPPER]: [150, 100, 60], [T.GLIMMER]: [110, 210, 240], [T.TALLOW]: [150, 130, 80], [T.ROOT]: [70, 50, 36], [T.BRICK]: [80, 52, 44], [T.PLANK]: [110, 80, 50], [T.WATER]: [40, 80, 100], [T.SPIKES]: [200, 190, 190], [T.WAXSTONE]: [100, 94, 86], [T.TORCH]: [255, 180, 80], [T.DOOR]: [90, 90, 110], [T.CAP]: [18, 15, 14], [T.AIR]: [18, 15, 14] };
+  const c = { [T.DIRT]: [74, 58, 48], [T.SALT]: [120, 112, 112], [T.HARDSALT]: [170, 170, 180], [T.BONEWAX]: [190, 175, 140], [T.BEDROCK]: [40, 36, 44], [T.COPPER]: [150, 100, 60], [T.GLIMMER]: [110, 210, 240], [T.TALLOW]: [150, 130, 80], [T.ROOT]: [70, 50, 36], [T.BRICK]: [80, 52, 44], [T.PLANK]: [110, 80, 50], [T.WATER]: [40, 80, 100], [T.SPIKES]: [200, 190, 190], [T.WAXSTONE]: [100, 94, 86], [T.TORCH]: [255, 180, 80], [T.DOOR]: [90, 90, 110], [T.CAP]: [18, 15, 14], [T.AIR]: [18, 15, 14], [T.PACKED]: [120, 92, 70] };
   Object.assign(MAPCOL, c);
 }
 function mapPix(x, y) {
@@ -527,22 +532,35 @@ function markExplored() {
 function openMap() {
   G.modal = "map"; $("map").hidden = false;
   mapG.putImageData(mapImg, 0, 0);
-  const mc = $("mapCanvas"), k = 3; mc.width = WW * k; mc.height = WH * k;
+  // frame the explored part of the world (plus a margin) rather than the whole of it
+  let x0 = WW, y0 = WH, x1 = 0, y1 = 0;
+  for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) if (G.explored[y * WW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const pt = [Math.floor((G.p.x + 4) / TS), Math.floor((G.p.y + 7) / TS)];
+  x0 = Math.min(x0, pt[0]); x1 = Math.max(x1, pt[0]); y0 = Math.min(y0, pt[1]); y1 = Math.max(y1, pt[1]);
+  const aspect = 2.2;
+  let w = Math.max(60, x1 - x0 + 24), h = Math.max(30, y1 - y0 + 16);
+  if (w / h < aspect) w = h * aspect; else h = w / aspect;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const ox = clamp(Math.round(mx - w / 2), 0, Math.max(0, WW - w)), oy = clamp(Math.round(my - h / 2), 0, Math.max(0, WH - h));
+  const k = Math.max(3, Math.floor(1100 / w));
+  const mc = $("mapCanvas"); mc.width = Math.round(w * k); mc.height = Math.round(h * k);
   const g = mc.getContext("2d"); g.imageSmoothingEnabled = false;
   g.fillStyle = "#050404"; g.fillRect(0, 0, mc.width, mc.height);
-  g.drawImage(mapC, 0, 0, mc.width, mc.height);
+  g.save(); g.translate(-ox * k, -oy * k);
+  g.drawImage(mapC, 0, 0, WW * k, WH * k);
   g.font = "bold 14px Georgia"; g.textAlign = "center";
   for (const o of World.objs) {
     if (!G.explored[o.y * WW + o.x]) continue;
     if (o.type === "shrine") { g.fillStyle = "#f0a050"; g.beginPath(); g.moveTo(o.x * k + 1, o.y * k - 6); g.lineTo(o.x * k + 6, o.y * k + 3); g.lineTo(o.x * k - 4, o.y * k + 3); g.fill(); }
     if (o.type === "memory" && G.memories[o.key]) { g.fillStyle = "#c9c0b0"; g.fillRect(o.x * k - 2, o.y * k - 2, 5, 5); }
   }
-  const p = G.p; g.fillStyle = "#ffd98a"; g.beginPath(); g.arc((p.x + 4) / TS * k, (p.y + 7) / TS * k, 5, 0, 7); g.fill();
+  const p = G.p; g.fillStyle = "#ffd98a"; g.beginPath(); g.arc((p.x + 4) / TS * k, (p.y + 7) / TS * k, Math.max(5, k * 1.6), 0, 7); g.fill();
   g.strokeStyle = "#000"; g.lineWidth = 2; g.stroke();
   // region names where explored
   g.fillStyle = "rgba(230,215,190,.55)"; g.font = "italic 16px Georgia";
   const labels = [["candleworks", 56, 4], ["galleries", 150, 42], ["nursery", 240, 134], ["rootdark", 70, 120], ["wellspring", 90, 216]];
-  for (const [r, x, y] of labels) if (G.explored.slice(y * WW, y * WW + WW).some(Boolean) || Object.keys(G.visited).length > 1) { if (hasExploredRegion(r)) g.fillText(REGION_NAME[r], x * k, (y + 4) * k); }
+  for (const [r, x, y] of labels) if (hasExploredRegion(r)) g.fillText(REGION_NAME[r], x * k, (y + 4) * k);
+  g.restore();
 }
 function hasExploredRegion(r) {
   const pts = { candleworks: [20, 28], galleries: [106, 47], nursery: [210, 122], rootdark: [126, 158], wellspring: [66, 208] }[r];
@@ -603,9 +621,9 @@ function buildTouch() {
   const t = $("touch");
   const btns = [
     { id: "left", l: "◀", x: 18, y: 92, side: "l", pad: 1 }, { id: "right", l: "▶", x: 132, y: 92, side: "l", pad: 1 }, { id: "up", l: "▲", x: 75, y: 150, side: "l", pad: 1 }, { id: "down", l: "▼", x: 75, y: 34, side: "l", pad: 1 },
-    { id: "jump", l: "Jump", x: 18, y: 40, side: "r" }, { id: "attack", l: "Pick", x: 86, y: 70, side: "r" }, { id: "dash", l: "Dash", x: 18, y: 112, side: "r" },
-    { id: "interact", l: "E", x: 152, y: 40, side: "r", sm: 1 }, { id: "candle", l: "F", x: 150, y: 110, side: "r", sm: 1 }, { id: "heal", l: "Q", x: 92, y: 140, side: "r", sm: 1 },
-    { id: "torch", l: "T", x: 140, y: 170, side: "r", sm: 1 }, { id: "salve", l: "R", x: 30, y: 180, side: "r", sm: 1 },
+    { id: "jump", l: "Jump", x: 18, y: 40, side: "r" }, { id: "attack", l: "Hit", x: 86, y: 62, side: "r" }, { id: "dash", l: "Dash", x: 18, y: 112, side: "r" }, { id: "guard", l: "Guard", x: 92, y: 134, side: "r" },
+    { id: "interact", l: "E", x: 158, y: 30, side: "r", sm: 1 }, { id: "candle", l: "F", x: 160, y: 92, side: "r", sm: 1 }, { id: "build", l: "Block", x: 210, y: 52, side: "r", sm: 1 },
+    { id: "heal", l: "Q", x: 168, y: 150, side: "r", sm: 1 }, { id: "torch", l: "T", x: 214, y: 112, side: "r", sm: 1 }, { id: "salve", l: "R", x: 40, y: 182, side: "r", sm: 1 },
     { id: "map", l: "Map", top: 14, sm: 1, tap: 1 }, { id: "pause", l: "II", top: 64, sm: 1, tap: 1 },
   ];
   for (const b of btns) {
@@ -711,7 +729,8 @@ function render(dt) {
   const L = [];
   const fl = Math.sin(t * 11) * .25 + Math.sin(t * 17) * .15;
   if (p.candleOn && !p.hidden) { const fr = G.fuel > 40 ? 1 : G.fuel / 40; L.push({ x: p.x + p.w / 2, y: p.y - 4, r: 6 + 3.8 * fr + fl + (G.flags.candle2 ? 1 : 0), self: true, col: "rgba(255,170,80,A)" }); }
-  L.push({ x: p.x + p.w / 2, y: p.y + 6, r: 3.4, self: true });
+  const BR = G.bright;
+  L.push({ x: p.x + p.w / 2, y: p.y + 6, r: 3.4 + BR * 2.2, self: true });
   for (const o of World.objs) {
     if (Math.abs(o.x * TS - p.x) > 50 * TS || Math.abs(o.y * TS - p.y) > 30 * TS) continue;
     if (o.type === "shrine") L.push({ x: o.x * TS + 8, y: o.y * TS, r: 8 + fl, col: "rgba(255,180,90,A)" });
@@ -729,7 +748,7 @@ function render(dt) {
   }
   if (G.shade) L.push({ x: G.shade.x + 4, y: G.shade.y + 8, r: 2.5 });
   G.lightSources = L;
-  const amb = (region === "wellspring" ? 1.6 : region === "nursery" ? 1.3 : region === "candleworks" ? .6 : 0) + (G.boss && G.boss.which !== "heart" ? 1.4 : 0);
+  const amb = (region === "wellspring" ? 1.6 : region === "nursery" ? 1.3 : region === "candleworks" ? .6 : 0) + (G.boss && G.boss.which !== "heart" ? 1.4 : 0) + BR * .9;
   const tx0 = Math.floor(c.x / TS), ty0 = Math.floor(c.y / TS);
   computeLight(tx0, ty0, Math.ceil(VW / TS) + 2, Math.ceil(VH / TS) + 2, L, amb);
 
@@ -760,7 +779,7 @@ function render(dt) {
     cx.strokeStyle = b.on ? "rgba(255,240,200,.9)" : `rgba(255,200,140,${.2 + .2 * Math.sin(t * 30)})`; cx.lineWidth = b.on ? 5 : 1;
     cx.beginPath(); cx.moveTo(e.x - c.x, e.y - c.y); cx.lineTo(e.x - c.x + dx * len, e.y - c.y + dy * len); cx.stroke(); cx.lineWidth = 1;
   }
-  drawDarkness(c);
+  drawDarkness(c, .985 - BR * .32);
   // warm glows over the dark
   cx.globalCompositeOperation = "lighter";
   for (const s of L) if (s.col) glow(s.x - c.x, s.y - c.y, s.r * 7, s.col, s.self ? .16 : .13);

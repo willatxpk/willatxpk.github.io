@@ -3,13 +3,13 @@
 
 const WW = 300, WH = 240;
 
-const T = { AIR: 0, DIRT: 1, SALT: 2, HARDSALT: 3, BONEWAX: 4, BEDROCK: 5, COPPER: 6, GLIMMER: 7, TALLOW: 8, ROOT: 9, BRICK: 10, PLANK: 11, WATER: 12, SPIKES: 13, WAXSTONE: 14, TORCH: 15, DOOR: 16, CAP: 17 };
+const T = { AIR: 0, DIRT: 1, SALT: 2, HARDSALT: 3, BONEWAX: 4, BEDROCK: 5, COPPER: 6, GLIMMER: 7, TALLOW: 8, ROOT: 9, BRICK: 10, PLANK: 11, WATER: 12, SPIKES: 13, WAXSTONE: 14, TORCH: 15, DOOR: 16, CAP: 17, PACKED: 18 };
 
 // hp: hits at damage 1; tier: pick needed; drop: item gained
 const TILE = [];
 function defTile(id, o) { TILE[id] = Object.assign({ solid: false, hp: 0, tier: 99, drop: null, light: 0, name: "" }, o); }
 defTile(T.AIR, {});
-defTile(T.DIRT, { solid: true, hp: 2, tier: 1, name: "clay" });
+defTile(T.DIRT, { solid: true, hp: 2, tier: 1, drop: "block", name: "clay" });
 defTile(T.SALT, { solid: true, hp: 3, tier: 1, drop: "salt", name: "salt" });
 defTile(T.HARDSALT, { solid: true, hp: 6, tier: 2, drop: "salt", name: "hard salt" });
 defTile(T.BONEWAX, { solid: true, hp: 9, tier: 3, name: "bone-wax" });
@@ -22,14 +22,16 @@ defTile(T.BRICK, { solid: true, name: "brick" });
 defTile(T.PLANK, { platform: true, name: "plank" });
 defTile(T.WATER, { liquid: true });
 defTile(T.SPIKES, { hazard: true, name: "salt spikes" });
-defTile(T.WAXSTONE, { solid: true, hp: 3, tier: 1, name: "waxstone" });
+defTile(T.WAXSTONE, { solid: true, hp: 3, tier: 1, drop: "block", name: "waxstone" });
 defTile(T.TORCH, { hp: 1, tier: 1, drop: "torch", light: 8.5, name: "torch" });
 defTile(T.DOOR, { solid: true, name: "sealed door" });
 defTile(T.CAP, { hp: 1, tier: 1, drop: "saltcap", light: 1.8, name: "saltcap" });
+defTile(T.PACKED, { solid: true, hp: 1, tier: 1, drop: "block", name: "packed clay" });
 
 const World = {
   tiles: new Uint8Array(WW * WH),
   dmg: new Map(),            // tile index -> damage taken so far
+  noBuild: new Uint8Array(WW * WH), // where placed blocks are refused (gates and boss rooms)
   objs: [],                  // shrines, memories, whispers, hiding places, lamps, signs, pickups
   spawns: [],                // enemy spawn points
   get(x, y) { return x < 0 || y < 0 || x >= WW || y >= WH ? T.BEDROCK : this.tiles[y * WW + x]; },
@@ -144,6 +146,7 @@ function buildWorld() {
   fill(118, 100, 129, 100, T.SPIKES);
   obj({ type: "memory", key: "hale2", x: 136, y: 99 });
   obj({ type: "sign", key: "heal", x: 112, y: 99 });
+  obj({ type: "ability", key: "blade", x: 133, y: 99 });
   // a dark side pocket near the shrine, where the Unlit first speak
   tunnel([[120, 49], [134, 44], [146, 43]], 1.8);
   carveEllipse(147, 43, 4, 2.4); fill(142, 45, 152, 46, T.SALT);
@@ -277,6 +280,16 @@ function buildWorld() {
   // boss doors start shut where the way on is through the boss
   fill(150, 183, 150, 187, T.DOOR);
   fill(125, 210, 128, 211, T.DOOR);
+  // places where building would skip a gate or cheapen a boss
+  const nb = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < WW && y < WH) W.noBuild[y * WW + x] = 1; };
+  W.noBuild.fill(0);
+  nb(0, 0, 112, 37);          // the Candleworks (a stealth level)
+  nb(178, 112, 193, 192);     // the pit only a dash crosses
+  nb(136, 112, 151, 195);     // the chimney only hooked mittens climb
+  nb(30, 176, 114, 199);      // the chasm only wings cross
+  nb(150, 166, 180, 190);     // the Matron's room
+  nb(78, 196, 132, 213);      // the Lamplighter's gate
+  nb(38, 216, 150, 237);      // the Wellspring
   // settle every placed thing onto the floor beneath it
   for (const o of W.objs) {
     if (o.type === "window") continue;

@@ -66,7 +66,7 @@ button:focus-visible { outline:1px solid var(--gold); }
 .invline { color:var(--dim); font-size:15px; display:flex; flex-wrap:wrap; gap:4px 14px; }
 .invline b { color:var(--ink); font-weight:normal; }
 #mapCard { max-width:none; width:auto; padding:12px; }
-#mapCanvas { display:block; image-rendering:pixelated; width:min(900px, 92vw); height:auto; max-height:76vh; object-fit:contain; background:#050404; }
+#mapCanvas { display:block; image-rendering:pixelated; width:min(1000px, 92vw); max-height:72vh; object-fit:contain; background:#050404; }
 .legend { color:var(--dim); font-size:14px; margin-top:6px; display:flex; gap:16px; flex-wrap:wrap; }
 .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; z-index:20; }
 #title { background:radial-gradient(ellipse at 50% 60%, rgba(0,0,0,.2), rgba(0,0,0,.92) 70%); }
@@ -100,6 +100,9 @@ input[type=range] { width:180px; accent-color:var(--gold); vertical-align:middle
 #touch .tb { position:absolute; pointer-events:auto; width:58px; height:58px; border-radius:50%; background:rgba(30,24,20,.42); border:1px solid rgba(230,210,170,.28); color:rgba(240,228,200,.85); display:flex; align-items:center; justify-content:center; font-size:15px; touch-action:none; }
 #touch .tb.on { background:rgba(230,180,100,.35); }
 #touch .tb.sm { width:42px; height:42px; font-size:13px; }
+#touch .tb.dim { opacity:.3; }
+#map { z-index:30; }
+.legend { align-items:center; }
 body.touch #hud { transform:scale(.85); transform-origin:0 0; }
 body.touch #hint { top:auto; bottom:calc(150px + env(safe-area-inset-bottom)); font-size:14px; }
 body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom)); }
@@ -111,7 +114,7 @@ body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom
 <div id="hud" hidden>
   <div id="hearts"></div>
   <div id="row2"><div id="embers"></div><div id="candle" title="Candle"><div id="fuel"></div></div></div>
-  <div id="row3"><span>◆ <b id="motes">0</b></span><span>torches <b id="torches">0</b></span><span>salves <b id="salves">0</b></span></div>
+  <div id="row3"><span>◆ <b id="motes">0</b></span><span>torches <b id="torches">0</b></span><span>salves <b id="salves">0</b></span><span>blocks <b id="blocks">0</b></span></div>
 </div>
 <div id="regionTitle"></div>
 <div id="hint"></div>
@@ -130,12 +133,13 @@ body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom
 </div></div>
 
 <div id="map" class="modal" hidden><div class="card" id="mapCard"><canvas id="mapCanvas"></canvas>
-  <div class="legend"><span style="color:#ffd98a">● you</span><span style="color:#f0a050">▲ shrine</span><span style="color:#c9c0b0">◆ memory found</span><span>Only what your light has touched is drawn.</span><span>M or Esc to close</span></div></div></div>
+  <div class="legend"><span style="color:#ffd98a">● you</span><span style="color:#f0a050">▲ shrine</span><span style="color:#c9c0b0">◆ memory found</span><span>Only what your light has touched is drawn.</span><span id="mapHow">M or Esc to close</span><button id="mapClose" style="margin-left:auto">Close</button></div></div></div>
 
 <div id="pause" class="modal" hidden><div class="card">
   <h2 class="sc">Paused</h2>
   <div class="row" style="justify-content:flex-start"><button id="resume">Resume</button><button id="openJournal">Journal</button><button id="openControls">Controls</button><button id="quit">Quit to title</button></div>
   <p style="margin-top:14px">Volume <input type="range" id="vol" min="0" max="1" step="0.05"></p>
+  <p>Brightness <input type="range" id="bright" min="0" max="1" step="0.05"> <span style="color:var(--dim);font-size:14px">raise it if the dark is too hard to read</span></p>
   <p style="color:var(--dim);font-size:15px">The game saves when you rest at a shrine. Quitting loses anything since then.</p>
   <div id="pauseExtra"></div>
 </div></div>
