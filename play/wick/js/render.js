@@ -41,6 +41,7 @@ function buildAtlas() {
       case T.DOOR: g.fillStyle = "#1c1b22"; g.fillRect(ox, oy, TS, TS); g.fillStyle = "#3c3a46"; for (let i = 0; i < 4; i++) g.fillRect(ox + 1 + i * 4, oy, 2, TS); g.fillStyle = "#6a6578"; g.fillRect(ox + 2, oy + 7, 2, 2); break;
       case T.SPIKES: g.clearRect(ox, oy, TS, TS); g.fillStyle = "#cfc6c2"; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(ox + i * 4, oy + TS); g.lineTo(ox + i * 4 + 2, oy + 5 + r() * 4); g.lineTo(ox + i * 4 + 4, oy + TS); g.fill(); } break;
       case T.CAP: g.clearRect(ox, oy, TS, TS); g.fillStyle = "#d6cfc0"; g.fillRect(ox + 7, oy + 10, 2, 6); g.fillStyle = "#e9e0f0"; g.beginPath(); g.ellipse(ox + 8, oy + 10, 5, 3, 0, Math.PI, 0); g.fill(); g.fillStyle = "#a6d8ff"; g.fillRect(ox + 5, oy + 9, 1, 1); g.fillRect(ox + 10, oy + 8, 1, 1); break;
+      case T.GLAZE: speckle(ox, oy, "#16131a", .5); for (let i = 0; i < 3; i++) { const x = ox + 1 + (r() * 12 | 0), h = 5 + (r() * 10 | 0); g.fillStyle = "rgba(214,196,150,.32)"; g.fillRect(x, oy, 3, h); g.fillStyle = "rgba(255,245,215,.45)"; g.fillRect(x, oy, 1, h - 1); g.beginPath(); g.arc(x + 1.5, oy + h, 1.6, 0, 7); g.fillStyle = "rgba(214,196,150,.4)"; g.fill(); } break;
       case T.PACKED: g.fillStyle = "#2e231c"; g.fillRect(ox, oy, TS, TS); for (let row = 0; row < 2; row++) for (let b = -1; b < 2; b++) { g.fillStyle = shade("#5a4433", .85 + r() * .3); g.fillRect(Math.max(ox, ox + b * 8 + row * 4 + 1), oy + row * 8 + 1, 6, 6); } break;
       default: g.clearRect(ox, oy, TS, TS);
     }

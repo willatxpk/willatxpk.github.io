@@ -98,8 +98,8 @@ function newState() {
 function shrineObj(id) { return World.objs.find(o => o.type === "shrine" && o.id === id); }
 
 function controlsHtml() {
-  const rows = TOUCH ? [["◀ ▶ ▲ ▼", "move, look, aim the pick"], ["Jump", "jump; again in the air once you have wings"], ["Pick", "swing: fights and digs"], ["Dash", "once you have Rue's scarf"], ["Guard", "block with the Snuffer, once you find it"], ["Block", "place a building block (▼ under you, ▲ above)"], ["E", "hide, rest, interact"], ["F", "light or snuff your candle"], ["Q", "hold to mend with embers"], ["T / R", "place a torch / drink a salve"]]
-    : [["A D / ← →", "move"], ["Space, Z or K", "jump (hold for higher)"], ["J, X or left-click", "swing the pick at things and at the walls; hold ↑/↓ to swing up or down. Click to dig where you point"], ["Shift, C or L", "dash (once you have Rue's scarf)"], ["E", "hide, rest at shrines, interact"], ["F", "light or snuff your candle"], ["Q (hold)", "mend a heart with three embers"], ["R", "drink a salve"], ["B or right-click", "place a building block (hold ↓ to place under yourself, ↑ above; click places where you point)"], ["G or V (hold)", "guard with the Snuffer, once you find it; guard just as a blow lands to parry"], ["T", "place a torch"], ["M or Tab", "map"], ["Esc or P", "pause, journal"], ["↓ + jump", "drop through planks"]];
+  const rows = TOUCH ? [["◀ ▶ ▲ ▼", "move, look, aim the pick"], ["Jump", "jump; jump again against a wall to kick off it"], ["Pick", "swing: fights and digs"], ["Dash", "once you have Rue's scarf"], ["Guard", "block with the Snuffer, once you find it"], ["Block", "place a building block (▼ under you, ▲ above)"], ["E", "hide, rest, interact"], ["F", "light or snuff your candle"], ["Q", "hold to mend with embers"], ["T / R", "place a torch / drink a salve"]]
+    : [["A D / ← →", "move"], ["Space, Z or K", "jump (hold for higher); jump against a wall to kick off it"], ["J, X or left-click", "swing the pick at things and at the walls; hold ↑/↓ to swing up or down. Click to dig where you point"], ["Shift, C or L", "dash (once you have Rue's scarf)"], ["E", "hide, rest at shrines, interact"], ["F", "light or snuff your candle"], ["Q (hold)", "mend a heart with three embers"], ["R", "drink a salve"], ["B or right-click", "place a building block (hold ↓ to place under yourself, ↑ above; click places where you point)"], ["G or V (hold)", "guard with the Snuffer, once you find it; guard just as a blow lands to parry"], ["T", "place a torch"], ["M or Tab", "map"], ["Esc or P", "pause, journal"], ["↓ + jump", "drop through planks"]];
   return `<div class="card" style="margin-top:20px;max-width:560px"><div class="controls">${rows.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div>`;
 }
 function journalHtml() {
@@ -153,7 +153,7 @@ function loadGame() {
     const d = JSON.parse(storeGet(SAVE_KEY));
     if (!d || d.v !== 1) return false;
     buildWorld();
-    rleDecode(d.tiles, World.tiles); rleDecode(d.explored, G.explored);
+    rleDecode(d.tiles, World.tiles); rleDecode(d.explored, G.explored); glazeChimney();
     Object.assign(G, { shrine: d.shrine, hp: d.maxHp, maxHp: d.maxHp, embers: d.embers, motes: d.motes, fuelMax: d.fuelMax, fuel: d.fuelMax, inv: d.inv, tier: d.tier, abilities: d.abilities, memories: d.memories, flags: d.flags, visited: d.visited || {}, shade: d.shade, playTime: d.playTime || 0, boss: null, ending: false });
     mapRebuild();
     const s = shrineObj(G.shrine);
@@ -513,7 +513,7 @@ let mapImg = null, mapC = null, mapG = null;
 const MAPCOL = {};
 function mapInit() {
   mapC = canvas(WW, WH); mapG = mapC.getContext("2d"); mapImg = mapG.createImageData(WW, WH);
-  const c = { [T.DIRT]: [74, 58, 48], [T.SALT]: [120, 112, 112], [T.HARDSALT]: [170, 170, 180], [T.BONEWAX]: [190, 175, 140], [T.BEDROCK]: [40, 36, 44], [T.COPPER]: [150, 100, 60], [T.GLIMMER]: [110, 210, 240], [T.TALLOW]: [150, 130, 80], [T.ROOT]: [70, 50, 36], [T.BRICK]: [80, 52, 44], [T.PLANK]: [110, 80, 50], [T.WATER]: [40, 80, 100], [T.SPIKES]: [200, 190, 190], [T.WAXSTONE]: [100, 94, 86], [T.TORCH]: [255, 180, 80], [T.DOOR]: [90, 90, 110], [T.CAP]: [18, 15, 14], [T.AIR]: [18, 15, 14], [T.PACKED]: [120, 92, 70] };
+  const c = { [T.DIRT]: [74, 58, 48], [T.SALT]: [120, 112, 112], [T.HARDSALT]: [170, 170, 180], [T.BONEWAX]: [190, 175, 140], [T.BEDROCK]: [40, 36, 44], [T.COPPER]: [150, 100, 60], [T.GLIMMER]: [110, 210, 240], [T.TALLOW]: [150, 130, 80], [T.ROOT]: [70, 50, 36], [T.BRICK]: [80, 52, 44], [T.PLANK]: [110, 80, 50], [T.WATER]: [40, 80, 100], [T.SPIKES]: [200, 190, 190], [T.WAXSTONE]: [100, 94, 86], [T.TORCH]: [255, 180, 80], [T.DOOR]: [90, 90, 110], [T.CAP]: [18, 15, 14], [T.AIR]: [18, 15, 14], [T.PACKED]: [120, 92, 70], [T.GLAZE]: [96, 86, 66] };
   Object.assign(MAPCOL, c);
 }
 function mapPix(x, y) {
@@ -615,7 +615,7 @@ function objective() {
   if (G.tier < 2) return gatherGoal("The hard salt below needs a Copper Pick. Dig copper, the green-brown flecks in the rock.", { copper: 8, salt: 6, motes: 20 }, { copper: T.COPPER, salt: T.SALT }, "Copper Pick");
   if (!F.seen_nursery) return { text: "Follow the tunnels down and to the east, and break the hard-salt plug at the bottom.", x: 203, y: 108 };
   if (!F.matronDead) return { text: "Cross the ward (dash over the pit) and go down. Beneath the cots, the Matron keeps Rue's mittens.", x: 166, y: 176 };
-  if (!F.seen_rootdark) return { text: "Climb the bedrock chimney west of the Matron's room: slide down a wall, then jump off it, again and again.", x: 144, y: 158 };
+  if (!F.seen_rootdark) return { text: "Climb the wax-glazed chimney west of the Matron's room. The mittens' hooks hold where nothing else will: jump from wall to wall.", x: 144, y: 158 };
   if (G.tier < 3) return gatherGoal("Bone-wax needs a Glimmer Pick. Dig glimmer, the blue crystals deep in the Rootdark, and rootwood from the roots.", { glimmer: 6, rootwood: 5, motes: 40 }, { glimmer: T.GLIMMER, rootwood: T.ROOT }, "Glimmer Pick");
   if (!A.wings) return { text: "The Unlit have something for you. Climb to their nook high in the far west of the Rootdark, snuff your candle, and listen.", ...at(objAt("whisper", "pell4")) };
   if (!F.seen_wellspring) return { text: "Cross the chasm at the bottom of the Rootdark (jump, jump again, then dash) and break the bone-wax seal.", x: 71, y: 192 };

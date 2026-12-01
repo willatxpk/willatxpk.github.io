@@ -414,10 +414,10 @@
                       "download":  true,
                       "excludeDirs":  ["playtest"],
                       "excludeFiles":  [],
-                      "version":  4,
+                      "version":  5,
                       "updated":  "2026-12-01",
                       "hash":  null,
-                      "size":  58714,
+                      "size":  59257,
                       "type":  "game",
                       "image":  "img/art/wick.jpg"
                   }

@@ -3,7 +3,7 @@
 
 const WW = 300, WH = 240;
 
-const T = { AIR: 0, DIRT: 1, SALT: 2, HARDSALT: 3, BONEWAX: 4, BEDROCK: 5, COPPER: 6, GLIMMER: 7, TALLOW: 8, ROOT: 9, BRICK: 10, PLANK: 11, WATER: 12, SPIKES: 13, WAXSTONE: 14, TORCH: 15, DOOR: 16, CAP: 17, PACKED: 18 };
+const T = { AIR: 0, DIRT: 1, SALT: 2, HARDSALT: 3, BONEWAX: 4, BEDROCK: 5, COPPER: 6, GLIMMER: 7, TALLOW: 8, ROOT: 9, BRICK: 10, PLANK: 11, WATER: 12, SPIKES: 13, WAXSTONE: 14, TORCH: 15, DOOR: 16, CAP: 17, PACKED: 18, GLAZE: 19 };
 
 // hp: hits at damage 1; tier: pick needed; drop: item gained
 const TILE = [];
@@ -27,6 +27,7 @@ defTile(T.TORCH, { hp: 1, tier: 1, drop: "torch", light: 8.5, name: "torch" });
 defTile(T.DOOR, { solid: true, name: "sealed door" });
 defTile(T.CAP, { hp: 1, tier: 1, drop: "saltcap", light: 1.8, name: "saltcap" });
 defTile(T.PACKED, { solid: true, hp: 1, tier: 1, drop: "block", name: "packed clay" });
+defTile(T.GLAZE, { solid: true, slick: true, name: "wax-glazed rock" }); // too slick to wall-jump from without the hooked mittens
 
 const World = {
   tiles: new Uint8Array(WW * WH),
@@ -49,6 +50,11 @@ function regionAt(tx, ty) {
 }
 const REGION_NAME = { candleworks: "The Candleworks", galleries: "The Salt Galleries", nursery: "The Drowned Nursery", rootdark: "The Rootdark", wellspring: "The Wellspring" };
 
+// The chimney into the Rootdark is glazed with old wax: only the hooked mittens grip it.
+// Also run after loading, so saves from before this existed get it too.
+function glazeChimney() {
+  for (let y = 154; y <= 187; y++) for (const x of [142, 147]) if (World.tiles[y * WW + x] === T.BEDROCK) World.tiles[y * WW + x] = T.GLAZE;
+}
 function buildWorld() {
   const W = World, tl = W.tiles;
   W.objs = []; W.spawns = []; W.dmg.clear();
@@ -283,6 +289,7 @@ function buildWorld() {
   // places where building would skip a gate or cheapen a boss
   const nb = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < WW && y < WH) W.noBuild[y * WW + x] = 1; };
   W.noBuild.fill(0);
+  glazeChimney();
   nb(0, 0, 112, 37);          // the Candleworks (a stealth level)
   nb(178, 112, 193, 192);     // the pit only a dash crosses
   nb(136, 112, 151, 195);     // the chimney only hooked mittens climb

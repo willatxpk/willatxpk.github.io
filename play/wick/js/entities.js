@@ -92,13 +92,15 @@ function updatePlayer(p, dt, I) {
     p.vy += PHYS.grav * (wet ? .35 : 1) * dt;
     p.vy = Math.min(p.vy, wet ? 70 : PHYS.maxFall);
   }
-  // wall cling
+  // walls: anyone can kick off a wall; the hooked mittens add sliding and grip on wax-glazed rock
   p.wall = 0;
-  if (G.abilities.cling && !p.ground && p.dashT <= 0 && !wet) {
-    const probe = d => { const x = d > 0 ? p.x + p.w + 2 : p.x - 2; return World.solidPx(x, p.y + 2) && World.solidPx(x, p.y + p.h - 2); };
+  if (!p.ground && p.dashT <= 0 && !wet) {
+    const cling = G.abilities.cling;
+    const grip = (x, y) => World.solidPx(x, y) && (cling || !TILE[World.get(Math.floor(x / TS), Math.floor(y / TS))].slick);
+    const probe = d => { const x = d > 0 ? p.x + p.w + 2 : p.x - 2; return grip(x, p.y + 2) && grip(x, p.y + p.h - 2); };
     const tr = probe(1), tl = probe(-1);
     if (tr || tl) { p.wallSide = tr ? 1 : -1; p.wallCoy = .12; }
-    if (mx > 0 && tr) p.wall = 1; else if (mx < 0 && tl) p.wall = -1;
+    if (cling) { if (mx > 0 && tr) p.wall = 1; else if (mx < 0 && tl) p.wall = -1; }
     if (p.wall && p.vy > PHYS.slide) p.vy = PHYS.slide;
     if (p.wall) { p.canDash = true; p.canDJ = true; if (Math.random() < .2) spark(p.wall > 0 ? p.x + p.w : p.x, p.y + p.h, "rgba(200,190,180,A)", 1, 10); }
   }
@@ -111,7 +113,7 @@ function updatePlayer(p, dt, I) {
     if (I.down.down && p.ground && standingOnPlatform(p)) { p.y += 3; p.ground = false; p.jbuf = 0; p.dropT = .2; }
     else if (p.coyote > 0) { p.vy = -PHYS.jump; p.coyote = 0; p.jbuf = 0; SND.play("jump"); }
     else if (wet) { p.vy = -170; p.jbuf = 0; SND.play("splash"); }
-    else if (p.wallCoy > 0 && G.abilities.cling) { p.vy = -PHYS.wjy; p.vx = -p.wallSide * PHYS.wjx; p.face = -p.wallSide; p.wallLock = .12; p.jbuf = 0; p.wallCoy = 0; SND.play("jump"); }
+    else if (p.wallCoy > 0) { p.vy = -PHYS.wjy; p.vx = -p.wallSide * PHYS.wjx; p.face = -p.wallSide; p.wallLock = .12; p.jbuf = 0; p.wallCoy = 0; SND.play("jump"); }
     else if (G.abilities.wings && p.canDJ) { p.vy = -PHYS.djump; p.canDJ = false; p.jbuf = 0; SND.play("jump"); for (let i = 0; i < 10; i++) spark(p.x + p.w / 2 + rnd(-6, 6), p.y + p.h, "rgba(220,215,200,A)", 1.5, 40); }
   }
   if (!I.down.jump && p.vy < -120 && p.dashT <= 0 && !wet) p.vy *= .5;
@@ -191,7 +193,7 @@ function resolveSwing(p) {
   let tx, ty;
   const cxp = p.x + p.w / 2, cyp = p.y + p.h / 2;
   if (p.aimPt) {
-    const ax = p.aimPt.x, ay = p.aimPt.y, d = dist(ax, ay, cxp, cyp), reach = 4.5 * TS;
+    const ax = p.aimPt.x, ay = p.aimPt.y, d = dist(ax, ay, cxp, cyp), reach = 2.5 * TS;
     const k = d > reach ? reach / d : 1;
     let found = null;
     const n = 24;
@@ -202,14 +204,18 @@ function resolveSwing(p) {
     if (!found) return;
     [tx, ty] = found;
   } else {
+    // the pick reaches two tiles: the nearest one, and if that is open, the one beyond it
     const dirs = { side: [p.face, 0], up: [0, -1], down: [0, 1], downmine: [0, 1] }[p.swingDir];
-    const ox = cxp + dirs[0] * (p.w / 2 + 4), oy = (p.swingDir === "side" ? cyp : dirs[1] < 0 ? p.y - 4 : p.y + p.h + 4);
-    tx = Math.floor(ox / TS); ty = Math.floor(oy / TS);
-    let t = World.get(tx, ty);
-    if (p.swingDir === "side" && (t === T.AIR || t === T.WATER)) { // try the tile at head height, then knee height
-      const alt = [[Math.floor(ox / TS), Math.floor((p.y + 2) / TS)], [Math.floor(ox / TS), Math.floor((p.y + p.h - 2) / TS)]];
-      for (const [ax, ay] of alt) { const at = World.get(ax, ay); if (at !== T.AIR && at !== T.WATER) { tx = ax; ty = ay; t = at; break; } }
+    const open = t => t === T.AIR || t === T.WATER || TILE[t].platform;
+    let found = null;
+    for (let k = 0; k < 2 && !found; k++) {
+      const ox = cxp + dirs[0] * (p.w / 2 + 4 + k * TS), oy = (p.swingDir === "side" ? cyp : dirs[1] < 0 ? p.y - 4 - k * TS : p.y + p.h + 4 + k * TS);
+      // sideways: middle, then head height, then knee height
+      const cand = p.swingDir === "side" ? [cyp, p.y + 2, p.y + p.h - 2].map(y => [Math.floor(ox / TS), Math.floor(y / TS)]) : [[Math.floor(ox / TS), Math.floor(oy / TS)]];
+      for (const [ax, ay] of cand) if (!open(World.get(ax, ay))) { found = [ax, ay]; break; }
     }
+    if (!found) return;
+    [tx, ty] = found;
   }
   mineTile(tx, ty, dmg);
 }
