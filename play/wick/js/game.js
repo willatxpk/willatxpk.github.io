@@ -11,7 +11,7 @@ const G = {
   inv: {}, tier: 1, abilities: {}, memories: {}, flags: {}, visited: {},
   shrine: "dorm", enemies: [], parts: [], shocks: [], drips: [], lightSources: [],
   boss: null, shade: null, hitstop: 0, shake: 0, dying: 0, ending: false, region: null,
-  cam: { x: 0, y: 0 }, bright: parseFloat(storeGet("wick-bright") ?? "0.6"), explored: new Uint8Array(WW * WH), lineQueue: [], lineT: 0, lineCb: null,
+  cam: { x: 0, y: 0 }, showGoal: storeGet("wick-goal") !== "0", bright: parseFloat(storeGet("wick-bright") ?? "0.6"), explored: new Uint8Array(WW * WH), lineQueue: [], lineT: 0, lineCb: null,
 };
 G.lines = (arr, cb, whisper) => { G.lineQueue = arr.slice(); G.lineCb = cb || null; G.lineWhisper = !!whisper; G.lineT = 0; nextLine(); };
 
@@ -74,6 +74,7 @@ function boot() {
   $("quit").onclick = () => location.reload();
   $("vol").value = SND.volume; $("vol").oninput = e => SND.setVolume(parseFloat(e.target.value));
   $("bright").value = G.bright; $("bright").oninput = e => { G.bright = parseFloat(e.target.value); storeSet("wick-bright", String(G.bright)); };
+  $("showGoal").checked = G.showGoal; $("showGoal").onchange = e => { G.showGoal = e.target.checked; storeSet("wick-goal", G.showGoal ? "1" : "0"); G.goalT = 0; };
   $("mapClose").onclick = e => { e.stopPropagation(); closeMap(); };
   $("map").onclick = () => closeMap();
   if (TOUCH) $("mapHow").textContent = "Tap anywhere to close";
@@ -250,7 +251,7 @@ function update(dt) {
   // region
   const reg = regionAt(Math.floor((p.x + 4) / TS), Math.floor((p.y + 7) / TS));
   if (reg !== G.region) {
-    G.region = reg; showRegion(reg);
+    G.region = reg; showRegion(reg); G.flags["seen_" + reg] = true; G.goalT = 0;
     if (!(G.boss && G.boss.which === "heart")) SND.setRegion(reg);
   }
   // explored map
@@ -261,6 +262,8 @@ function update(dt) {
   if (G.shake > 0) G.shake -= dt;
   if (G.hintT > 0) { G.hintT -= dt; if (G.hintT <= 0) $("hint").style.opacity = 0; }
   if (G.boss) $("bossHp").style.width = (bossFrac() * 100) + "%";
+  G.goalT = (G.goalT || 0) - dt;
+  if (G.goalT <= 0) { G.goalT = .5; G.goal = objective(); const el = $("goal"); el.hidden = !G.showGoal || !G.goal; if (G.goal) el.textContent = G.goal.text; }
   updateHudLive();
 }
 function bossFrac() {
@@ -537,6 +540,8 @@ function openMap() {
   for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) if (G.explored[y * WW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const pt = [Math.floor((G.p.x + 4) / TS), Math.floor((G.p.y + 7) / TS)];
   x0 = Math.min(x0, pt[0]); x1 = Math.max(x1, pt[0]); y0 = Math.min(y0, pt[1]); y1 = Math.max(y1, pt[1]);
+  const goal = G.showGoal && objective();
+  if (goal && goal.x != null) { x0 = Math.min(x0, goal.x); x1 = Math.max(x1, goal.x); y0 = Math.min(y0, goal.y); y1 = Math.max(y1, goal.y); }
   const aspect = 2.2;
   let w = Math.max(60, x1 - x0 + 24), h = Math.max(30, y1 - y0 + 16);
   if (w / h < aspect) w = h * aspect; else h = w / aspect;
@@ -554,6 +559,11 @@ function openMap() {
     if (o.type === "shrine") { g.fillStyle = "#f0a050"; g.beginPath(); g.moveTo(o.x * k + 1, o.y * k - 6); g.lineTo(o.x * k + 6, o.y * k + 3); g.lineTo(o.x * k - 4, o.y * k + 3); g.fill(); }
     if (o.type === "memory" && G.memories[o.key]) { g.fillStyle = "#c9c0b0"; g.fillRect(o.x * k - 2, o.y * k - 2, 5, 5); }
   }
+  if (goal && goal.x != null) {
+    const gx = (goal.x + .5) * k, gy = (goal.y + .5) * k, R = Math.max(8, k * 3);
+    g.strokeStyle = "#e0573f"; g.lineWidth = 3; g.beginPath(); g.arc(gx, gy, R, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(gx - R * 1.6, gy); g.lineTo(gx - R * .6, gy); g.moveTo(gx + R * .6, gy); g.lineTo(gx + R * 1.6, gy); g.moveTo(gx, gy - R * 1.6); g.lineTo(gx, gy - R * .6); g.moveTo(gx, gy + R * .6); g.lineTo(gx, gy + R * 1.6); g.stroke();
+  }
   const p = G.p; g.fillStyle = "#ffd98a"; g.beginPath(); g.arc((p.x + 4) / TS * k, (p.y + 7) / TS * k, Math.max(5, k * 1.6), 0, 7); g.fill();
   g.strokeStyle = "#000"; g.lineWidth = 2; g.stroke();
   // region names where explored
@@ -568,6 +578,76 @@ function hasExploredRegion(r) {
   return false;
 }
 function closeMap() { $("map").hidden = true; G.modal = null; }
+
+// ---------------------------------------------------------------- where to go next
+// One goal at a time, worked out from what you have done so far. x, y are tiles (or null).
+function nearestTile(type, r = 45) {
+  const p = G.p, px = Math.floor((p.x + 4) / TS), py = Math.floor((p.y + 7) / TS);
+  let best = null, bd = 1e9;
+  for (let y = Math.max(0, py - r); y < Math.min(WH, py + r); y++) for (let x = Math.max(0, px - r); x < Math.min(WW, px + r); x++)
+    if (World.tiles[y * WW + x] === type) { const d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; best = { x, y }; } }
+  return best;
+}
+function objAt(type, key) { return World.objs.find(o => o.type === type && (o.key === key || o.id === key)); }
+function nearestShrine() {
+  const p = G.p; let best = null, bd = 1e9;
+  for (const o of World.objs) if (o.type === "shrine" && (G.visited[o.id] || o.id === G.shrine)) { const d = dist(o.x * TS, o.y * TS, p.x, p.y); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function gatherGoal(intro, needs, ore, craftName) {
+  const missing = Object.entries(needs).filter(([k, n]) => have(k) < n);
+  const parts = Object.entries(needs).map(([k, n]) => `${k} ${Math.min(have(k), n)}/${n}`).join(", ");
+  if (!missing.length) { const s = nearestShrine(); return { text: `You have what you need. Rest at a shrine and make the ${craftName}.`, x: s && s.x, y: s && s.y }; }
+  const need = missing[0][0];
+  const t = need === "motes" ? null : nearestTile(ore[need]);
+  const how = need === "motes" ? "Motes come from creatures you defeat." : "";
+  return { text: `${intro} (${parts}) ${how}`.trim(), x: t && t.x, y: t && t.y };
+}
+function objective() {
+  const F = G.flags, A = G.abilities, at = o => ({ x: o.x, y: o.y });
+  // older saves predate the seen_ flags: infer them from progress
+  if (A.dash || G.tier > 1) F.seen_galleries = true;
+  if (F.matronDead) F.seen_nursery = true;
+  if (G.tier > 2 || A.wings) F.seen_rootdark = true;
+  if (F.lampDead) F.seen_wellspring = true;
+  if (!F.seen_galleries) return { text: "Slip past the Chandlers to the mine shaft at the far end of the Candleworks. They see by candlelight: snuff yours in the dark, or hide.", x: 105, y: 33 };
+  if (!A.dash) return { text: "Rue came this way. Something of hers lies in a hollow along the tunnels east of the shaft.", ...at(objAt("ability", "dash")) };
+  if (G.tier < 2) return gatherGoal("The hard salt below needs a Copper Pick. Dig copper, the green-brown flecks in the rock.", { copper: 8, salt: 6, motes: 20 }, { copper: T.COPPER, salt: T.SALT }, "Copper Pick");
+  if (!F.seen_nursery) return { text: "Follow the tunnels down and to the east, and break the hard-salt plug at the bottom.", x: 203, y: 108 };
+  if (!F.matronDead) return { text: "Cross the ward (dash over the pit) and go down. Beneath the cots, the Matron keeps Rue's mittens.", x: 166, y: 176 };
+  if (!F.seen_rootdark) return { text: "Climb the bedrock chimney west of the Matron's room: slide down a wall, then jump off it, again and again.", x: 144, y: 158 };
+  if (G.tier < 3) return gatherGoal("Bone-wax needs a Glimmer Pick. Dig glimmer, the blue crystals deep in the Rootdark, and rootwood from the roots.", { glimmer: 6, rootwood: 5, motes: 40 }, { glimmer: T.GLIMMER, rootwood: T.ROOT }, "Glimmer Pick");
+  if (!A.wings) return { text: "The Unlit have something for you. Climb to their nook high in the far west of the Rootdark, snuff your candle, and listen.", ...at(objAt("whisper", "pell4")) };
+  if (!F.seen_wellspring) return { text: "Cross the chasm at the bottom of the Rootdark (jump, jump again, then dash) and break the bone-wax seal.", x: 71, y: 192 };
+  if (!F.lampDead) return { text: "The Lamplighter waits at the gate. Snuff your candle when his lamp swells.", x: 100, y: 207 };
+  if (!F.heartDead) return { text: "Go down to the light.", x: 94, y: 230 };
+  return null;
+}
+function drawGoalArrow(c, t) {
+  const g = G.goal, gx = (g.x + .5) * TS - c.x, gy = (g.y + .5) * TS - c.y;
+  const p = G.p, px = p.x + p.w / 2 - c.x, py = p.y + 4 - c.y;
+  if (Math.hypot(gx - px, gy - py) < 2.5 * TS) return;
+  cx.save();
+  if (gx > 10 && gx < VW - 10 && gy > 10 && gy < VH - 10) {
+    // on screen: a small marker bobbing over the spot
+    const b = Math.sin(t * 4) * 2;
+    cx.fillStyle = "rgba(224,87,63,.9)"; cx.beginPath(); cx.moveTo(gx, gy - 6 + b); cx.lineTo(gx - 4, gy - 13 + b); cx.lineTo(gx + 4, gy - 13 + b); cx.fill();
+  } else if (TOUCH) {
+    // on a phone the screen edges are under the buttons: circle the arrow around Wick instead
+    const a = Math.atan2(gy - py, gx - px), r = 26 + Math.sin(t * 4) * 2;
+    cx.translate(px + Math.cos(a) * r, py + Math.sin(a) * r); cx.rotate(a); cx.globalAlpha = .8;
+    cx.fillStyle = "#e0573f"; cx.beginPath(); cx.moveTo(6, 0); cx.lineTo(-4, -4); cx.lineTo(-2, 0); cx.lineTo(-4, 4); cx.fill();
+  } else {
+    // off screen: an arrow at the edge, pointing the way
+    const a = Math.atan2(gy - VH / 2, gx - VW / 2), m = 14;
+    const k = Math.min((VW / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
+    const ax = VW / 2 + Math.cos(a) * k, ay = VH / 2 + Math.sin(a) * k;
+    cx.translate(ax, ay); cx.rotate(a);
+    cx.globalAlpha = .65 + Math.sin(t * 4) * .2;
+    cx.fillStyle = "#e0573f"; cx.beginPath(); cx.moveTo(7, 0); cx.lineTo(-5, -5); cx.lineTo(-2, 0); cx.lineTo(-5, 5); cx.fill();
+  }
+  cx.restore();
+}
 
 // ---------------------------------------------------------------- the end
 function showEndingChoice() {
@@ -790,6 +870,7 @@ function render(dt) {
   if (p.hidden) { cx.fillStyle = "rgba(240,225,195,.7)"; cx.font = "8px Georgia"; cx.textAlign = "center"; cx.fillText("hiding — E to come out", p.x + 4 - c.x, p.y - 18 - c.y); }
   if (p.healT > 0) { cx.strokeStyle = "rgba(255,200,120,.8)"; cx.lineWidth = 2; cx.beginPath(); cx.arc(p.x + 4 - c.x, p.y + 4 - c.y, 12, -Math.PI / 2, -Math.PI / 2 + p.healT / .9 * Math.PI * 2); cx.stroke(); cx.lineWidth = 1; }
   drawVignette(G.threat || 0);
+  if (G.running && G.showGoal && G.goal && G.goal.x != null && !G.boss) drawGoalArrow(c, t);
   // film grain
   cx.fillStyle = "rgba(255,255,255,.025)";
   for (let i = 0; i < 40; i++) cx.fillRect(Math.random() * VW, Math.random() * VH, 1, 1);

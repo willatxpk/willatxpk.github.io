@@ -32,6 +32,8 @@ button:focus-visible { outline:1px solid var(--gold); }
 #candle { width:70px; height:6px; border:1px solid rgba(230,220,200,.35); border-radius:3px; overflow:hidden; }
 #fuel { height:100%; background:linear-gradient(90deg,#c9772e,#ffd98a); width:100%; }
 #candle.off #fuel { background:#555; }
+#goal { margin-top:6px; max-width:min(440px, 46vw); font-size:15px; line-height:1.3; color:#e8d3b0; border-left:2px solid #e0573f; padding-left:8px; }
+body.touch #goal { font-size:12px; max-width:34vw; }
 #row3 { margin-top:5px; font-size:14px; color:var(--dim); display:flex; gap:12px; }
 #row3 b { color:var(--ink); font-weight:normal; }
 #regionTitle { position:fixed; left:0; right:0; top:22%; text-align:center; font-size:40px; color:#f3e6c8; text-shadow:0 2px 12px #000; opacity:0; transition:opacity 1.2s; pointer-events:none; }
@@ -114,6 +116,7 @@ body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom
 <div id="hud" hidden>
   <div id="hearts"></div>
   <div id="row2"><div id="embers"></div><div id="candle" title="Candle"><div id="fuel"></div></div></div>
+  <div id="goal" hidden></div>
   <div id="row3"><span>◆ <b id="motes">0</b></span><span>torches <b id="torches">0</b></span><span>salves <b id="salves">0</b></span><span>blocks <b id="blocks">0</b></span></div>
 </div>
 <div id="regionTitle"></div>
@@ -133,12 +136,13 @@ body.touch #sub { font-size:17px; bottom:calc(150px + env(safe-area-inset-bottom
 </div></div>
 
 <div id="map" class="modal" hidden><div class="card" id="mapCard"><canvas id="mapCanvas"></canvas>
-  <div class="legend"><span style="color:#ffd98a">● you</span><span style="color:#f0a050">▲ shrine</span><span style="color:#c9c0b0">◆ memory found</span><span>Only what your light has touched is drawn.</span><span id="mapHow">M or Esc to close</span><button id="mapClose" style="margin-left:auto">Close</button></div></div></div>
+  <div class="legend"><span style="color:#ffd98a">● you</span><span style="color:#f0a050">▲ shrine</span><span style="color:#c9c0b0">◆ memory found</span><span style="color:#e0573f">⊕ where to go next</span><span>Only what your light has touched is drawn.</span><span id="mapHow">M or Esc to close</span><button id="mapClose" style="margin-left:auto">Close</button></div></div></div>
 
 <div id="pause" class="modal" hidden><div class="card">
   <h2 class="sc">Paused</h2>
   <div class="row" style="justify-content:flex-start"><button id="resume">Resume</button><button id="openJournal">Journal</button><button id="openControls">Controls</button><button id="quit">Quit to title</button></div>
   <p style="margin-top:14px">Volume <input type="range" id="vol" min="0" max="1" step="0.05"></p>
+  <p><label><input type="checkbox" id="showGoal"> Show where to go next (the red arrow and goal line)</label></p>
   <p>Brightness <input type="range" id="bright" min="0" max="1" step="0.05"> <span style="color:var(--dim);font-size:14px">raise it if the dark is too hard to read</span></p>
   <p style="color:var(--dim);font-size:15px">The game saves when you rest at a shrine. Quitting loses anything since then.</p>
   <div id="pauseExtra"></div>
