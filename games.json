@@ -44,6 +44,7 @@
                                           "playtest"
                                       ],
                       "excludeFiles":  [
+
                                        ],
                       "version":  1,
                       "updated":  "2026-11-29",
@@ -72,6 +73,7 @@
                                           "playtest"
                                       ],
                       "excludeFiles":  [
+
                                        ],
                       "version":  1,
                       "updated":  "2026-11-29",
@@ -299,10 +301,10 @@
                       "excludeFiles":  [
 
                                        ],
-                      "version":  1,
-                      "updated":  "2026-11-18",
-                      "hash":  "491cf218c479251d0146c97bd1000ee870ce32e2e8da43d4ec01500dd2e59a0f",
-                      "size":  101597,
+                      "version":  2,
+                      "updated":  "2026-12-08",
+                      "hash":  "069aaaceb38128bac72f4698865cc7e0a6c904f8961f48cd0e22a3977db386cb",
+                      "size":  115663,
                       "type":  "learning",
                       "image":  "img/art/rydberg-lattice.jpg"
                   },
@@ -404,16 +406,24 @@
                       "id":  "wick",
                       "title":  "Wick",
                       "tagline":  "A little light, a long way down.",
-                      "description":  "A side-scrolling horror game. Every winter the Chandlers send one child into the salt under Lanternmouth to bring back more light, and last winter they sent your sister. Dig your own way down with your father's pick, craft better tools at shrines, hide from giants who see by candlelight, build your way up with the clay you dig, block and parry with a stolen blade, and snuff your own candle to hear the children who live in the dark. Four regions, three bosses, twelve memories to find and three endings. Plays on a phone too.",
-                      "tags":  ["Horror", "Metroidvania", "Mining"],
-                      "icon":  "\ud83d\udd6f\ufe0f",
+                      "description":  "A side-scrolling horror game. Every winter the Chandlers send one child into the salt under Lanternmouth to bring back more light, and last winter they sent your sister. Dig your own way down with your father\u0027s pick, craft better tools at shrines, hide from giants who see by candlelight, build your way up with the clay you dig, block and parry with a stolen blade, and snuff your own candle to hear the children who live in the dark. Four regions, three bosses, twelve memories to find and three endings. Plays on a phone too.",
+                      "tags":  [
+                                   "Horror",
+                                   "Metroidvania",
+                                   "Mining"
+                               ],
+                      "icon":  "🕯️",
                       "accent":  "#a8322a",
                       "source":  "../wick",
                       "play":  true,
                       "playMobile":  true,
                       "download":  true,
-                      "excludeDirs":  ["playtest"],
-                      "excludeFiles":  [],
+                      "excludeDirs":  [
+                                          "playtest"
+                                      ],
+                      "excludeFiles":  [
+
+                                       ],
                       "version":  5,
                       "updated":  "2026-12-01",
                       "hash":  null,
