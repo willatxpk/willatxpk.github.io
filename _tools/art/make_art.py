@@ -326,6 +326,52 @@ out['wick'] = doc(["IM+Fell+English+SC", "IM+Fell+English:ital@1"], f"""
 {T(408, "A little light, a long way down", "IM Fell English", 46, "#d6c494", 400, 0, "italic")}""",
 '<linearGradient id="wbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1410"/><stop offset="1" stop-color="#070505"/></linearGradient>')
 
+# ---------------------------------------------------------------- Taskling
+def _check(y, txt, done, col):
+    fill = "#8b5cf6" if done else "none"
+    tick = f'<path d="M-202,{y-6} l10,10 l18,-20" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' if done else ''
+    strike = f'<line x1="-150" y1="{y-6}" x2="{-150 + 18 * len(txt)}" y2="{y-6}" stroke="{col}" stroke-width="3"/>' if done else ''
+    return (f'<rect x="-210" y="{y-26}" width="40" height="40" rx="10" fill="{fill}" stroke="#8b5cf6" stroke-width="4"/>{tick}'
+            f'<text x="-150" y="{y+6}" font-family="Fredoka" font-size="34" font-weight="500" fill="{col}">{txt}</text>{strike}')
+
+
+_dots = "".join(f'<circle cx="{(i*197) % 1600}" cy="{(i*131) % 1000}" r="{2 + (i % 3)}"/>' for i in range(60))
+out['taskling'] = doc(["Fredoka:wght@500;600;700", "Nunito:wght@600"], f"""
+<rect width="1600" height="1000" fill="url(#tbg)"/>
+<g opacity=".18" fill="#c4b5fd">{_dots}</g>
+<g transform="translate(610,330) rotate(-4)">
+ <rect x="-240" y="-176" width="500" height="360" rx="34" fill="#000" opacity=".3" filter="url(#soft)"/>
+ <rect x="-250" y="-190" width="500" height="360" rx="34" fill="#fffaf2"/>
+ <text x="-210" y="-120" font-family="Fredoka" font-size="40" font-weight="700" fill="#2b2135">Today</text>
+ {_check(-50, "Run the experiment", True, "#9a90a8")}
+ {_check(25, "Review the paper", True, "#9a90a8")}
+ {_check(100, "Write the abstract", False, "#2b2135")}
+</g>
+<g transform="translate(1030,420)">
+ <ellipse cx="0" cy="150" rx="150" ry="22" fill="#000" opacity=".25"/>
+ <path d="M-40,150 C-150,160 -170,40 -95,20" stroke="#c46a2b" stroke-width="30" fill="none" stroke-linecap="round"/>
+ <path d="M-40,150 C-150,160 -170,40 -95,20" stroke="#f4a261" stroke-width="22" fill="none" stroke-linecap="round"/>
+ <path d="M0,-20 C75,-20 95,60 100,145 L-100,145 C-95,60 -75,-20 0,-20Z" fill="url(#tcat)"/>
+ <path d="M-26,40 Q0,150 26,40 Q0,70 -26,40Z" fill="#fde6cf"/>
+ <rect x="-44" y="60" width="30" height="88" rx="14" fill="#f4a261"/><rect x="14" y="60" width="30" height="88" rx="14" fill="#f4a261"/>
+ <path d="M-82,-70 L-70,-150 L-22,-100Z M82,-70 L70,-150 L22,-100Z" fill="#f4a261"/>
+ <path d="M-70,-88 L-64,-132 L-38,-104Z M70,-88 L64,-132 L38,-104Z" fill="#f7a8c0"/>
+ <ellipse cx="0" cy="-60" rx="92" ry="80" fill="url(#tcat)"/>
+ <path d="M0,-132 v22 M-18,-128 l4,20 M18,-128 l-4,20" stroke="#c46a2b" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+ <path d="M-56,-66 Q-38,-92 -20,-66 M20,-66 Q38,-92 56,-66" stroke="#2b2135" stroke-width="8" fill="none" stroke-linecap="round"/>
+ <ellipse cx="-58" cy="-36" rx="14" ry="8" fill="#ff8fa3" opacity=".55"/><ellipse cx="58" cy="-36" rx="14" ry="8" fill="#ff8fa3" opacity=".55"/>
+ <path d="M-7,-42 h14 l-7,8z" fill="#f08ca8"/>
+ <path d="M-16,-26 Q0,-6 16,-26Z" fill="#7a2a3a"/>
+</g>
+<g font-family="Fredoka" font-weight="700" font-size="34" text-anchor="middle">
+ <circle cx="1210" cy="250" r="34" fill="#facc15" stroke="#b7791f" stroke-width="4"/><text x="1210" y="262" fill="#92400e">+</text>
+ <circle cx="1280" cy="330" r="26" fill="#facc15" stroke="#b7791f" stroke-width="4" opacity=".85"/>
+</g>
+{T(690, "Taskling", "Fredoka", 150, "#f5f3ff", 700, 2)}
+{T(765, "A to-do list and planner with a pet who cheers you on", "Nunito", 38, "#c9bdf2", 600)}""",
+'<linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1f4f"/><stop offset="1" stop-color="#14112a"/></linearGradient>'
+'<radialGradient id="tcat" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#ffc28a"/><stop offset=".6" stop-color="#f4a261"/><stop offset="1" stop-color="#d98443"/></radialGradient>')
+
 for k, v in out.items():
     with open(os.path.join(HERE, f"{k}.svg"), "w", encoding="utf-8") as f:
         f.write(v)

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Taskling</title>
+<link rel="icon" href="icons/favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#8b5cf6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taskling">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">🐣 <span>Taskling</span></div>
+    <nav>
+      <button data-view="today"><i>☀️</i><span>Today</span></button>
+      <button data-view="tasks"><i>📋</i><span>To-do</span></button>
+      <button data-view="calendar"><i>📅</i><span>Calendar</span></button>
+      <button data-view="habitat"><i>🏡</i><span>Pet</span></button>
+      <button data-view="stats"><i>📈</i><span>Stats</span></button>
+      <button data-view="settings"><i>⚙️</i><span>Settings</span></button>
+    </nav>
+    <div class="side-foot muted tiny">Press <kbd>N</kbd> to add a task</div>
+  </aside>
+  <div id="mainWrap">
+    <header id="topbar"><div id="timerBar"></div><div class="spacer"></div><div id="wallet"></div></header>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/furniture.js"></script>
+<script src="js/pet.js"></script>
+  <script src="js/petart.js"></script>
+  <script src="js/room3d.js"></script>
+  <script src="js/scene3d.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/gcal.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

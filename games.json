@@ -309,6 +309,41 @@
                       "image":  "img/art/rydberg-lattice.jpg"
                   },
                   {
+                      "id":  "taskling",
+                      "title":  "Taskling",
+                      "tagline":  "A to-do list and planner with a pet who cheers you on.",
+                      "description":  "Type tasks the way you\u0027d say them (\"read this paper by next Wednesday, urgent\") and sort them into lists. Tick tasks, meetings and logged work time off on a calendar to earn coins. Ask the assistant for a day or week plan built around your meetings. Spend coins on your pet: choose a cat, fox, dragon or one of several others, and furnish its 3D room by dragging, throwing and rotating things. It can show your Google Calendar. In the browser it saves on your device; download it to keep your data in a file on your own computer.",
+                      "tags":  [
+                                   "App",
+                                   "Productivity",
+                                   "3D"
+                               ],
+                      "icon":  "🐾",
+                      "accent":  "#8b5cf6",
+                      "source":  "../taskling",
+                      "play":  true,
+                      "download":  true,
+                      "excludeDirs":  [
+                                          "data",
+                                          "__pycache__"
+                                      ],
+                      "excludeFiles":  [
+                                           "*.log",
+                                           "*.bak"
+                                       ],
+                      "playExcludeFiles":  [
+                                               "server.py",
+                                               "Start Taskling.bat"
+                                           ],
+                      "downloadNote":  "To save to a file on your PC: unzip, then double-click Start Taskling.bat (needs Python 3). The 3D room needs an internet connection the first time.",
+                      "version":  1,
+                      "hash":  "5d0c0365c5347d4408ebe5d368520ff6891aaa776c1ef22cea04a8b611beb811",
+                      "type":  "app",
+                      "image":  "img/art/taskling.jpg",
+                      "updated":  "2026-12-08",
+                      "size":  239230
+                  },
+                  {
                       "id":  "kerdos",
                       "title":  "Kerdos",
                       "tagline":  "A personal finance app that runs on your own computer.",
