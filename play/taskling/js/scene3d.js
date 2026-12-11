@@ -235,19 +235,19 @@ function svgTexture(svg, key, w, h) {
   if (TEX.size > 120) TEX.clear();
   TEX.set(key, tex); return tex;
 }
-function flatSVG(key, color, padTop = false) {
+function flatSVG(key, color, noSun = false) {
   const def = ITEMS[key], tod = timeOfDay();
   const sky = { day: ['#8fd3ff', '#ffe066'], dusk: ['#fb923c', '#fde68a'], night: ['#1e1b4b', '#f1f5f9'] }[tod];
   const vb = def.place === 'rug' ? `0 0 ${def.w} ${def.h}` : `-3 -3 ${def.w + 6} ${def.h + 6}`;
-  return `<svg viewBox="${vb}" preserveAspectRatio="none"><style>.sky{fill:${sky[0]}}.sun{fill:${sky[1]}}</style>${def.draw(color || def.c)}</svg>`;
+  return `<svg viewBox="${vb}" preserveAspectRatio="none"><style>.sky{fill:${sky[0]}}.sun{fill:${sky[1]}}${noSun ? '.sun{display:none}' : ''}</style>${def.draw(color || def.c)}</svg>`;
 }
 const SOLID_WALL = { painting: 1, poster: 1, periodic: 1, diploma: 1, whiteboard: 1, mirror: 1, window: 1, clock: 1 };
 
-function buildItem(it) {
+function buildItem(it, opts = {}) {
   const def = ITEMS[it.key], c = it.color || def.c, g = new THREE.Group();
   g.userData.pick = { id: it.id };
   if (def.place === 'wall') {
-    const w = def.w + 6, h = def.h + 6, tex = svgTexture(flatSVG(it.key, it.color), `w|${it.key}|${c}|${timeOfDay()}`, Math.min(1024, w * 4), Math.min(1024, h * 4));
+    const w = def.w + 6, h = def.h + 6, tex = svgTexture(flatSVG(it.key, it.color, opts.noSun), `w|${it.key}|${c}|${timeOfDay()}|${opts.noSun ? 'ns' : ''}`, Math.min(1024, w * 4), Math.min(1024, h * 4));
     if (SOLID_WALL[it.key]) { const back = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, 2.2), mat3(shade(c, -.3))); back.position.set(0, def.h / 2 + 3, 1.1); back.castShadow = true; g.add(back); }
     const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .08, roughness: .7 });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(0, h / 2, SOLID_WALL[it.key] ? 2.3 : 1.2);
@@ -423,7 +423,17 @@ function t3Init() {
     const fill = new THREE.DirectionalLight(0xfff4e6, .32); fill.position.set(W3 * .8, 380, -320); scene.add(fill);
     T3.items = new THREE.Group(); scene.add(T3.items);
     // the pet: its drawing on a sprite, with a soft shadow disc under it
-    T3.petSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, alphaTest: .35 }));
+    const petMat = new THREE.SpriteMaterial({ transparent: true, alphaTest: .35 });
+    // The pet is a flat picture. Seen from above, its top would lean back into whatever stands behind it
+    // and get cut off, so the whole picture takes the depth of its feet (nudged a little toward the camera).
+    petMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;',
+        `gl_Position = projectionMatrix * mvPosition;
+        vec4 footMv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); footMv.z += 30.0;
+        vec4 footClip = projectionMatrix * footMv;
+        gl_Position.z = footClip.z / footClip.w * gl_Position.w;`);
+    };
+    T3.petSprite = new THREE.Sprite(petMat);
     T3.petSprite.userData.pick = { isPet: true }; scene.add(T3.petSprite);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = .7; scene.add(sh); T3.petShadow = sh;
@@ -442,9 +452,10 @@ function t3Rebuild(room) {
   for (const g of [...T3.items.children]) { T3.items.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   for (const l of T3.lights) T3.scene.remove(l); T3.lights = [];
   const night = timeOfDay() !== 'day';
+  const firstWindow = room.items.find(i => i.key === 'window')?.id; // only one window gets the sun
   for (const it of room.items) {
     if (!ITEMS[it.key]) continue;
-    const g = buildItem(it); T3.items.add(g);
+    const g = buildItem(it, { noSun: it.key === 'window' && it.id !== firstWindow }); T3.items.add(g);
     const L = MODELS[it.key]?.light;
     if (L && night && T3.lights.length < 4) { const pl = new THREE.PointLight(0xffd28a, .8, 260, 2); const v = new THREE.Vector3(...L); g.updateMatrixWorld(true); v.applyMatrix4(g.matrixWorld); pl.position.copy(v); T3.scene.add(pl); T3.lights.push(pl); }
   }

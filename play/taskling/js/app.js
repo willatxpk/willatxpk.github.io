@@ -108,7 +108,7 @@ function taskRow(t, opts = {}) {
     <button class="check" data-act="${t.done ? 'undone' : 'done'}" data-id="${t.id}" style="--c:${PRIO[t.priority].color}" title="${t.done ? 'Mark not done' : `Complete (+${taskPoints(t)} 🪙)`}">${t.done ? '✓' : ''}</button>
     <div class="task-main" data-edit="${t.id}"><div class="task-title">${esc(t.title)}</div><div class="task-meta">${meta}</div></div>
     ${!t.done ? `${t.priority !== 3 ? `<span class="prio-tag" style="--c:${PRIO[t.priority].color}">${PRIO[t.priority].label}</span>` : ''}
-      ${opts.today ? `<button class="icon-btn ghost" data-act="to-tomorrow" data-id="${t.id}" title="Move to tomorrow">→</button><button class="icon-btn ghost" data-act="not-today" data-id="${t.id}" title="Not today (back to list)">×</button>` : ''}
+      <button class="icon-btn ghost push-btn" data-act="to-tomorrow" data-id="${t.id}" title="Move to ${dayLabel(pushTarget(t)).toLowerCase()}">→</button>${opts.today ? `<button class="icon-btn ghost" data-act="not-today" data-id="${t.id}" title="Not today (back to list)">×</button>` : ''}
       <button class="icon-btn" data-act="${running ? 'timer-stop' : 'timer-start'}" data-id="${t.id}" title="${running ? 'Stop timer' : 'Start timer'}">${running ? '■' : '▶'}</button>` : ''}
   </div>`;
 }
@@ -442,6 +442,8 @@ function openWrapup() {
       <div class="row end gap"><button class="btn sm" data-act="wrap-all">Move all to tomorrow</button></div>` : '<p class="muted small">Nothing left over. 🎉</p>'}
     <div class="row end gap"><button class="btn primary" data-act="wrap-finish">${wrapped ? 'Close' : 'Done for today (+5 🪙)'}</button></div>`);
 }
+// "move to tomorrow": the next work day, or one work day later if it's already planned for a future day
+function pushTarget(t) { return nextWorkDay(t.doDate && t.doDate > todayStr() ? parseYmd(t.doDate) : Date.now()); }
 function nextWorkDay(from = Date.now()) {
   let d = addDays(sod(from), 1);
   for (let i = 0; i < 7 && !state.settings.workDays.includes(new Date(d).getDay()); i++) d = addDays(d, 1);
@@ -453,7 +455,7 @@ function renderStats() {
   const today = sod(Date.now());
   const days = [...Array(14)].map((_, i) => addDays(today, i - 13));
   const data = days.map(d => ({ d, focus: focusMinutes(d, addDays(d, 1)), done: state.tasks.filter(t => t.done && sod(t.doneAt) === d).length, coins: state.ledger.filter(l => l.amount > 0 && sod(l.t) === d).reduce((a, l) => a + l.amount, 0) }));
-  const maxF = Math.max(60, ...data.map(x => x.focus));
+  const maxF = Math.max(60, ...data.map(x => x.focus)), maxD = Math.max(1, ...data.map(x => x.done));
   const week = data.slice(-7);
   const byList = {};
   for (const s of state.sessions) {
@@ -472,8 +474,8 @@ function renderStats() {
     <div class="stat"><b>${state.wallet.xp}</b><span>lifetime XP</span></div>
     <div class="stat"><b>🔥 ${state.streak.count}</b><span>streak</span></div>
   </div>
-  <div class="card"><h3>Focus time — last 14 days</h3>
-    <div class="bars">${data.map(x => `<div class="bar-col" title="${fmtDur(x.focus)} · ${x.done} done · +${x.coins} coins"><div class="bar-v"><i style="height:${x.focus / maxF * 100}%"></i></div><span>${new Date(x.d).toLocaleDateString([], { weekday: 'narrow' })}<br>${new Date(x.d).getDate()}</span><em>${x.done ? x.done + '✓' : ''}</em></div>`).join('')}</div></div>
+  <div class="card"><h3>Tasks done — last 14 days</h3>
+    <div class="bars">${data.map(x => `<div class="bar-col" title="${x.done} done · ${fmtDur(x.focus)} focused · +${x.coins} coins"><div class="bar-v"><i style="height:${x.done / maxD * 100}%"></i></div><span>${new Date(x.d).toLocaleDateString([], { weekday: 'narrow' })}<br>${new Date(x.d).getDate()}</span><em>${x.done || ''}</em></div>`).join('')}</div></div>
   <div class="today-grid">
     <div class="card"><h3>By list (7 days)</h3>
       ${Object.keys(byList).length || Object.keys(doneByList).length ? [...new Set([...Object.keys(byList), ...Object.keys(doneByList)])].map(k => `<div class="stat-line"><span>${esc(k)}</span><b>${byList[k] ? fmtDur(byList[k]) : '—'} <span class="muted small">· ${doneByList[k] || 0} done</span></b></div>`).join('') : '<p class="muted small">Start a timer on a task to see where your time goes.</p>'}
@@ -567,7 +569,7 @@ function editTask(id) {
       <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label>
       ${t ? `<p class="small muted">Logged ${fmtDur(t.logged || 0)} · worth ${taskPoints(t)} 🪙 on completion${blocks.length ? ` · on calendar: ${blocks.map(b => `${dayLabel(ymd(b.start))} ${fmtT(b.start)}`).join(', ')}` : ''}</p>` : ''}
       <div class="row gap between wrap">
-        <div class="row gap">${t ? `<button type="button" class="btn danger" data-act="delete" data-id="${t.id}">Delete</button><button type="button" class="btn" data-act="log-manual" data-id="${t.id}">+ Log time</button>${t.repeat && !t.done ? `<button type="button" class="btn" data-act="skip-occ" data-id="${t.id}" title="Skip this one and create the next">⏭ Skip this time</button>` : ''}` : ''}</div>
+        <div class="row gap">${t ? `<button type="button" class="btn danger" data-act="delete" data-id="${t.id}">Delete</button><button type="button" class="btn" data-act="log-manual" data-id="${t.id}">+ Log time</button>${!t.done ? `<button type="button" class="btn" data-act="to-tomorrow" data-id="${t.id}">→ Move to ${dayLabel(pushTarget(t)).toLowerCase()}</button>` : ''}${t.repeat && !t.done ? `<button type="button" class="btn" data-act="skip-occ" data-id="${t.id}" title="Skip this one and create the next">⏭ Skip this time</button>` : ''}` : ''}</div>
         <div class="row gap"><button type="button" class="btn" data-act="modal-close">Cancel</button><button class="btn primary">Save</button></div>
       </div>
     </form>`);
@@ -735,7 +737,7 @@ document.addEventListener('click', e => {
   if (evck) { toggleEventDone(evck.dataset.evck); if (evck.closest('.modal')) closeModal(); render(); return; }
   const evEl = e.target.closest('[data-ev]');
   if (evEl) { eventPopover(evEl.dataset.ev); return; }
-  const inCell = e.target.closest('.mc [data-edit], .cg-allday [data-edit], .cg-tasks [data-edit]');
+  const inCell = !e.target.closest('[data-act="to-tomorrow"]') && e.target.closest('.mc [data-edit], .cg-allday [data-edit], .cg-tasks [data-edit]');
   if (inCell) { editTask(inCell.dataset.edit); return; }
   let a = e.target.closest('[data-act]');
   if (a && a.classList.contains('modal-bg') && e.target !== a) a = null;
@@ -768,7 +770,7 @@ function handleAct(act, id, el, e) {
       return;
     }
     case 'unblock': state.blocks = state.blocks.filter(b => b.id !== id); save(); closeModal(); break;
-    case 'to-tomorrow': { const t = getTask(id); t.doDate = nextWorkDay(); save(); toast(`Moved to ${dayLabel(t.doDate)}`); break; }
+    case 'to-tomorrow': { const t = getTask(id); if (!t) return; const p = state.plans[t.doDate]; if (p?.picks) p.picks = p.picks.filter(x => x !== id); t.doDate = pushTarget(t); save(); closeModal(); toast(`Moved to ${dayLabel(t.doDate).toLowerCase()}`); break; }
     case 'not-today': { const t = getTask(id); t.doDate = null; save(); break; }
     case 'add-today': addTodayPicker(); return;
     case 'skip-occ': { const nx = skipOccurrence(id); closeModal(); if (nx) toast(`⏭ Skipped — next one ${dayLabel(nx.doDate || nx.due)}`); break; }

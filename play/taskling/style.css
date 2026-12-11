@@ -649,3 +649,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .view-ctl button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .dio-room[data-gl] { cursor: grab; touch-action: none; }
 .dio-room.orbiting { cursor: grabbing !important; }
+
+/* "move to tomorrow" arrows */
+.task .push-btn { opacity: .55; }
+.task:hover .push-btn, .task .push-btn:focus { opacity: 1; }
+.td .push, .mc-item .push { display: none; flex-shrink: 0; margin-left: 4px; padding: 0 5px; border: 0; border-radius: 4px; font-size: .72rem; line-height: 1.4; cursor: pointer; background: color-mix(in srgb, var(--accent) 25%, var(--panel)); color: var(--ink); }
+.td:hover .push, .mc-item:hover .push { display: inline-block; }
+@media (hover: none) { .td .push { display: inline-block; } }
+.it.nosun .sun { display: none; }

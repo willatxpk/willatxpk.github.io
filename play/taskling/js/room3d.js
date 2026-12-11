@@ -179,9 +179,10 @@ function roomHTML(room, opts = {}) {
     plane('dz cut', T, H + S, [[-T, H, D], [0, H, D], [0, -S, D], [-T, -S, D]]),
     plane('dz cut', T, H + S, [[W, H, D], [W + T, H, D], [W + T, -S, D], [W, -S, D]]),
   ].join('');
+  const firstWindow = room.items.find(i => i.key === 'window')?.id;
   const items = gl ? '' : room.items.filter(it => ITEMS[it.key]).map(it => {
     const def = ITEMS[it.key], p = itemCSS(it);
-    return `<div class="it pl-${def.place} ${opts.sel === it.id ? 'sel' : ''} ${it.flip ? 'flip' : ''}" data-item="${it.id}" style="${p.css};z-index:${p.z}">${itemSVG(it.key, it.color)}</div>`;
+    return `<div class="it pl-${def.place} ${it.key === 'window' && it.id !== firstWindow ? 'nosun' : ''} ${opts.sel === it.id ? 'sel' : ''} ${it.flip ? 'flip' : ''}" data-item="${it.id}" style="${p.css};z-index:${p.z}">${itemSVG(it.key, it.color)}</div>`;
   }).join('');
   const pos = state.home.petPos[room.id] || { x: W3 / 2, z: D3 * .7 };
   const pb = petBox();
@@ -390,8 +391,15 @@ function startWander() {
     if (!state.pet.wander || stageIndex() === 0 || ['sleepy', 'working'].includes(petMood()) || Date.now() - petDraggedAt < 90000 || document.querySelector('.room.dragging') || [...flyState.values()].some(f => f.flying)) return;
     const room = curRoom(), pp = state.home.petPos[room.id] || (state.home.petPos[room.id] = { x: W3 / 2, z: D3 * .7 });
     const pb = petBox();
-    const x = clamp(pp.x + (Math.random() - .5) * 220, pb.w * .3, W3 - pb.w * .3);
-    const z = clamp(pp.z + (Math.random() - .5) * 140, 40, D3 - 15);
+    // pick a spot that isn't inside a piece of furniture
+    const inside = (x, z) => room.items.some(it => { const d = ITEMS[it.key]; if (!d || d.place !== 'floor' || ['petbed'].includes(it.key)) return false; const f = footprint(it); return Math.abs(x - it.x) < f.hx + 12 && Math.abs(z - f.cz) < f.hz + 14; });
+    let x, z;
+    for (let i = 0; i < 25; i++) {
+      x = clamp(pp.x + (Math.random() - .5) * 220, pb.w * .3, W3 - pb.w * .3);
+      z = clamp(pp.z + (Math.random() - .5) * 140, 40, D3 - 18);
+      if (!inside(x, z)) break;
+    }
+    if (inside(x, z)) return;
     const flip = x < pp.x;
     pp.x = Math.round(x); pp.z = Math.round(z); pp.flip = flip; // not saved: wandering is just for show
     if (document.querySelector('.dio-room[data-gl]')) return; // the 3D layer walks it there smoothly

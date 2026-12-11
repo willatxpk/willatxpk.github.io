@@ -91,7 +91,7 @@ const shortT = t => fmtT(t).replace(':00', '').replace(' ', '').toLowerCase();
 function taskChip(x, cls = 'td') {
   const { t, blk, tag } = x;
   const meta = [blk ? shortT(blk.start) : '', tag === 'due' ? 'due' : tag === 'late' ? `late · was due ${dayLabel(t.due).toLowerCase()}` : tag === 'carry' ? `from ${dayLabel(t.doDate).toLowerCase()}` : ''].filter(Boolean).join(' · ');
-  return `<div class="${cls} task ${t.done ? 'done' : ''} ${tag}" data-edit="${t.id}" ${t.done ? '' : `draggable="true" data-drag-task="${t.id}"`} style="--c:${PRIO[t.priority].color}" title="${esc(t.title)}${meta ? ' — ' + esc(meta) : ''}">${ckBox(t)}<span class="td-t">${esc(t.title)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
+  return `<div class="${cls} task ${t.done ? 'done' : ''} ${tag}" data-edit="${t.id}" ${t.done ? '' : `draggable="true" data-drag-task="${t.id}"`} style="--c:${PRIO[t.priority].color}" title="${esc(t.title)}${meta ? ' — ' + esc(meta) : ''}">${ckBox(t)}<span class="td-t">${esc(t.title)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}${t.done ? '' : `<button class="push" data-act="to-tomorrow" data-id="${t.id}" title="Move to ${dayLabel(pushTarget(t)).toLowerCase()}">→</button>`}</div>`;
 }
 
 // a task shows on a day while open, and stays (ticked) on the day it was finished so you can undo it
