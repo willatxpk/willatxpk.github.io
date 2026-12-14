@@ -657,3 +657,22 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .td:hover .push, .mc-item:hover .push { display: inline-block; }
 @media (hover: none) { .td .push { display: inline-block; } }
 .it.nosun .sun { display: none; }
+
+/* ============ iPhone / iPad fixes ============ */
+/* iOS zooms the whole page when you tap a text box whose text is under 16px */
+@media (hover: none) and (pointer: coarse) {
+  input, select, textarea, .quick.mini input { font-size: 16px !important; }
+}
+/* 100vh on iPhone includes the hidden browser bars, so use the real visible height where supported */
+@supports (height: 100dvh) {
+  #app { min-height: 100dvh; }
+  .cal-wrap { max-height: calc(100dvh - 190px); }
+  .uns-list { max-height: calc(100dvh - 290px); }
+  .cg-scroll { max-height: calc(100dvh - 230px); }
+  @media (max-width: 800px) { .cg-scroll { max-height: calc(100dvh - 290px); } .cal-wrap { max-height: 70dvh; } }
+}
+.view-ctl { -webkit-backdrop-filter: blur(6px); }
+/* the small room on Today must never block scrolling; the big room lets the page scroll up and down
+   (left/right drags still turn it, and touching furniture or the pet still picks them up) */
+.dio-room.mini, .dio-room[data-gl].mini { touch-action: auto; }
+.dio-room.interactive { touch-action: pan-y; }

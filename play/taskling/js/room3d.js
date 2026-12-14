@@ -219,6 +219,13 @@ function bindHabitat() {
   const dio = roomEl.querySelector('.dio');
   const toStage = (cx, cy) => { const r = dio.getBoundingClientRect(); return [(cx - r.left) / r.width * CAM.SW, (cy - r.top) / r.height * CAM.SH]; };
   const gl = roomEl.hasAttribute('data-gl');
+  // On a touch screen the page may scroll over the room; but if your finger lands on furniture or the pet,
+  // stop the scroll so you can drag it (this has to happen on touchstart for iPhone Safari).
+  roomEl.addEventListener('touchstart', e => {
+    const t = e.touches[0]; if (!t || e.touches.length > 1) return;
+    const hit = gl ? t3Pick(t.clientX, t.clientY) : document.elementFromPoint(t.clientX, t.clientY)?.closest('.it, .r-pet');
+    if (hit) e.preventDefault();
+  }, { passive: false });
   // show a grab hand over things you can pick up
   if (gl) roomEl.addEventListener('pointermove', e => { if (e.buttons) return; roomEl.style.cursor = t3Pick(e.clientX, e.clientY) ? 'grab' : ''; });
   roomEl.addEventListener('pointerdown', e => {
