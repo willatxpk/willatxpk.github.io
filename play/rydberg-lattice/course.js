@@ -2017,16 +2017,24 @@ let SCAR_SYS=null;
 // 12 atoms on a ring (periodic chain): only nearest neighbours are within the blockade cutoff.
 function scarSys(){ if(SCAR_SYS) return SCAR_SYS; const N=12, r=0.5/Math.sin(Math.PI/N); SCAR_SYS=rydSys(Array.from({length:N},(_,i)=>[r*Math.cos(TAU*i/N), r*Math.sin(TAU*i/N)]),1.01,()=>0); return SCAR_SYS; }
 const SCAR_BEST={h:0.05, f:0.998};
-function scarRun(h, init, tmax){
+function scarRun(h, init, tmax, obs){
   const sys=scarSys(), n=sys.n, K=sys.K;
   // off-diagonal weights: X_i with amplitude 1 + h (Z_{i-2} + Z_{i+2}), Z = 1 − 2n (periodic)
   const W=sys.basis.map((m,k)=>Array.from(sys.nbrs[k],k2=>{ const i=31-Math.clz32(m^sys.basis[k2]); let z=0; for(const j of [(i+n-2)%n,(i+2)%n]) z+=1-2*((m>>j)&1); return 1+h*z; }));
   const i0=sys.idx.get(init); let re=new Float64Array(K), im=new Float64Array(K); re[i0]=1;
-  const dt=0.02, out={t:[],F:[]}, k1=[new Float64Array(K),new Float64Array(K)],k2=[new Float64Array(K),new Float64Array(K)],k3=[new Float64Array(K),new Float64Array(K)],k4=[new Float64Array(K),new Float64Array(K)],tr=new Float64Array(K),ti=new Float64Array(K);
+  const dt=0.02, out={t:[],F:[],ne:[],no:[],S2:[]}, k1=[new Float64Array(K),new Float64Array(K)],k2=[new Float64Array(K),new Float64Array(K)],k3=[new Float64Array(K),new Float64Array(K)],k4=[new Float64Array(K),new Float64Array(K)],tr=new Float64Array(K),ti=new Float64Array(K);
   const der=(r,i,o)=>{ for(let k=0;k<K;k++){ let sr=0,si=0; const nb=sys.nbrs[k], w=W[k]; for(let q=0;q<nb.length;q++){ sr+=w[q]*r[nb[q]]; si+=w[q]*i[nb[q]]; } o[0][k]=si; o[1][k]=-sr; } };
   const steps=Math.round(tmax/dt);
   for(let st=0;st<=steps;st++){
-    if(st%3===0){ out.t.push(st*dt); out.F.push(re[i0]**2+im[i0]**2); }
+    if(st%3===0){ out.t.push(st*dt); out.F.push(re[i0]**2+im[i0]**2);
+      if(obs){ // even/odd sublattice Rydberg densities and Rényi-2 entropy of half the ring (sites 0–5)
+        let ne=0, no=0; const rho=new Float64Array(64*64*2), groups=new Map();
+        for(let k=0;k<K;k++){ const m=sys.basis[k], p=re[k]*re[k]+im[k]*im[k]; for(let j=0;j<n;j++) if((m>>j)&1){ if(j%2) no+=p; else ne+=p; }
+          const r=m>>6; if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(k); }
+        for(const ks of groups.values()) for(const a of ks) for(const b of ks){ const la=sys.basis[a]&63, lb=sys.basis[b]&63, o=(la*64+lb)*2;
+          rho[o]+=re[a]*re[b]+im[a]*im[b]; rho[o+1]+=im[a]*re[b]-re[a]*im[b]; }
+        let pur=0; for(let q=0;q<rho.length;q++) pur+=rho[q]*rho[q];
+        out.ne.push(ne/(n/2)); out.no.push(no/(n/2)); out.S2.push(-Math.log(Math.max(pur,1e-12))); } }
     der(re,im,k1); for(let k=0;k<K;k++){ tr[k]=re[k]+dt/2*k1[0][k]; ti[k]=im[k]+dt/2*k1[1][k]; }
     der(tr,ti,k2); for(let k=0;k<K;k++){ tr[k]=re[k]+dt/2*k2[0][k]; ti[k]=im[k]+dt/2*k2[1][k]; }
     der(tr,ti,k3); for(let k=0;k<K;k++){ tr[k]=re[k]+dt*k3[0][k]; ti[k]=im[k]+dt*k3[1][k]; }
@@ -2064,8 +2072,20 @@ KINDS.scars=(C,Rt,lv)=>{
     const q=miniQ(card,s,'scar','What did you see?',['Both states revive equally','|Z₂⟩ revives strongly and regularly; |00…0⟩ returns only weakly and irregularly','Neither changes','|00…0⟩ revives, |Z₂⟩ does not'],1,'These are quantum many-body scars, first seen as persistent Z₂ oscillations in 51-atom chains (Bernien et al. 2017). Bluvstein et al. (2022) later measured the non-monotonic entanglement growth tied to scars, using their transport-based processor.');
     if(q){ const b=H('div',{cls:'acts'}); b.appendChild(btn('Part 2: perfect the revivals →',()=>{ s.stage=1; s.msg=null; rerender(); },'pri')); card.appendChild(b); }
   }
+  if(s.stage>=2){
+    card.appendChild(H('h3',{},'Part 3: why scars? Entanglement & periodic orbits'));
+    card.appendChild(H('div',{cls:'small'},'Ho, Choi, Pichler & Lukin (2019) restricted the dynamics to weakly entangled states (matrix-product states of low bond dimension). There the time-dependent variational principle finds an <b>unstable periodic orbit</b> that the |Z₂⟩ quench closely follows, like a "scarred" orbit in a chaotic billiard. Compare entanglement growth and the trajectory in (even, odd) Rydberg density.'));
+    if(!s.cmp){ const b=H('div',{cls:'acts'}); b.appendChild(btn('Compare |Z₂⟩ and |00…0⟩ (h = 0)',()=>{ s.cmp={z:scarRun(0,Z2_12,12,true), g:scarRun(0,0,12,true)}; rerender(); },'pri')); card.appendChild(b); }
+    else {
+      const E=plotSVG({h:200,xr:[0,12],yr:[0,Math.max(...s.cmp.z.S2,...s.cmp.g.S2)*1.1],xlabel:'time (1/Ω)',ylabel:'Rényi-2 entropy (half ring)',series:[{xs:s.cmp.z.t,ys:s.cmp.z.S2,color:COL.gold},{xs:s.cmp.g.t,ys:s.cmp.g.S2,color:COL.Z}],legend:[{label:'|Z₂⟩',color:COL.gold},{label:'|00…0⟩',color:COL.Z}]});
+      const Ph=plotSVG({h:240,w:320,xr:[0,1],yr:[0,1],xlabel:'even-site Rydberg density',ylabel:'odd-site density',series:[{xs:s.cmp.g.ne,ys:s.cmp.g.no,color:COL.Z,width:1.2},{xs:s.cmp.z.ne,ys:s.cmp.z.no,color:COL.gold,width:1.8}]});
+      body.appendChild(E.svg); const row=H('div',{cls:'simrow'}); row.appendChild(Ph.svg); body.appendChild(row);
+      const q=miniQ(card,s,'orbit','What do the plots show?',['Both states entangle equally fast','|Z₂⟩ entanglement grows slowly and oscillates as it swings between the two sublattices along a near-periodic orbit; |00…0⟩ entangles quickly and its trajectory wanders','Neither state becomes entangled','|00…0⟩ follows the periodic orbit'],1,'Low, oscillating entanglement is why a low-bond-dimension MPS captures the scar. Bluvstein et al. (2022) measured exactly this non-monotonic entanglement in the lab.');
+      if(q) s.stage=3;
+    }
+  }
   msgBox(card,s.msg);
-  if(s.stage>=2) doneBox(card,lv,'Scars engineered.');
+  if(s.stage>=3) doneBox(card,lv,'Scars engineered and explained.');
 };
 
 /* ---------- How long is long-range? (Defenu et al., RMP 2023) ---------- */
@@ -2110,6 +2130,177 @@ KINDS.longrange=(C,Rt,lv)=>{
 };
 
 /* ================================================================
+   Batch 4 lessons: Kaufman 2012 (ground-state cooling), Gorshkov 2011 (photon–photon
+   interactions), Jau 2016 (Rydberg dressing); Ho 2019 extends the scars lesson
+   ================================================================ */
+
+/* ---------- Raman sideband cooling to the motional ground state (Kaufman, Lester & Regal 2012) ---------- */
+const SB={axes:[{name:'radial x',eta:0.12,nbar:3},{name:'radial y',eta:0.12,nbar:3},{name:'axial',eta:0.22,nbar:8}], NMAX:80, budget:60};
+function thermal(nbar){ const p=[]; for(let n=0;n<=SB.NMAX;n++) p.push(nbar**n/(nbar+1)**(n+1)); return p; }
+// One cooling cycle on one axis: red-sideband pulse of area A (in units of the n=1 π-pulse) moves n → n−1 with
+// probability sin²(A·π/2·√n); optical pumping then adds a quantum with probability ~ η² (recoil heating).
+function sbCycle(p, A, eta){
+  const q=new Array(p.length).fill(0), heat=Math.min(0.5,eta*eta);
+  for(let n=0;n<p.length;n++){ const pr=n?Math.sin(A*Math.PI/2*Math.sqrt(n))**2:0; q[n]+=p[n]*(1-pr); if(n) q[n-1]+=p[n]*pr; }
+  const r=new Array(p.length).fill(0);
+  for(let n=0;n<q.length;n++){ r[n]+=q[n]*(1-heat); r[Math.min(n+1,q.length-1)]+=q[n]*heat; }
+  return r;
+}
+const nbarOf=p=>p.reduce((a,v,n)=>a+v*n,0);
+function sbRun(plan){ return SB.axes.map(ax=>{ let p=thermal(ax.nbar); for(const st of plan) for(let c=0;c<st.N;c++) p=sbCycle(p,st.A,ax.eta); return p; }); }
+KINDS.cooling=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({A1:0.6, N1:15, A2:0.6, N2:15, res:null, tries:0, part:1, spec:null, guess:0.2, msg:null}));
+  const used=s.N1+s.N2;
+  const body=simShell(C,lv, s.part===1?`Part 1: design a two-stage cooling sequence · cycles ${used}/${SB.budget}`:'Part 2: sideband thermometry');
+  const card=sidePanel(Rt,lv);
+  if(s.part===1){
+    const P=s.res||sbRun([]);
+    const series=SB.axes.map((ax,i)=>({xs:P[i].slice(0,25).map((_,n)=>n),ys:P[i].slice(0,25),color:[COL.Z,COL.X,COL.gold][i],width:2}));
+    const Q=plotSVG({h:250,xr:[0,24],yr:[0,1.02],xlabel:'vibrational level n',ylabel:'population',series,legend:SB.axes.map((ax,i)=>({label:`${ax.name} (n̄=${nbarOf(P[i]).toFixed(2)})`,color:[COL.Z,COL.X,COL.gold][i]}))});
+    body.appendChild(Q.svg);
+    const g3=P.reduce((a,p)=>a*p[0],1);
+    body.appendChild(H('div',{cls:'kv'},`<span>3D ground-state occupation <b style="color:${g3>=0.88?COL.ok:COL.gold}">${fmtP(g3,1)}</b></span><span>goal ≥ 88% (Kaufman et al. reached about 90%)</span>`));
+    card.appendChild(H('div',{cls:'small'},'Each cycle: a Raman pulse on the <b>red sideband</b> flips the spin and removes one vibrational quantum (n → n−1), then optical pumping resets the spin. The red-sideband Rabi frequency grows as √n, so no single pulse length suits every n. And each pumping photon\'s recoil can add a quantum back (∝ η²). The weak axial direction (larger η, hotter) is the hard one.'));
+    card.appendChild(H('h3',{},'Stage 1 (hot atoms)'));
+    card.appendChild(slider('Pulse area A₁ (× n=1 π-pulse)',0.1,1.5,0.01,s.A1,v=>v.toFixed(2),v=>{s.A1=v;}));
+    card.appendChild(slider('Cycles N₁',0,SB.budget,1,s.N1,v=>`${v}`,null,v=>{s.N1=Math.min(v,SB.budget-s.N2);rerender();}));
+    card.appendChild(H('h3',{},'Stage 2 (near the ground state)'));
+    card.appendChild(slider('Pulse area A₂',0.1,1.5,0.01,s.A2,v=>v.toFixed(2),v=>{s.A2=v;}));
+    card.appendChild(slider('Cycles N₂',0,SB.budget,1,s.N2,v=>`${v}`,null,v=>{s.N2=Math.min(v,SB.budget-s.N1);rerender();}));
+    const a=H('div',{cls:'acts'});
+    a.appendChild(btn('Run cooling',()=>{ s.res=sbRun([{A:s.A1,N:s.N1},{A:s.A2,N:s.N2}]); s.tries++; const g=s.res.reduce((x,p)=>x*p[0],1);
+      if(g>=0.88){ s.msg={t:`✓ ${fmtP(g,1)} of atoms in the 3D ground state.`,c:'good'}; }
+      else s.msg={t:`${fmtP(g,1)} in the 3D ground state. ${s.A2<0.8?'In stage 2 most atoms sit in n = 1, so a pulse near A = 1 is ideal there.':'Hot atoms need shorter pulses (A ≈ 1/√n̄), or more early cycles.'}`,c:'warn'};
+      rerender(); },'pri'));
+    if(s.res && s.res.reduce((x,p)=>x*p[0],1)>=0.88) a.appendChild(btn('Part 2: measure it →',()=>{ s.part=2; s.msg=null; rerender(); }));
+    card.appendChild(a);
+  } else {
+    // Sideband thermometry on the axial mode: red/blue sideband heights give R = n̄/(n̄+1)
+    if(!s.spec){ const nb=nbarOf(s.res[2]); s.spec={nb,red:{n:0,k:0},blue:{n:0,k:0}}; }
+    const sp=s.spec, xs=[]; for(let x=-1.6;x<=1.6;x+=0.005) xs.push(x);
+    const pr=sp.nb/(sp.nb+1)*0.9, pb=0.9;
+    const lor=(x,c)=>1/(1+((x-c)/0.04)**2);
+    const show=sp.red.n&&sp.blue.n;
+    const P=plotSVG({h:250,xr:[-1.6,1.6],yr:[0,1.02],xlabel:'Raman detuning (units of the axial trap frequency)',ylabel:'spin-flip probability',
+      series:show?[{xs,ys:xs.map(x=>pr*lor(x,-1)+pb*lor(x,1)),color:COL.mut,dash:'4 3',width:1}]:[],
+      points:[sp.red.n?{x:-1,y:sp.red.k/sp.red.n,err:Math.sqrt(Math.max(sp.red.k,1))/sp.red.n,color:COL.bad,r:6}:null,sp.blue.n?{x:1,y:sp.blue.k/sp.blue.n,err:Math.sqrt(sp.blue.k)/sp.blue.n,color:COL.Z,r:6}:null].filter(Boolean),
+      vlines:[{x:-1,color:'#ff4d5e55',dash:'3 3',label:'red sideband'},{x:1,color:'#38b6ff55',dash:'3 3',label:'blue'}]});
+    body.appendChild(P.svg);
+    const R=show?(sp.red.k/sp.red.n)/(sp.blue.k/sp.blue.n):null;
+    body.appendChild(H('div',{cls:'kv'},show?`<span>red/blue ratio R = <b>${R.toFixed(3)}</b></span><span>n̄ = R/(1−R) = <b>${(R/(1-R)).toFixed(3)}</b></span>`:'<span class="mut">Measure both sidebands.</span>'));
+    card.appendChild(H('div',{cls:'small'},'An atom in n = 0 has no quantum to give, so it can\'t be driven on the red sideband. The blue sideband always works. Their height ratio is R = n̄/(n̄+1), a thermometer that only works near the ground state. Measure, then report the axial n̄.'));
+    const a=H('div',{cls:'acts'});
+    a.appendChild(btn('Red sideband (200 shots)',()=>{ sp.red.n+=200; sp.red.k+=binom(200,pr); rerender(); }));
+    a.appendChild(btn('Blue sideband (200 shots)',()=>{ sp.blue.n+=200; sp.blue.k+=binom(200,pb); rerender(); }));
+    card.appendChild(a);
+    card.appendChild(slider('Your estimate of axial n̄',0,0.5,0.005,s.guess,v=>v.toFixed(3),v=>{s.guess=v;}));
+    const b=H('div',{cls:'acts'});
+    b.appendChild(btn('Report n̄',()=>{ const e=Math.abs(s.guess-sp.nb);
+      if(e<=Math.max(0.03,0.3*sp.nb)){ s.done=true; completeLesson(lv,s.tries<=2?3:2); s.msg={t:`✓ True axial n̄ = ${sp.nb.toFixed(3)}. Ground-state atoms in tweezers enable atom-by-atom interference and cleaner Rydberg gates, since motion is a key error source (Doppler and position spread).`,c:'good'}; }
+      else s.msg={t:`True n̄ was ${sp.nb.toFixed(3)}. Use n̄ = R/(1−R), and take more shots on the small red sideband.`,c:'warn'};
+      rerender(); },'pri',!!s.done));
+    card.appendChild(b);
+  }
+  msgBox(card,s.msg);
+  if(s.done) doneBox(card,lv,'An atom in its quantum ground state.');
+};
+
+/* ---------- Photon–photon interactions & single photons (Gorshkov et al. 2011) ---------- */
+const AB={g:TAU*3, L:60, bw:TAU*0.25};
+function abModel(nq, Oc, OD){
+  const OcR=TAU*Oc, gEIT=OcR*OcR/(2*AB.g);                       // EIT linewidth (rad/µs)
+  const C6=C6_70*Math.pow((nq-3.13)/66.87,11)*TAU;               // rad/µs·µm⁶
+  const Rb=Math.pow(C6/gEIT,1/6);                                // µm: photon blockade radius
+  const ODb=OD*2*Rb/AB.L;                                        // optical depth per blockade length
+  const w=OcR*OcR/(2*AB.g*Math.sqrt(OD));                        // transparency window
+  const T1=Math.exp(-((AB.bw/w)**2))*Math.exp(-OD*eitAbs(0,Oc));
+  const g2=Math.min(1,Math.exp(-ODb)+0.01);
+  return {Rb,ODb,T1,g2};
+}
+KINDS.antibunch=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({nq:50, Oc:4, OD:10, hbt:null, msg:null, tries:0}));
+  const body=simShell(C,lv,`Rydberg-EIT medium, ${AB.L} µm long · goal: g⁽²⁾(0) ≤ 0.1 with transmission ≥ 50%`);
+  const draw=()=>{
+    body.innerHTML='';
+    const m=abModel(s.nq,s.Oc,s.OD);
+    const g=S('svg',{viewBox:`-4 -14 ${AB.L+8} 28`,class:'strip'});
+    S('rect',{x:0,y:-8,width:AB.L,height:16,fill:'#38b6ff14',stroke:'#38b6ff55','stroke-width':0.3,rx:1.5},g);
+    S('circle',{cx:AB.L/2,cy:0,r:Math.min(m.Rb,AB.L),fill:'#ffd25a18',stroke:'#ffd25a99','stroke-width':0.3,'stroke-dasharray':'1 0.7'},g);
+    S('circle',{cx:AB.L/2,cy:0,r:1.2,fill:COL.gold},g);
+    S('text',{x:AB.L/2,y:-10,fill:COL.gold,'font-size':2.6,'text-anchor':'middle'},g).textContent=`photon blockade radius ${m.Rb.toFixed(1)} µm`;
+    body.appendChild(g);
+    if(s.hbt){ const P=plotSVG({h:220,xr:[-0.5,0.5],yr:[0,Math.max(...s.hbt.map(b=>b.c))*1.15+1],xlabel:'delay τ between detector clicks (µs)',ylabel:'coincidences',bars:s.hbt.map(b=>({x0:b.t-0.012,x1:b.t+0.012,y:b.c,color:Math.abs(b.t)<0.01?COL.gold:COL.Z})),yfmt:v=>Math.round(v)}); body.appendChild(P.svg); }
+    body.appendChild(H('div',{cls:'kv'},`<span>optical depth per blockade OD_b = <b>${m.ODb.toFixed(1)}</b></span><span>single-photon transmission <b style="color:${m.T1>=0.5?COL.ok:COL.bad}">${fmtP(m.T1,0)}</b></span>${s.hbt?`<span>measured g⁽²⁾(0) ≈ <b>${s.g2m.toFixed(3)}</b></span>`:''}`));
+  };
+  draw();
+  const card=sidePanel(Rt,lv);
+  card.appendChild(H('div',{cls:'small'},'One photon in the medium becomes a Rydberg polariton and blockades a sphere of radius R_b ≈ (C₆/γ_EIT)^(1/6), where γ_EIT = Ω_c²/2γ is the EIT linewidth. A second photon arriving within R_b sees a two-level medium and is absorbed. So photons emerge one at a time: g⁽²⁾(0) ≈ e^(−OD_b). But a narrow EIT window (weak control, high OD) also eats the photons you keep.'));
+  card.appendChild(slider('Rydberg level n',40,100,1,s.nq,v=>`n = ${v}`,v=>{s.nq=v;draw();}));
+  card.appendChild(slider('Control Rabi frequency Ω_c',0.5,15,0.1,s.Oc,v=>`2π×${v.toFixed(1)} MHz`,v=>{s.Oc=v;draw();}));
+  card.appendChild(slider('Optical depth OD',1,60,1,s.OD,v=>`${v}`,v=>{s.OD=v;draw();}));
+  const a=H('div',{cls:'acts'});
+  a.appendChild(btn('Measure g⁽²⁾ (Hanbury Brown–Twiss)',()=>{ const m=abModel(s.nq,s.Oc,s.OD); s.tries++;
+    const base=500*m.T1*m.T1+5; s.hbt=[]; for(let t=-0.48;t<=0.481;t+=0.04){ const gg=Math.abs(t)<0.01?m.g2:1-(1-m.g2)*Math.exp(-Math.abs(t)/0.06); s.hbt.push({t,c:poisson(base*gg)}); }
+    const zero=s.hbt.find(b=>Math.abs(b.t)<0.01).c, far=s.hbt.filter(b=>Math.abs(b.t)>0.3); s.g2m=zero/(far.reduce((x,b)=>x+b.c,0)/far.length);
+    if(m.g2<=0.1&&m.T1>=0.5){ s.done=true; completeLesson(lv,s.tries<=3?3:2); s.msg={t:`✓ g⁽²⁾(0) ≈ ${m.g2.toFixed(3)} with ${fmtP(m.T1,0)} transmission: a Rydberg single-photon filter.`,c:'good'}; }
+    else s.msg={t:m.T1<0.5?`Transmission ${fmtP(m.T1,0)}: the EIT window is too narrow for the pulse. Strengthen the control or lower OD, then win the blockade back with a higher n.`:`g⁽²⁾(0) ≈ ${m.g2.toFixed(2)}: not enough optical depth per blockade radius. Raise n or OD.`,c:'warn'};
+    rerender(); },'pri',!!s.done));
+  card.appendChild(a);
+  msgBox(card,s.msg);
+  if(s.done){
+    const q=miniQ(card,s,'apps','Gorshkov et al. (2011) proposed this mechanism for…',['Making lasers brighter','Non-classical light (single-photon trains), photon–photon quantum gates, and many-body physics of strongly interacting photons','Cooling atoms','Measuring gravity'],1,'Below a critical separation, Rydberg interactions turn the EIT medium into an effective two-level absorber for photon pairs.');
+    if(q) doneBox(card,lv,'Light made of one photon at a time.');
+  }
+};
+
+/* ---------- Rydberg dressing & the spin-flip blockade (Jau et al. 2016) ---------- */
+// Strong-blockade dressing: one atom shifts by E1, a pair (perfect blockade) by E2; J = E2 − 2E1.
+function dressModel(Om, De, Omu){                 // MHz (cyclic): Rydberg Rabi Ω, detuning Δ, microwave Rabi Ω_μ
+  const E1=(Math.sqrt(De*De+Om*Om)-De)/2, E2=(Math.sqrt(De*De+2*Om*Om)-De)/2, J=Math.abs(E2-2*E1);
+  const Pr=(1-De/Math.sqrt(De*De+Om*Om))/2;       // Rydberg admixture of a dressed atom
+  const t=1/(2*Math.SQRT2*Omu);                   // µs: collective microwave π-pulse
+  const e={block:0.5*(Math.SQRT2*Omu/J)**2, decay:2*Pr*t/40, admix:0.5*Pr, other:0.06};
+  e.total=Math.min(1,e.block+e.decay+e.admix+e.other);
+  return {J,Pr,t,e,F:1-e.total};
+}
+function dressBest(){ let b={F:0}; for(let De=1;De<=40;De+=0.25) for(let Om=1;Om<=10;Om+=0.25) for(let Ou=0.02;Ou<=1.5;Ou*=1.08){ const m=dressModel(Om,De,Ou); if(m.F>b.F) b={F:m.F,De,Om,Ou,J:m.J}; } return b; }
+let DRESS_BEST=null;
+KINDS.dressing=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({Om:4, De:20, lgOu:-1.5, msg:null, tries:0, done:false}));
+  if(!DRESS_BEST) DRESS_BEST=dressBest();
+  const body=simShell(C,lv,'Two Cs atoms · |1⟩ dressed with Rydberg light · microwaves drive |0⟩ ↔ |1⟩');
+  const draw=()=>{
+    body.innerHTML='';
+    const Ou=10**s.lgOu, m=dressModel(s.Om,s.De,Ou);
+    const w=620,h=200, g=S('svg',{viewBox:`0 0 ${w} ${h}`,class:'plot'});
+    const lv2=(x,y,l,c)=>{ S('line',{x1:x-55,x2:x+55,y1:y,y2:y,stroke:c||COL.txt,'stroke-width':2.5},g); S('text',{x,y:y+18,fill:COL.mut,'font-size':12,'text-anchor':'middle'},g).textContent=l; };
+    lv2(110,170,'|00⟩'); lv2(310,110,'(|01⟩+|10⟩)/√2'); const shift=Math.min(60,m.J/Math.max(Ou,0.01)*6); lv2(510,50+shift,'|11⟩ (shifted by J)',COL.gold);
+    S('line',{x1:510-55,x2:510+55,y1:50,y2:50,stroke:COL.mut,'stroke-width':1,'stroke-dasharray':'4 3'},g);
+    S('line',{x1:150,y1:165,x2:280,y2:115,stroke:COL.Z,'stroke-width':2},g); S('text',{x:200,y:130,fill:COL.Z,'font-size':12},g).textContent='√2 Ω_μ';
+    S('line',{x1:350,y1:105,x2:470,y2:55,stroke:COL.Z,'stroke-width':2,'stroke-dasharray':'5 4',opacity:0.6},g); S('text',{x:400,y:70,fill:COL.bad,'font-size':12},g).textContent=m.J>3*Math.SQRT2*Ou?'blocked':'leaks';
+    body.appendChild(g);
+    body.appendChild(H('div',{cls:'kv'},`<span>dressed interaction J = <b>${(m.J*1000).toFixed(0)}</b> kHz</span><span>Rydberg admixture <b>${fmtP(m.Pr,2)}</b></span><span>microwave π-time <b>${m.t.toFixed(2)}</b> µs</span><span>blockade leak ${fmtP(m.e.block,1)}</span><span>Rydberg decay ${fmtP(m.e.decay,1)}</span><span>admixture loss & heating ${fmtP(m.e.admix,1)}</span><span>other (SPAM, microwave) ${fmtP(m.e.other,0)}</span><span>Bell fidelity <b style="color:${m.F>=0.81?COL.ok:COL.gold}">${fmtP(m.F,1)}</b></span>`));
+  };
+  draw();
+  const card=sidePanel(Rt,lv);
+  card.appendChild(H('div',{cls:'small'},'Instead of exciting atoms to |r⟩, <b>dress</b> the qubit state |1⟩ with far-detuned Rydberg light. A small Rydberg admixture gives the ground state a little of the Rydberg interaction, so two dressed atoms shift by J. Drive both spins with microwaves: |00⟩ couples to the symmetric single flip, but the next step to |11⟩ is off-resonant by J. That <b>spin-flip blockade</b> stops at the Bell state (|01⟩+|10⟩)/√2 in one step. Trade-off: closer detuning → bigger J, but more Rydberg admixture → more decay.'));
+  card.appendChild(slider('Rydberg Rabi frequency Ω',1,10,0.05,s.Om,v=>`2π×${v.toFixed(2)} MHz`,v=>{s.Om=v;draw();}));
+  card.appendChild(slider('Dressing detuning Δ',1,40,0.25,s.De,v=>`2π×${v.toFixed(1)} MHz`,v=>{s.De=v;draw();}));
+  card.appendChild(slider('Microwave Rabi frequency Ω_μ (log)',-1.7,0.2,0.01,s.lgOu,v=>`2π×${(1000*10**v).toFixed(0)} kHz`,v=>{s.lgOu=v;draw();}));
+  const a=H('div',{cls:'acts'});
+  a.appendChild(btn('Entangle & measure Bell fidelity',()=>{ s.tries++; const m=dressModel(s.Om,s.De,10**s.lgOu);
+    if(m.F>=0.81 && m.F>=DRESS_BEST.F-0.03){ s.done=true; completeLesson(lv,s.tries<=3?3:2); s.msg={t:`✓ Bell fidelity ${fmtP(m.F,1)} with J ≈ ${(m.J*1000).toFixed(0)} kHz (best ≈ ${fmtP(DRESS_BEST.F,1)}). Jau et al. (2016) saw dressed interaction shifts of order 1 MHz between individually trapped Cs atoms, and produced Bell states with F ≥ 81(2)% in a single step.`,c:'good'}; }
+    else s.msg={t:`Bell fidelity ${fmtP(m.F,1)}. ${m.e.block>m.e.decay?'The microwave is too strong for J: the |11⟩ step is not blocked. Slow the microwave or raise J.':'Too much Rydberg admixture (loss, heating, decay), or too long a pulse.'}`,c:'warn'};
+    rerender(); },'pri',s.done));
+  card.appendChild(a);
+  msgBox(card,s.msg);
+  if(s.done){
+    const q=miniQ(card,s,'why','Why is dressing attractive compared with full Rydberg excitation?',['It is faster','Atoms stay mostly in long-lived ground states, so the interaction is weaker but tunable and works with slow, precise microwave or Raman control','It needs no lasers','It removes the blockade'],1,'The cost is speed: J is a small fraction of the bare interaction, so gates are slower and must outrun the admixed decay.');
+    if(q) doneBox(card,lv,'Dressed atoms entangled.');
+  }
+};
+
+/* ================================================================
    Syllabus
    ================================================================ */
 const Q = id => ({...QEC_LEVELS.find(l=>l.id===id), id:'q'+id});
@@ -2123,12 +2314,17 @@ const UNITS=[
    brief:`<p>Image the array, find the empty sites, and use a <b>moving tweezer</b> to drag atoms into the pattern you want. Then image again to verify (Barredo et al. 2016; Endres et al. 2016).</p>
    <p>Every move takes time and risks losing the atom: heating during transport, plus background-gas collisions. Real control software plans moves to minimize total distance, and AODs move many atoms in parallel.</p>
    <p><b>Goal:</b> fill the gold 4×4 square with as little total travel as possible.</p>`},
-  {id:'quiz-atoms', kind:'quiz', title:'Checkpoint: atoms & tweezers', brief:'<p>Six questions on trapping and loading.</p>', qs:[
+  {id:'cooling', kind:'cooling', title:'Cooling one atom to its quantum ground state',
+   brief:`<p>A trapped atom also <b>moves</b>: it vibrates in the tweezer's harmonic well. Warm motion blurs gates (Doppler shifts, position jitter) and spoils any experiment that uses the atom's motion. Kaufman, Lester & Regal (2012, JILA) used <b>Raman sideband cooling</b> to put a single ⁸⁷Rb atom in a tweezer into its 3D vibrational ground state about 90% of the time, in tens of milliseconds, and verified it with sideband spectroscopy.</p>
+   <p>Design a cooling sequence, then take the atom's temperature.</p>
+   <p class="cite">Kaufman, Lester & Regal, PRX 2, 041014 (2012).</p>`},
+  {id:'quiz-atoms', kind:'quiz', title:'Checkpoint: atoms & tweezers', brief:'<p>Seven questions on trapping, loading and cooling.</p>', qs:[
    {q:'Tweezer light is red-detuned (lower frequency) from the atomic transition. What does that do?',o:['Pushes atoms away from the focus','Pulls atoms toward the intensity maximum','Heats atoms until they are ejected','Has no effect on ground-state atoms'],a:1,why:'Below resonance, the induced dipole follows the field in phase, so the energy is lowered where intensity is highest. The focus becomes a potential well.'},
    {q:'A 1000-site array loads each site with 50% probability. About how many atoms load per shot?',o:['~50','~500','~1000','exactly 500'],a:1,why:'On average 500, with binomial fluctuations of about ±16. That\'s why rearrangement exists.'},
    {q:'What mostly limits how long an atom stays trapped in a room-temperature vacuum?',o:['Gravity','Collisions with background gas','Spontaneous decay of the qubit','Photon recoil from the trap laser'],a:1,why:'Hot background molecules knock atoms out. Good vacuum gives trap lifetimes of minutes (~23 min in Manetsch et al. 2025).'},
    {q:'Why do AOD-based rearrangements move atoms in parallel batches?',o:['AOD tones address whole rows/columns at once, so many atoms translate together','To save laser power','Atoms must always move in pairs','The SLM requires it'],a:0,why:'Each AOD frequency tone makes one row or column of moving tweezers. Driving several tones moves a grid of atoms at once, but tones must not cross during a move.'},
    {q:'Compared with quantum-gas microscopes (atoms in optical lattices), what do tweezer arrays add?',o:['Nothing','Arbitrary, reconfigurable geometries assembled atom by atom, with single-site addressing and spacings matched to the blockade radius','Lower temperatures only','Bosonic statistics'],a:1,why:'Browaeys & Lahaye (2020): lattices give sub-µm spacing and many atoms, while tweezers give programmable geometry (kagome, ruby, 3D) with few-µm spacing, ideal for Rydberg interactions.'},
+   {q:'How did Kaufman, Lester & Regal (2012) confirm their atom was in the motional ground state?',o:['By weighing it','Sideband spectroscopy: a ground-state atom cannot be driven on the red sideband, so the red/blue sideband ratio reveals n̄','By photographing its wavefunction','By measuring its Rydberg state'],a:1,why:'R = n̄/(n̄+1). They reached ~90% 3D ground-state occupation with Raman sideband cooling in tens of ms.'},
    {q:'How did Chiu et al. (2025) keep a 3,000-atom array running for over two hours?',o:['By never measuring it','Continuously reloading atoms from reservoirs into tweezers while stored qubits stay coherent','By cooling to millikelvin in a dilution fridge','By using ions instead of atoms'],a:1,why:'Optical-lattice conveyor belts bring fresh atoms, refilling the array at ~300 000 atoms/s without disturbing stored qubits.'},
   ]},
  ]},
@@ -2224,6 +2420,9 @@ const UNITS=[
   {id:'evered', kind:'evered', title:'From 97% to 99.5% (Evered 2023)',
    brief:`<p>In 2019 the best parallel Rydberg CZ was ~97.4%. By 2023 it was <b>99.5%</b>, on up to 60 atoms at once, which crossed the error-correction threshold. Getting there meant attacking every line of the error budget. You have limited lab time: spend it on the errors that matter.</p>
    <p class="cite">Evered et al., Nature 622, 268 (2023).</p>`},
+  {id:'dressing', kind:'dressing', title:'Rydberg dressing & the spin-flip blockade',
+   brief:`<p>A gentler way to borrow the Rydberg interaction: never fully excite the atom. Far-detuned light mixes a little Rydberg character into a ground state. Jau et al. (2016, Sandia) used this with two individually trapped Cs atoms to create a tunable interaction of order 1 MHz, and made a Bell state in a single step with a microwave-driven <b>spin-flip blockade</b>.</p>
+   <p class="cite">Jau, Hankin, Keating, Deutsch & Biedermann, Nat. Phys. 12, 71 (2016).</p>`},
   {id:'bell', kind:'bell', title:'Certify entanglement',
    brief:`<p>You prepared what should be a Bell state. But was it entangled, or just classically correlated? You have <b>600 shots</b> per state, measured in batches of 100 in the ZZ, XX or YY basis.</p>
    <p>The Bell-state fidelity F = (1 + ⟨ZZ⟩ + ⟨XX⟩ − ⟨YY⟩)/4 certifies entanglement when F > ½. Every outcome is random, so error bars matter.</p>
@@ -2232,7 +2431,7 @@ const UNITS=[
    brief:`<p>Many-qubit entanglement compounds every error. Graham et al. (2022, Wisconsin/ColdQuanta) built a programmable 2D neutral-atom computer with individually addressed gates. They prepared GHZ states of 2–6 qubits and ran quantum phase estimation and optimization algorithms.</p>
    <p>Find the largest GHZ state your hardware can certify, using population and parity-oscillation measurements with real shot noise.</p>
    <p class="cite">Graham et al., Nature 604, 457 (2022).</p>`},
-  {id:'quiz-gates', kind:'quiz', title:'Checkpoint: gates', brief:'<p>Ten questions on Rydberg gates.</p>', qs:[
+  {id:'quiz-gates', kind:'quiz', title:'Checkpoint: gates', brief:'<p>Eleven questions on Rydberg gates.</p>', qs:[
    {q:'In the π–2π–π protocol, why does |11⟩ behave differently from |01⟩?',o:['The control in |r⟩ blockades the target, so the target\'s 2π pulse (and its −1) never happens','|11⟩ is not coupled to the laser','The target decays','It doesn\'t; all states get the same phase'],a:0,why:'|01⟩ gets −1 from the target\'s 2π cycle, |10⟩ gets −1 from the control\'s two π pulses, and |11⟩ gets only the control\'s −1. The net conditional phase is π.'},
    {q:'What was special about the Levine et al. (2019) gate?',o:['It needed no lasers','It used two global pulses on both atoms, so no individual addressing was needed (fidelity ≥ 97.4%)','It worked without the blockade','It entangled 100 atoms at once'],a:1,why:'Global pulses with a phase jump made gates parallel across many pairs at once.'},
    {q:'Which statement about a measured Bell fidelity F is correct?',o:['F > ½ certifies entanglement','F > 0 certifies entanglement','Perfect ⟨ZZ⟩ correlations alone certify entanglement','Only F = 1 is entangled'],a:0,why:'Separable states have F ≤ ½ with any maximally entangled target. Correlations in one basis can be classical.'},
@@ -2241,6 +2440,7 @@ const UNITS=[
    {q:'In the Levine et al. (2019) gate, what does the laser phase jump ξ between the two global pulses do?',o:['Nothing; it is a calibration artefact','It makes both the single-atom (|01⟩) and blockaded (|11⟩) trajectories close back on the ground state, while their accumulated phases differ by π','It turns the blockade off','It selects which atom is the control'],a:1,why:'With Δ ≈ 0.377Ω, τ ≈ 4.29/Ω and ξ ≈ 3.90 rad, both loops close, and the dynamical phases give a CZ up to single-qubit Z rotations, applied in parallel to every pair.'},
    {q:'Which levers took Rydberg CZ gates to 99.5% (Evered et al. 2023)?',o:['A bigger vacuum chamber','Fast optimal-control single-pulse gates, dark-state excitation to cut scattering, better Rydberg lasers and colder atoms','Higher principal quantum number alone','More atoms per frame'],a:1,why:'Each attacks a dominant term in the error budget, and the gates ran in parallel on up to 60 atoms.'},
    {q:'Why do GHZ-state fidelities fall quickly with qubit number?',o:['Every CZ and every readout multiplies in its error, and coherence decays faster for bigger states','Atoms repel each other','GHZ states are not allowed for N > 6','Measurement is impossible'],a:0,why:'Graham et al. (2022) certified GHZ states up to 6 qubits. Each extra qubit needs another imperfect gate.'},
+   {q:'In Rydberg dressing (Jau et al. 2016), the ground-state interaction J is…',o:['Larger than the bare Rydberg interaction','A small, tunable fraction of it, set by the Rydberg admixture (Ω/2Δ)², which keeps atoms mostly in long-lived ground states','Zero','Independent of detuning'],a:1,why:'Weaker but gentler: they reached ~1 MHz shifts and single-step Bell states with F ≥ 81%.'},
    {q:'The intrinsic blockade-gate error (Rydberg decay + leakage into |rr⟩) is minimized at a finite Ω and scales as…',o:['(Bτ)^(−2/3)','(Bτ)^(−2)','independent of B','e^(−Bτ)'],a:0,why:'Balancing 7π/(4Ωτ) against Ω²/(8B²) gives E_min ∝ (Bτ)^(−2/3) (Saffman, Walker & Mølmer 2010).'},
    {q:'Wilk et al. and Isenhower et al. (2010) only exceeded F = ½ after correcting for atom loss. What did the field fix next?',o:['Nothing; loss is irrelevant','Atom loss and Rydberg-laser noise, leading to deterministic entanglement and today\'s >99.5% gates','They switched to ions','They removed the blockade'],a:1,why:'Better vacuum, colder atoms, cleaner lasers and loss-aware protocols turned post-corrected entanglement into deterministic, high-fidelity gates.'},
   ]},
@@ -2268,7 +2468,7 @@ const UNITS=[
    <p>Exact simulation of 9 atoms here (89 blockade-allowed states). Snapshots sample the quantum state at random. Goal: P(Z₂) ≥ 50% <i>after</i> Rydberg decay, which punishes slow sweeps.</p>`},
   {id:'scars', kind:'scars', title:'Quantum many-body scars',
    brief:`<p>Quench a Rydberg chain prepared in |Z₂⟩ = r g r g … and it keeps coming back. Bernien et al. (2017) saw these persistent oscillations in 51 atoms, though generic interacting systems should thermalize. Choi et al. (2019) explained them as an emergent SU(2) spin dynamics in a small subspace and showed how to make them nearly perfect.</p>
-   <p class="cite">Choi et al., PRL 122, 220603 (2019); Bernien et al. 2017; Bluvstein et al. 2022.</p>`},
+   <p class="cite">Choi et al., PRL 122, 220603 (2019); Ho, Choi, Pichler & Lukin, PRL 122, 040603 (2019); Bernien et al. 2017; Bluvstein et al. 2022.</p>`},
   {id:'mis', kind:'mis', title:'Solving MIS with atoms',
    brief:`<p>Place atoms on the vertices of a graph so that edges = pairs within the blockade radius (a <b>unit-disk graph</b>). The Rydberg ground state at large Δ is then the graph's <b>maximum independent set</b>, an NP-hard optimization problem.</p>
    <p>Ebadi et al. (2022) ran this on up to 289 atoms in 2D. They used variational, closed-loop optimization of the sweep, benchmarked against simulated annealing, and reported a superlinear quantum speed-up on the hardest graphs in the deep-circuit regime. First solve it yourself, then let the quantum sweep do it.</p>
@@ -2280,13 +2480,14 @@ const UNITS=[
   {id:'longrange', kind:'longrange', title:'How long is long-range?',
    brief:`<p>Rydberg atoms are one of several platforms with interactions that decay as a power law, V ∝ 1/r^α: van der Waals (α = 6) or resonant dipolar (α = 3). Trapped ions (tunable 0 < α < 3) and cavity-coupled atoms (α = 0) go further. When α is small enough compared with the dimension, physics changes qualitatively: energy stops being additive.</p>
    <p class="cite">Defenu et al., "Long-range interacting quantum systems," Rev. Mod. Phys. 95, 035002 (2023).</p>`},
-  {id:'quiz-analog', kind:'quiz', title:'Checkpoint: analog simulation', brief:'<p>Eight questions on analog simulation.</p>', qs:[
+  {id:'quiz-analog', kind:'quiz', title:'Checkpoint: analog simulation', brief:'<p>Nine questions on analog simulation.</p>', qs:[
    {q:'In H = Σ Ω/2 σˣ − Σ Δ n + Σ V nn, what does positive Δ favour?',o:['Atoms in the ground state','Rydberg excitations','Larger interactions','Atom loss'],a:1,why:'−Δ·n lowers the energy of each excitation when Δ > 0. The interactions then decide which arrangement wins.'},
    {q:'Sweeping too fast leaves…',o:['A perfect ordered state','Defects (domain walls), as predicted by Kibble–Zurek scaling','A lower temperature','Nothing; speed is irrelevant'],a:1,why:'Near the minimum gap the system can\'t follow adiabatically, so it freezes in with defects whose density depends on sweep rate.'},
    {q:'Why does the Rydberg ground state at large Δ encode MIS on a unit-disk graph?',o:['Δ rewards every excitation, and the blockade forbids neighbouring excitations','Because atoms like graphs','It is random','Only for 1D chains'],a:0,why:'Maximize the number of excitations subject to no two adjacent: that\'s exactly MIS.'},
    {q:'Bernien et al. (2017) observed persistent oscillations after quenching to the Z₂ state. These are…',o:['Quantum many-body scars','Rabi oscillations of one atom','Lasers turning on and off','Atom loss'],a:0,why:'Special non-thermalizing eigenstates ("scars") cause revivals, a discovery made on this platform.'},
    {q:'In the ruby-lattice spin liquid, a single snapshot shows…',o:['A perfect checkerboard','A dimer covering. The topological order lives in superpositions of coverings, so it shows up only in loop (string) correlations','Nothing, the atoms are gone','A ferromagnet'],a:1,why:'Topological phases have no local order parameter. Semeghini et al. measured closed-loop string operators in two bases.'},
    {q:'Choi et al. (2019) explained Rydberg-chain scars as…',o:['Experimental noise','An emergent SU(2) "large spin" rotating inside a small subspace of a non-integrable model; a weak deformation makes the revivals nearly perfect','Integrability of the Rydberg Hamiltonian','Thermalization'],a:1,why:'Scar eigenstates are non-thermal, which is why |Z₂⟩ keeps reviving while generic states relax.'},
+   {q:'Ho, Choi, Pichler & Lukin (2019) explained scar revivals using…',o:['Exact diagonalization only','A low-bond-dimension matrix-product-state manifold, where the time-dependent variational principle reveals an unstable periodic orbit that the |Z₂⟩ dynamics follows','Classical thermodynamics','Random circuits'],a:1,why:'The orbit is a many-body analogue of scarred periodic orbits in chaotic single-particle systems.'},
    {q:'Interactions decaying as 1/r^α are called long-range in d dimensions when…',o:['α ≤ d','α > 6','α = 0 only','Always'],a:0,why:'Then the energy per particle grows with system size (Defenu et al., RMP 2023). Rydberg van der Waals (α = 6) is short-range; ions and cavities can be long-range.'},
    {q:'Browaeys & Lahaye (2020) describe the steps of every Rydberg simulation run. Which order is right?',o:['Load & rearrange → optically pump to |g⟩ → Rydberg pulse sequence → image (loss = Rydberg)','Image → load → excite','Excite → load → rearrange','Ionize → load → image'],a:0,why:'Each shot takes a fraction of a second, and thousands of shots build up statistics and snapshots.'},
   ]},
@@ -2300,12 +2501,17 @@ const UNITS=[
   {id:'rydeit', kind:'rydeit', title:'Photons that feel each other (Rydberg EIT)',
    brief:`<p>Make the EIT storage level a Rydberg state and the ensemble's response depends on how many photons are present. Each Rydberg polariton blockades a whole sphere of atoms, turning them back into absorbers. Pritchard et al. (2010, Durham) mapped this <b>cooperative optical nonlinearity</b> versus probe strength and atomic density.</p>
    <p class="cite">Pritchard et al., PRL 105, 193603 (2010).</p>`},
-  {id:'quiz-photon', kind:'quiz', title:'Checkpoint: atoms & photons', brief:'<p>Six questions on light–matter interfaces.</p>', qs:[
+  {id:'antibunch', kind:'antibunch', title:'One photon at a time (photon blockade)',
+   brief:`<p>Gorshkov, Otterbach, Fleischhauer, Pohl & Lukin (2011) worked out what Rydberg EIT does to <b>pairs</b> of photons. Below a critical separation, the blockade turns the transparent medium into an absorbing two-level medium for the second photon. The output light becomes antibunched: a train of single photons. The same mechanism enables photon–photon gates.</p>
+   <p>Engineer a single-photon filter and verify it with a Hanbury Brown–Twiss measurement.</p>
+   <p class="cite">Gorshkov et al., PRL 107, 133602 (2011).</p>`},
+  {id:'quiz-photon', kind:'quiz', title:'Checkpoint: atoms & photons', brief:'<p>Seven questions on light–matter interfaces.</p>', qs:[
    {q:'Why does EIT make an absorbing medium transparent?',o:['The control beam heats atoms out of the beam','Two excitation pathways interfere destructively, leaving atoms in a dark state that does not absorb','The probe changes wavelength','The atoms are ionized'],a:1,why:'The probe-coupled and control-coupled amplitudes cancel in the excited state, so nothing scatters on two-photon resonance.'},
    {q:'How is a light pulse "stopped" in an atomic ensemble?',o:['With mirrors','By adiabatically switching off the control field once the pulse is inside, converting it into a collective spin excitation','By cooling the photons','By trapping it in a tweezer'],a:1,why:'The dark-state polariton becomes purely atomic when the control is off. Reversing the process retrieves the photon (Lukin 2003).'},
    {q:'Storage efficiency improves with optical depth because…',o:['The delay-bandwidth product grows ∝ √OD','Dense clouds are colder','OD reduces the photon energy','It does not'],a:0,why:'More delay for the same window width means the pulse can be fully compressed inside the medium.'},
    {q:'What changes when the storage state is a Rydberg level ("Rydberg EIT")?',o:['Nothing','Blockade makes the medium respond to single photons: photon–photon interactions, single-photon switches and sources','Light becomes faster than c','The atoms become ions'],a:1,why:'One stored Rydberg polariton blocks EIT for others within the blockade radius: an optical nonlinearity at the single-quantum level (Lukin et al. 2001; Lukin 2003).'},
    {q:'Pritchard et al. (2010) saw Rydberg-EIT transmission fall as the probe got stronger. Why?',o:['The probe heated the cloud','Rydberg polaritons blockade nearby atoms, turning them into absorbers. A cooperative, photon-number-dependent nonlinearity (~3 atoms per sphere at n = 60)','The control laser drifted','Doppler shifts'],a:1,why:'This cooperative optical nonlinearity underlies Rydberg single-photon sources, switches and photon–photon gates.'},
+   {q:'What is g⁽²⁾(0) < 1 evidence of, and why does a Rydberg medium produce it?',o:['A brighter laser','Antibunched (non-classical) light: a second photon within the blockade radius sees a two-level medium and is absorbed (Gorshkov et al. 2011)','Thermal light','Laser noise'],a:1,why:'The optical depth per blockade radius sets how strongly photon pairs are suppressed.'},
    {q:'Why do atom-array quantum computers care about photonic interfaces?',o:['To heat the atoms','To link separate processors and distribute entanglement in a modular quantum network','To replace tweezers','To read out faster than light'],a:1,why:'Atom–photon entanglement lets modules share entanglement, a path to scaling beyond one vacuum chamber.'},
   ]},
  ]},
@@ -2415,6 +2621,10 @@ function renderCourseList(L){
 
 const COURSE_REFS=`
   <div class="card"><h2>Further papers in the course</h2>
+  <p class="ref">Gorshkov, Otterbach, Fleischhauer, Pohl & Lukin, "Photon-photon interactions via Rydberg blockade," <i>PRL</i> 107, 133602 (2011). <a href="https://arxiv.org/abs/1103.3700" target="_blank">arXiv:1103.3700</a></p>
+  <p class="ref">Kaufman, Lester & Regal, "Cooling a single atom in an optical tweezer to its quantum ground state," <i>PRX</i> 2, 041014 (2012).</p>
+  <p class="ref">Jau, Hankin, Keating, Deutsch & Biedermann, "Entangling atomic spins with a Rydberg-dressed spin-flip blockade," <i>Nat. Phys.</i> 12, 71 (2016). <a href="https://arxiv.org/abs/1501.03862" target="_blank">arXiv:1501.03862</a></p>
+  <p class="ref">Ho, Choi, Pichler & Lukin, "Periodic orbits, entanglement, and quantum many-body scars in constrained models: matrix product state approach," <i>PRL</i> 122, 040603 (2019).</p>
   <p class="ref">Tong et al., "Local blockade of Rydberg excitation in an ultracold gas," <i>PRL</i> 93, 063001 (2004).</p>
   <p class="ref">Singer et al., "Suppression of excitation and spectral broadening induced by interactions in a cold gas of Rydberg atoms," <i>PRL</i> 93, 163001 (2004).</p>
   <p class="ref">Pritchard et al., "Cooperative atom-light interaction in a blockaded Rydberg ensemble," <i>PRL</i> 105, 193603 (2010).</p>
