@@ -271,7 +271,7 @@ function renderHabitat() {
             <button class="icon-btn" data-act="it-back" title="Send back">⬇</button>
             <span class="swatches">${ITEM_COLORS.map(c => `<button class="sw" style="background:${c}" data-act="it-color" data-id="${c}" title="Recolor"></button>`).join('')}<button class="sw reset" data-act="it-color" data-id="" title="Original color">↺</button></span>
             <button class="btn sm" data-act="it-store">📦 Put away</button><button class="btn sm" data-act="it-sell" title="Sell it back for the full price">💰 Sell +${selDef.cost}</button><button class="icon-btn" data-act="it-desel" title="Done">✓</button>`
-          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere, or flick to throw. Click an item to turn, flip, recolor, put away or sell it. Click a doorway to walk into the next room.</span>`}
+          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere (drop ${esc(p.name)} on the bed or sofa and it stays there), or flick to throw. Click an item to turn, flip, recolor, put away or sell it; picking up something knocked over stands it back up. Click a doorway to walk into the next room.</span>`}
         </div>
         ${roomHTML(room, { interactive: true, sel: selItem })}
         <div class="room-custom">
@@ -292,7 +292,8 @@ function renderHabitat() {
         <div class="stat-line"><span>Home comfort</span><b>${homeComfort()}</b></div>
         <div class="stat-line"><span>Happiness never drops below</span><b>${comfortFloor()}%</b></div>
         <div class="stat-line"><span>Coin bonus right now</span><b>×${petMultiplier()}</b></div>
-        <label class="small row gap"><input type="checkbox" data-change="wander" ${p.wander ? 'checked' : ''}> Let ${esc(p.name)} wander around</label>
+        <label class="small row gap"><input type="checkbox" data-change="wander" ${p.wander ? 'checked' : ''}> Let ${esc(p.name)} wander, climb and nap</label>
+        <label class="small row gap"><input type="checkbox" data-change="mischief" ${p.mischief !== false ? 'checked' : ''}> Let ${esc(p.name)} knock things off tables 😼</label>
         <p class="muted tiny">Happiness ≥40 → ×1.05, ≥60 → ×1.15, ≥80 → ×1.25 on all coins (pet must be fed). Every new kind of furniture adds comfort, which keeps happiness up for good.</p>
       </div>
       <div class="card">
@@ -530,6 +531,7 @@ function handleHomeChange(kind, el) {
     save(); render(); return true;
   }
   if (kind === 'wander') { state.pet.wander = el.checked; save(); return true; }
+  if (kind === 'mischief') { state.pet.mischief = el.checked; save(); return true; }
   if (kind === 'pet-name') { state.pet.name = el.value.trim() || 'Mochi'; save(); renderTopbar(); return true; }
   if (kind === 'pet-color') { state.pet.color = el.value; save(); petCustomizer(); return true; }
   if (kind === 'pet-accent') { state.pet.accent = el.value; save(); petCustomizer(); return true; }

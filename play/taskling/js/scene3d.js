@@ -294,6 +294,11 @@ function buildItem(it, opts = {}) {
   }
   if (it.flip) g.scale.x = -1;
   g.rotation.y = (it.rot || 0) * Math.PI / 2;
+  if (it.tip && def.place === 'surface') { // knocked over: lying on its side, resting on the floor
+    g.rotation.z = it.tip > 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.updateMatrixWorld(true);
+    g.userData.tipLift = -new THREE.Box3().setFromObject(g).min.y;
+  }
   placeGroup(g, it, it.x, def.place === 'ceiling' ? 0 : it.lift || 0, it.z);
   return g;
 }
@@ -304,7 +309,7 @@ function placeGroup(g, it, x, y, z) {
   if (def.place === 'rug') { g.position.set(x, 0, z); return; }
   const fp = footprint({ ...it, x, z });
   const yy = def.place === 'ceiling' ? H3 + 30 - (it.hang || 0) - def.h : y;
-  g.position.set(x, yy, fp.cz);
+  g.position.set(x, yy + (g.userData.tipLift || 0), fp.cz);
 }
 
 
@@ -600,7 +605,10 @@ function t3Sync() {
   if (sig !== T3.sig) { T3.sig = sig; t3Rebuild(room); T3.cutKey = ''; }
   if (!T3.view) { const v = state.home.view || VIEW0; T3.view = { ...v }; setCamView(v.yaw, v.tilt); t3ApplyCam(); }
   t3UpdateCut();
-  if (T3.roomId !== room.id) { T3.roomId = room.id; T3.petCur = null; for (const o of T3.friends.values()) o.cur = null; }
+  if (T3.roomId !== room.id) { T3.roomId = room.id; T3.petCur = null; T3.petPath = null; for (const o of T3.friends.values()) o.cur = null; }
+  // furniture moved or sold from under the pet? it hops back down to the floor
+  const pp = state.home.petPos[room.id];
+  if (pp && pp.y > 0 && !(T3.petPath && T3.petPath.length)) { const top = perchAt(room, pp.x, pp.z); if (!top || top.y !== pp.y) { pp.y = 0; pp.on = null; } }
   t3PetLook();
   t3SyncFriends();
   T3.dirty = true;
@@ -622,27 +630,31 @@ function t3Loop(now) {
     setCamView(vw.yaw, vw.tilt); t3ApplyCam(); t3UpdateCut();
   }
   const pp = state.home.petPos[room.id] || { x: W3 / 2, z: D3 * .7 };
-  if (!T3.petCur) T3.petCur = { x: pp.x, y: 0, z: pp.z };
-  if (!T3.petManual) { const k = Math.min(1, dt * .9); T3.petCur.x += (pp.x - T3.petCur.x) * k; T3.petCur.z += (pp.z - T3.petCur.z) * k; T3.petCur.y += (0 - T3.petCur.y) * Math.min(1, dt * 8); }
+  if (!T3.petCur) { T3.petCur = { x: pp.x, y: pp.y || 0, z: pp.z }; T3.petPath = null; }
+  if (!T3.petManual) {
+    if (T3.petPath && T3.petPath.length) { const f = stepWalker(T3.petCur, T3.petPath, dt, now); if (f != null) pp.flip = f; }
+    else { const k = Math.min(1, dt * .9); T3.petCur.x += (pp.x - T3.petCur.x) * k; T3.petCur.z += (pp.z - T3.petCur.z) * k; T3.petCur.y += ((pp.y || 0) - T3.petCur.y) * Math.min(1, dt * 8); }
+  }
   const pb = petBox(), p = T3.petCur, sp = T3.petSprite;
   const bt = (now - T3.boingAt) / 500, boing = bt < 1 ? Math.sin(bt * Math.PI * 2) * .12 * (1 - bt) : 0;
   const bob = 1 + Math.sin(now / 380) * .012;
   sp.center.set(.5, 1 - pb.base); sp.position.set(p.x, p.y, p.z);
   sp.scale.set(pb.w * (pp.flip ? -1 : 1) * (1 + boing), pb.h * bob * (1 - boing), 1);
   sp.material.rotation = T3.petSpin || 0;
-  const shs = pb.w * .3 * Math.max(.35, 1 - p.y / 300);
-  T3.petShadow.position.set(p.x, .7, p.z); T3.petShadow.scale.set(shs, shs * .55, 1); T3.petShadow.material.opacity = .22 * Math.max(.3, 1 - p.y / 300);
+  const floorY = Math.min(p.y, pp.y || 0), air = p.y - floorY, shs = pb.w * .3 * Math.max(.35, 1 - air / 300);
+  T3.petShadow.position.set(p.x, floorY + .7, p.z); T3.petShadow.scale.set(shs, shs * .55, 1); T3.petShadow.material.opacity = .22 * Math.max(.3, 1 - air / 300);
   if (T3.ghost) T3.ghost.style.cssText = standCSS(p.x, p.y, p.z, pb.w, pb.h, pb.base) + ';z-index:9600;pointer-events:none;transition:none';
   // friends stroll toward wherever they want to be
   (state.home.friends || []).forEach((f, i) => {
     const o = T3.friends.get(f.id); if (!o) return;
     const tp = friendPos(f, i), b = friendBox(f);
-    if (!o.cur) o.cur = { x: tp.x, z: tp.z };
-    const k = Math.min(1, dt * .8); o.cur.x += (tp.x - o.cur.x) * k; o.cur.z += (tp.z - o.cur.z) * k;
+    if (!o.cur) { o.cur = { x: tp.x, y: 0, z: tp.z }; o.path = null; tp.y = 0; tp.on = null; }
+    if (o.path && o.path.length) { const fl = stepWalker(o.cur, o.path, dt, now); if (fl != null) tp.flip = fl; }
+    else { const k = Math.min(1, dt * .8); o.cur.x += (tp.x - o.cur.x) * k; o.cur.z += (tp.z - o.cur.z) * k; o.cur.y += ((tp.y || 0) - o.cur.y) * Math.min(1, dt * 8); }
     const ft = (now - (o.boingAt || 0)) / 500, fb = ft < 1 ? Math.sin(ft * Math.PI * 2) * .12 * (1 - ft) : 0;
-    o.sprite.center.set(.5, 1 - b.base); o.sprite.position.set(o.cur.x, 0, o.cur.z);
+    o.sprite.center.set(.5, 1 - b.base); o.sprite.position.set(o.cur.x, o.cur.y, o.cur.z);
     o.sprite.scale.set(b.w * (tp.flip ? -1 : 1) * (1 + fb), b.h * (1 + Math.sin(now / 410 + i * 1.7) * .012) * (1 - fb), 1);
-    const fs = b.w * .3; o.shadow.position.set(o.cur.x, .7, o.cur.z); o.shadow.scale.set(fs, fs * .55, 1);
+    const fs = b.w * .3; o.shadow.position.set(o.cur.x, o.cur.y + .7, o.cur.z); o.shadow.scale.set(fs, fs * .55, 1);
   });
   // walking through a doorway: the house slides over to the new room
   if (T3.slide) {
@@ -652,6 +664,25 @@ function t3Loop(now) {
   }
   if (T3.selBox) T3.selBox.update();
   T3.renderer.render(T3.scene, T3.camera);
+}
+// move a pet one frame along its trip: walk legs at a steady pace, hop legs in an arc.
+// Returns which way it faces (true = left), or null when that doesn't change.
+function stepWalker(w, path, dt, now) {
+  const leg = path[0]; if (!leg) return null;
+  if (leg.mode === 'act') { path.shift(); try { leg.fn && leg.fn(); } catch (e) { console.warn(e); } return null; }
+  if (leg.mode === 'wait') { if (!leg.until) leg.until = now + leg.ms; if (now >= leg.until) path.shift(); return null; }
+  if (leg.mode === 'hop') {
+    if (!leg.t0) { leg.t0 = now; leg.from = { ...w }; }
+    const k = Math.min(1, (now - leg.t0) / 560), a = leg.from, peak = Math.max(a.y, leg.y) + 32;
+    const ctrl = 2 * peak - (a.y + leg.y) / 2; // a curve whose top is about `peak`
+    w.x = a.x + (leg.x - a.x) * k; w.z = a.z + (leg.z - a.z) * k;
+    w.y = (1 - k) * (1 - k) * a.y + 2 * (1 - k) * k * ctrl + k * k * leg.y;
+    if (k >= 1) { w.y = leg.y; path.shift(); }
+    return Math.abs(leg.x - a.x) > 4 ? leg.x < a.x : null;
+  }
+  const dx = leg.x - w.x, dz = leg.z - w.z, d = Math.hypot(dx, dz), step = 90 * dt;
+  if (d <= step) { w.x = leg.x; w.z = leg.z; path.shift(); } else { w.x += dx / d * step; w.z += dz / d * step; }
+  return Math.abs(dx) > 3 ? dx < 0 : null;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && T3.renderer && !T3.raf && T3.renderer.domElement.isConnected) T3.raf = requestAnimationFrame(t3Loop); });
 
@@ -679,7 +710,7 @@ function t3Pick(cx, cy) {
 // a handle that moves a 3D thing while you drag or throw it
 function t3Handle(pick) {
   if (pick.isPet) return {
-    draw(x, y, z) { T3.petManual = true; T3.petCur = { x, y, z }; },
+    draw(x, y, z) { T3.petManual = true; T3.petCur = { x, y, z }; T3.petPath = null; },
     spin(deg) { T3.petSpin = deg * Math.PI / 180; },
     boing() { T3.boingAt = performance.now(); },
     end() { T3.petManual = false; T3.petSpin = 0; },
