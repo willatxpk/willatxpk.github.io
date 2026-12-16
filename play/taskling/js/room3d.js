@@ -13,8 +13,11 @@ const W3 = 480, D3 = 300, H3 = 240, WALL_T = 10, SLAB = 16;
 // orbit camera: yaw turns around the room (0 = looking in from the front), tilt = how far above
 const VIEW0 = { yaw: .16, tilt: .4 };
 const ORBIT_O = [W3 / 2, 70, D3 / 2], ORBIT_L = 850;
-function makeCam(yaw, tilt, fit) {
-  const O = ORBIT_O, L = ORBIT_L;
+// frame = null fits this room; or { x0, x1, z0, z1 } (cm, in this room's coordinates) fits a bigger area, like the whole house
+function makeCam(yaw, tilt, fit, frame) {
+  const fx0 = frame ? frame.x0 : -WALL_T, fx1 = frame ? frame.x1 : W3 + WALL_T, fz0 = frame ? frame.z0 : -WALL_T, fz1 = frame ? frame.z1 : D3 + WALL_T;
+  const O = frame ? [(fx0 + fx1) / 2, 70, (fz0 + fz1) / 2] : ORBIT_O;
+  const L = frame ? ORBIT_L * Math.max(1, (fx1 - fx0) / (W3 + 2 * WALL_T), (fz1 - fz0) / (D3 + 2 * WALL_T)) : ORBIT_L;
   const C = [O[0] + L * Math.cos(tilt) * Math.sin(yaw), O[1] + L * Math.sin(tilt), O[2] + L * Math.cos(tilt) * Math.cos(yaw)], T = O;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const nrm = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
@@ -24,7 +27,7 @@ function makeCam(yaw, tilt, fit) {
   const raw = (x, y, z) => { const d = sub([x, y, z], C); const zc = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; return [(d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / zc, -(d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / zc, zc]; };
   // fit the whole diorama (with its slab and walls) into the stage
   const pts = [];
-  for (const x of [-WALL_T, W3 + WALL_T]) for (const y of [-SLAB, H3]) for (const z of [-WALL_T, D3 + WALL_T]) pts.push(raw(x, y, z));
+  for (const x of [fx0, fx1]) for (const y of [-SLAB, H3]) for (const z of [fz0, fz1]) pts.push(raw(x, y, z));
   const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0]));
   const minY = Math.min(...pts.map(p => p[1])), maxY = Math.max(...pts.map(p => p[1]));
   const pad = .03;
@@ -37,7 +40,8 @@ function makeCam(yaw, tilt, fit) {
 }
 const CAM0 = makeCam(VIEW0.yaw, VIEW0.tilt);
 let CAM = CAM0;
-function setCamView(yaw, tilt) { CAM = makeCam(yaw, tilt, CAM0); }
+let CAM_FRAME = null; // set by the 3D layer when you zoom out to the whole house
+function setCamView(yaw, tilt) { CAM = makeCam(yaw, tilt, CAM0, CAM_FRAME); }
 // walls on the camera's side are cut down to a low stub so you can see in
 function cutWalls(cam = CAM) { const [x, , z] = cam.C; return { back: z < 0, front: z > D3, left: x < 0, right: x > W3 }; }
 function proj(x, y, z) {
@@ -189,7 +193,7 @@ function roomHTML(room, opts = {}) {
   const petEl = `<div class="r-pet ${gl ? 'ghost' : ''} ${opts.interactive ? 'grab' : ''} ${pos.flip ? 'flip' : ''}" data-pet style="${standCSS(pos.x, 0, pos.z, pb.w, pb.h, pb.base)};z-index:${gl ? 9600 : 1002 + Math.round(pos.z * 4)}"><div class="pet-speech"></div>${gl ? '' : petSVG()}</div>`;
   return `<div class="room dio-room tod-${timeOfDay()} ${opts.interactive ? 'interactive' : ''} ${opts.mini ? 'mini' : ''}" ${gl ? 'data-gl' : ''} data-room="${room.id}" style="aspect-ratio:${CAM.SW} / ${CAM.SH}">
     <div class="dio" style="width:${CAM.SW}px;height:${CAM.SH}px">${shell}${items}${petEl}<div class="dz-front">${front}</div></div>
-    ${gl && opts.interactive ? `<div class="view-ctl"><button data-act="view-rot" data-id="-1" title="Turn the room left">⟲</button><button data-act="view-tilt" title="Look from higher / lower">⤢</button><button data-act="view-rot" data-id="1" title="Turn the room right">⟳</button><button data-act="view-reset" title="Front view">⌂</button></div>` : ''}
+    ${gl && opts.interactive ? `<div class="view-ctl"><button data-act="view-rot" data-id="-1" title="Turn the room left">⟲</button><button data-act="view-tilt" title="Look from higher / lower">⤢</button><button data-act="view-rot" data-id="1" title="Turn the room right">⟳</button><button data-act="view-reset" title="Front view">⌂</button>${state.home.rooms.length > 1 ? `<button data-act="view-house" class="${state.home.houseView ? 'on' : ''}" title="${state.home.houseView ? 'Back to this room' : 'Zoom out to the whole house'}">🏠</button>` : ''}</div>` : ''}
   </div>`;
 }
 function fitRooms() {
@@ -227,10 +231,13 @@ function bindHabitat() {
     if (hit) e.preventDefault();
   }, { passive: false });
   // show a grab hand over things you can pick up
-  if (gl) roomEl.addEventListener('pointermove', e => { if (e.buttons) return; roomEl.style.cursor = t3Pick(e.clientX, e.clientY) ? 'grab' : ''; });
+  if (gl) roomEl.addEventListener('pointermove', e => { if (e.buttons) return; const p = t3Pick(e.clientX, e.clientY); roomEl.style.cursor = !p ? '' : p.room || p.friend ? 'pointer' : 'grab'; });
   roomEl.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     let pick = gl ? t3Pick(e.clientX, e.clientY) : null, el = null;
+    // a doorway or another room: walk over there. A friend: say hi.
+    if (pick && pick.room) { e.preventDefault(); return goToRoom(pick.room); }
+    if (pick && pick.friend) { e.preventDefault(); const f = state.home.friends.find(x => x.id === pick.friend); if (f) { t3FriendBoing(f.id); friendSay(f); } return; }
     if (!pick && !gl) { el = e.target.closest('.it, .r-pet'); if (el) pick = el.hasAttribute('data-pet') ? { isPet: true } : { id: el.dataset.item }; }
     if (!pick) { if (gl) return orbitDrag(e); if (selItem) { selItem = null; render(); } return; }
     e.preventDefault();
@@ -390,11 +397,36 @@ function fling3D(o) {
   requestAnimationFrame(step);
 }
 
+function goToRoom(id) {
+  const from = curRoom(), to = state.home.rooms.find(r => r.id === id);
+  if (!to || to === from) return;
+  state.home.cur = id; selItem = null; save();
+  // the pet comes along and walks in through the doorway you used
+  const dx = to.gx - from.gx, dz = to.gz - from.gz;
+  if (Math.abs(dx) + Math.abs(dz) === 1) state.home.petPos[id] = { x: dx ? (dx > 0 ? 60 : W3 - 60) : W3 / 2, z: dz ? (dz > 0 ? 60 : D3 - 40) : D3 / 2, flip: dx < 0 };
+  FRIEND_POS.clear();
+  if (typeof T3 !== 'undefined') T3.slide = { x: dx * (W3 + WALL_T), z: dz * (D3 + WALL_T), t0: performance.now() };
+  render();
+}
 function startWander() {
   clearInterval(wanderTimer);
   const step = () => {
     const els = document.querySelectorAll('.room .r-pet');
     if (!els.length) return clearInterval(wanderTimer);
+    // friends wander on their own, staying near the pet
+    if (state.pet.wander && state.home.friends?.length && !document.querySelector('.room.dragging')) {
+      const room = curRoom(), pp = state.home.petPos[room.id] || { x: W3 / 2, z: D3 * .7 };
+      state.home.friends.forEach((f, i) => {
+        if (Math.random() < .4) return;
+        const fp = friendPos(f, i), bx = friendBox(f);
+        for (let k = 0; k < 20; k++) {
+          const x = clamp((Math.random() < .5 ? pp.x : fp.x) + (Math.random() - .5) * 240, bx.w * .3, W3 - bx.w * .3);
+          const z = clamp(fp.z + (Math.random() - .5) * 140, 40, D3 - 18);
+          const blocked = room.items.some(it => { const d = ITEMS[it.key]; if (!d || d.place !== 'floor' || it.key === 'petbed') return false; const ft = footprint(it); return Math.abs(x - it.x) < ft.hx + 12 && Math.abs(z - ft.cz) < ft.hz + 14; });
+          if (!blocked) { fp.flip = x < fp.x; fp.x = Math.round(x); fp.z = Math.round(z); break; }
+        }
+      });
+    }
     if (!state.pet.wander || stageIndex() === 0 || ['sleepy', 'working'].includes(petMood()) || Date.now() - petDraggedAt < 90000 || document.querySelector('.room.dragging') || [...flyState.values()].some(f => f.flying)) return;
     const room = curRoom(), pp = state.home.petPos[room.id] || (state.home.petPos[room.id] = { x: W3 / 2, z: D3 * .7 });
     const pb = petBox();

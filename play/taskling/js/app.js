@@ -127,7 +127,7 @@ function renderToday() {
   const big = focus.filter(t => !isQuick(t)), quick = focus.filter(isQuick);
   const plan = state.plans[key];
   const doneToday = state.tasks.filter(t => t.done && sod(t.doneAt) === today);
-  const coinsToday = state.ledger.filter(l => l.amount > 0 && sod(l.t) === today).reduce((a, l) => a + l.amount, 0);
+  const coinsToday = state.ledger.filter(l => l.amount > 0 && !l.refund && sod(l.t) === today).reduce((a, l) => a + l.amount, 0);
   const mins = focusMinutes(today, addDays(today, 1));
   const overdue = state.tasks.filter(t => !t.done && t.due && t.due < key && t.doDate !== key);
   const dueSoon = state.tasks.filter(t => !t.done && t.due && t.due >= key && t.due <= ymd(addDays(today, 3)) && t.doDate !== key).sort((a, b) => a.due.localeCompare(b.due) || a.priority - b.priority);
@@ -429,7 +429,7 @@ function openWrapup() {
   const done = state.tasks.filter(t => t.done && sod(t.doneAt) === today);
   const left = state.tasks.filter(t => !t.done && t.doDate && t.doDate <= key);
   const mins = focusMinutes(today, addDays(today, 1));
-  const coins = state.ledger.filter(l => l.amount > 0 && sod(l.t) === today).reduce((a, l) => a + l.amount, 0);
+  const coins = state.ledger.filter(l => l.amount > 0 && !l.refund && sod(l.t) === today).reduce((a, l) => a + l.amount, 0);
   const wrapped = state.plans[key]?.wrapped;
   openModal(`
     <div class="onb"><div class="pet-mini">${petSVG({ mood: stageIndex() ? 'happy' : undefined })}</div>
@@ -454,7 +454,7 @@ function nextWorkDay(from = Date.now()) {
 function renderStats() {
   const today = sod(Date.now());
   const days = [...Array(14)].map((_, i) => addDays(today, i - 13));
-  const data = days.map(d => ({ d, focus: focusMinutes(d, addDays(d, 1)), done: state.tasks.filter(t => t.done && sod(t.doneAt) === d).length, coins: state.ledger.filter(l => l.amount > 0 && sod(l.t) === d).reduce((a, l) => a + l.amount, 0) }));
+  const data = days.map(d => ({ d, focus: focusMinutes(d, addDays(d, 1)), done: state.tasks.filter(t => t.done && sod(t.doneAt) === d).length, coins: state.ledger.filter(l => l.amount > 0 && !l.refund && sod(l.t) === d).reduce((a, l) => a + l.amount, 0) }));
   const maxF = Math.max(60, ...data.map(x => x.focus)), maxD = Math.max(1, ...data.map(x => x.done));
   const week = data.slice(-7);
   const byList = {};

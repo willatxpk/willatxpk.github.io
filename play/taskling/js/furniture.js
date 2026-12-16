@@ -214,7 +214,7 @@ const ROOMS = {
   garden:  { name: 'Garden',      cost: 700, wall: 'ocean',    floor: 'grass' },
 };
 const ITEM_COLORS = ['#6b8afd', '#e07a5f', '#f4a261', '#e9c46a', '#2a9d8f', '#52b788', '#ef476f', '#8b5cf6', '#ec4899', '#64748b', '#1f2937', '#f8fafc', '#b98353', '#7c3aed'];
-const SHOP_CATS = [['furniture', '🛋️ Furniture'], ['tech', '💻 Tech & lab'], ['plants', '🪴 Plants'], ['wall', '🖼️ Wall'], ['fun', '🎲 Fun & decor'], ['rooms', '🏠 Rooms'], ['surfaces', '🎨 Walls & floors'], ['pet', '🐾 Pet looks'], ['food', '🍎 Food']];
+const SHOP_CATS = [['furniture', '🛋️ Furniture'], ['tech', '💻 Tech & lab'], ['plants', '🪴 Plants'], ['wall', '🖼️ Wall'], ['fun', '🎲 Fun & decor'], ['rooms', '🏠 Rooms'], ['surfaces', '🎨 Walls & floors'], ['pet', '🐾 Pet looks'], ['friends', '🐶 More pets'], ['food', '🍎 Food']];
 
 function itemSVG(key, color, cls = '') {
   const it = ITEMS[key]; if (!it) return '';

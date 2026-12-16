@@ -353,48 +353,131 @@ function paintSurface(kind, key) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
   const out = { tex, tile }; SURF.set(id, out); return out;
 }
-// a material showing a surface across a face of w × h cm
-function surfaceMat(kind, key, w, h, tint = 0) {
+// a material showing a surface across a face of w × h cm; u0/v0 say where on the whole wall (U long) this piece starts
+function surfaceMat(kind, key, w, h, tint = 0, u0 = 0, U = w, v0 = 0) {
   const { tex, tile } = paintSurface(kind, key);
   const t = tex.clone(); t.needsUpdate = true;
-  if (tile) t.repeat.set(w / tile[0], h / tile[1]);
+  if (tile) { t.repeat.set(w / tile[0], h / tile[1]); t.offset.set(u0 / tile[0], v0 / tile[1]); }
+  else if (kind === 'wall') { t.repeat.set(w / U, h / H3); t.offset.set(u0 / U, v0 / H3); }
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: kind === 'floor' ? .85 : .95 });
   if (tint) m.color.setScalar(1 - tint);
   return m;
 }
 const WALL_ROT = { back: 0, front: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 };
-const STUB = 14;
-function t3BuildShell(room) {
-  if (T3.shell) { T3.scene.remove(T3.shell); T3.shell.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
+const STUB = 14, DOOR_W = 100, DOOR_H = 205;
+const OPP_SIDE = { right: 'left', left: 'right', front: 'back', back: 'front' };
+const WALL_SHADE = { back: 0, front: .06, left: .1, right: .14 };
+
+/* ---------- the house: every room's floor and walls. Rooms sit side by side (one wall thickness apart);
+   a wall between two rooms is half from each, with a doorway, and the room on the left/back side owns the door. */
+function buildShell(room, neigh, isCur) {
   const g = new THREE.Group(), T = WALL_T, S = SLAB;
+  const own = m => { m.userData.own = true; return m; };
   const edge = new THREE.MeshStandardMaterial({ color: 0xefe7da, roughness: .9 }), top = new THREE.MeshStandardMaterial({ color: 0xf3ede4, roughness: .9 });
   const slabSide = new THREE.MeshStandardMaterial({ color: 0x7a6650, roughness: .9 });
-  // floor slab: patterned top, darker sides (box faces: +x, -x, +y, -y, +z, -z)
-  const floorTop = surfaceMat('floor', room.floor, W3 + 2 * T, D3 + 2 * T);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(W3 + 2 * T, S, D3 + 2 * T), [slabSide, slabSide, floorTop, slabSide, slabSide, slabSide]);
-  slab.position.set(W3 / 2, -S / 2, D3 / 2); slab.receiveShadow = true; g.add(slab);
-  const mk = (side, w, d, pos, inner, shade) => {
-    const geo = new THREE.BoxGeometry(w, H3, d); geo.translate(0, H3 / 2, 0);
-    const mats = [edge, edge, top, edge, edge, edge];
-    mats[inner] = surfaceMat('wall', room.wall, inner < 2 ? d : w, H3, shade);
-    const m = new THREE.Mesh(geo, mats); m.position.set(...pos); m.receiveShadow = true; m.castShadow = true;
-    m.userData.side = side; g.add(m); return m;
-  };
-  T3.walls = {
-    back: mk('back', W3 + 2 * T, T, [W3 / 2, 0, -T / 2], 4, 0),
-    front: mk('front', W3 + 2 * T, T, [W3 / 2, 0, D3 + T / 2], 5, .06),
-    left: mk('left', T, D3, [-T / 2, 0, D3 / 2], 0, .1),
-    right: mk('right', T, D3, [W3 + T / 2, 0, D3 / 2], 1, .14),
-  };
-  T3.shell = g; T3.scene.add(g);
-  T3.cutKey = '';
+  // floor slab: patterned top, darker sides (box faces: +x, -x, +y, -y, +z, -z); it reaches halfway under shared walls
+  const ext = s => neigh[s] ? T / 2 : T;
+  const sx0 = -ext('left'), sx1 = W3 + ext('right'), sz0 = -ext('back'), sz1 = D3 + ext('front');
+  const floorTop = surfaceMat('floor', room.floor, sx1 - sx0, sz1 - sz0);
+  const slab = own(new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0, S, sz1 - sz0), [slabSide, slabSide, floorTop, slabSide, slabSide, slabSide]));
+  slab.position.set((sx0 + sx1) / 2, -S / 2, (sz0 + sz1) / 2); slab.receiveShadow = true; g.add(slab);
+  const sides = {};
+  for (const side of ['back', 'front', 'left', 'right']) {
+    const along = side === 'back' || side === 'front', n = neigh[side], thick = n ? T / 2 : T;
+    const a0 = along ? (neigh.left ? -T / 2 : -T) : 0, a1 = along ? W3 + (neigh.right ? T / 2 : T) : D3;
+    const U = along ? W3 + 2 * T : D3, inner = { back: 4, front: 5, left: 0, right: 1 }[side];
+    const at = (a, across) => ({ back: [a, -across], front: [a, D3 + across], left: [-across, a], right: [W3 + across, a] }[side]);
+    const w = sides[side] = { low: [], high: [] };
+    const piece = (p0, p1, y0, y1) => {
+      const len = p1 - p0, h = y1 - y0;
+      const geo = along ? new THREE.BoxGeometry(len, h, thick) : new THREE.BoxGeometry(thick, h, len); geo.translate(0, h / 2, 0);
+      const mats = [edge, edge, top, edge, edge, edge];
+      mats[inner] = surfaceMat('wall', room.wall, len, h, WALL_SHADE[side], p0 - (along ? -T : 0), U, y0);
+      const m = own(new THREE.Mesh(geo, mats)), [x, z] = at((p0 + p1) / 2, thick / 2);
+      m.position.set(x, y0, z); m.receiveShadow = true; m.castShadow = true; g.add(m); return m;
+    };
+    if (!n) { w.low.push(piece(a0, a1, 0, H3)); continue; }
+    // shared wall: two pieces either side of the doorway and one above it
+    const c = along ? W3 / 2 : D3 / 2;
+    w.low.push(piece(a0, c - DOOR_W / 2, 0, H3), piece(c + DOOR_W / 2, a1, 0, H3));
+    w.high.push(piece(c - DOOR_W / 2, c + DOOR_W / 2, DOOR_H, H3));
+    // the current room's doorways can be clicked to walk through
+    if (isCur) {
+      const hit = new THREE.Mesh(along ? new THREE.BoxGeometry(DOOR_W, DOOR_H, T + 24) : new THREE.BoxGeometry(T + 24, DOOR_H, DOOR_W), HIT_MAT);
+      const [x, z] = at(c, T / 2); hit.position.set(x, DOOR_H / 2, z); hit.userData.pick = { room: n.id }; g.add(hit); w.high.push(hit);
+    }
+    if (side !== 'right' && side !== 'front') continue;
+    // door frame (spans the whole wall) and an open door swung into this room
+    const trim = mat3('#efe6d8'), across = T / 2;
+    const box = (sa, sy, sx, a, y, ac, m) => { const geo = along ? new THREE.BoxGeometry(sa, sy, sx) : new THREE.BoxGeometry(sx, sy, sa); const mesh = new THREE.Mesh(geo, m); const [x, z] = at(a, ac); mesh.position.set(x, y + sy / 2, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); w.high.push(mesh); return mesh; };
+    box(6, DOOR_H, T + 4, c - DOOR_W / 2 + 3, 0, across, trim); box(6, DOOR_H, T + 4, c + DOOR_W / 2 - 3, 0, across, trim);
+    box(DOOR_W + 6, 7, T + 4, c, DOOR_H - 7, across, trim);
+    const leaf = new THREE.Group(), lw = DOOR_W - 12, lh = DOOR_H - 9;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 4), mat3(WOOD)); panel.position.set(lw / 2, lh / 2, 0); panel.castShadow = true; leaf.add(panel);
+    for (const y of [lh * .28, lh * .72]) { const inset = new THREE.Mesh(new THREE.BoxGeometry(lw - 22, lh * .36, 5), mat3(shade(WOOD, -.08))); inset.position.set(lw / 2, y, 0); leaf.add(inset); }
+    for (const s of [-1, 1]) { const knob = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 8), mat3('#d4a017', { metal: .7, rough: .3 })); knob.position.set(lw - 8, lh * .47, s * 4); leaf.add(knob); }
+    const open = 80 * Math.PI / 180;
+    if (side === 'right') { leaf.position.set(W3 - 2, 1, c + DOOR_W / 2 - 6); leaf.rotation.y = Math.atan2(Math.cos(open), -Math.sin(open)); }
+    else { leaf.position.set(c - DOOR_W / 2 + 6, 1, D3 - 2); leaf.rotation.y = open; }
+    g.add(leaf); w.high.push(leaf);
+  }
+  return { group: g, sides };
 }
-// lower the walls on the camera's side, and hide what hangs on them
+function t3BuildHouse(cur) {
+  if (T3.house) { T3.world.remove(T3.house); T3.house.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.own) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
+  const house = new THREE.Group(); T3.shells = [];
+  for (const r of state.home.rooms) {
+    const isCur = r.id === cur.id, dx = r.gx - cur.gx, dz = r.gz - cur.gz, ox = dx * (W3 + WALL_T), oz = dz * (D3 + WALL_T);
+    const neigh = neighborsOf(r), sh = buildShell(r, neigh, isCur), g = sh.group;
+    g.position.set(ox, 0, oz);
+    g.userData.pick = isCur ? { blocker: true } : { room: r.id }; // clicking another room walks you there
+    let itemsGroup = null;
+    if (!isCur) {
+      migrate3D(r);
+      itemsGroup = new THREE.Group();
+      for (const it of r.items) { if (!ITEMS[it.key]) continue; const ig = buildItem(it); ig.userData.pick = { room: r.id }; itemsGroup.add(ig); }
+      g.add(itemsGroup);
+    }
+    house.add(g);
+    T3.shells.push({ room: r, ox, oz, dx, dz, isCur, neigh, sides: sh.sides, itemsGroup });
+  }
+  T3.house = house; T3.houseCur = cur.id; T3.world.add(house); T3.cutKey = '';
+}
+function houseFrame(cur) {
+  const f = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const r of state.home.rooms) {
+    const ox = (r.gx - cur.gx) * (W3 + WALL_T), oz = (r.gz - cur.gz) * (D3 + WALL_T);
+    f.x0 = Math.min(f.x0, ox - WALL_T); f.x1 = Math.max(f.x1, ox + W3 + WALL_T); f.z0 = Math.min(f.z0, oz - WALL_T); f.z1 = Math.max(f.z1, oz + D3 + WALL_T);
+  }
+  return f;
+}
+// lower walls that would block the view, and hide what hangs on them.
+// This room: walls on the camera's side. Other rooms: the same idea from where they stand; rooms between you and
+// the camera show only their floor. Zoomed out to the whole house, every inside wall is low so you see all rooms.
 function t3UpdateCut() {
-  const cut = cutWalls(), key = JSON.stringify(cut);
+  if (!T3.shells) return;
+  const cutCur = cutWalls(), C = CAM.C, house = T3.houseMode;
+  const dec = T3.shells.map(sh => {
+    const x = C[0] - sh.ox, z = C[2] - sh.oz, lc = { back: z < 0, front: z > D3, left: x < 0, right: x > W3 };
+    const camSide = !house && !sh.isCur && ((sh.dx > 0 && cutCur.right) || (sh.dx < 0 && cutCur.left) || (sh.dz > 0 && cutCur.front) || (sh.dz < 0 && cutCur.back));
+    const cut = {};
+    for (const s of ['back', 'front', 'left', 'right']) {
+      const n = sh.neigh[s];
+      cut[s] = house ? (n ? true : lc[s]) : camSide ? true : sh.isCur ? cutCur[s] : n && n.id === T3.houseCur ? cutCur[OPP_SIDE[s]] : lc[s];
+    }
+    return { cut, camSide };
+  });
+  const key = JSON.stringify(dec);
   if (key === T3.cutKey) return; T3.cutKey = key;
-  for (const [side, m] of Object.entries(T3.walls || {})) { m.scale.y = cut[side] ? STUB / H3 : 1; m.castShadow = !cut[side]; }
-  for (const g of T3.items.children) if (g.userData.wall) g.visible = !cut[g.userData.wall];
+  T3.shells.forEach((sh, i) => {
+    const { cut, camSide } = dec[i];
+    for (const [s, w] of Object.entries(sh.sides)) {
+      for (const m of w.low) { m.scale.y = cut[s] ? STUB / H3 : 1; m.castShadow = !cut[s]; }
+      for (const m of w.high) m.visible = !cut[s];
+    }
+    if (sh.itemsGroup) { sh.itemsGroup.visible = !camSide; for (const g of sh.itemsGroup.children) if (g.userData.wall) g.visible = !cut[g.userData.wall]; }
+    if (sh.isCur) for (const g of T3.items.children) if (g.userData.wall) g.visible = !cut[g.userData.wall];
+  });
 }
 function t3ApplyCam() {
   const cam = T3.camera, { F, ox, oy, SW, SH } = CAM, n = 10, f = 5000;
@@ -421,27 +504,48 @@ function t3Init() {
     scene.add(sun, sun.target);
     // a soft light from the other side so walls facing away from the sun aren't murky when you turn the room
     const fill = new THREE.DirectionalLight(0xfff4e6, .32); fill.position.set(W3 * .8, 380, -320); scene.add(fill);
-    T3.items = new THREE.Group(); scene.add(T3.items);
-    // the pet: its drawing on a sprite, with a soft shadow disc under it
-    const petMat = new THREE.SpriteMaterial({ transparent: true, alphaTest: .35 });
-    // The pet is a flat picture. Seen from above, its top would lean back into whatever stands behind it
-    // and get cut off, so the whole picture takes the depth of its feet (nudged a little toward the camera).
-    petMat.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;',
-        `gl_Position = projectionMatrix * mvPosition;
-        vec4 footMv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); footMv.z += 30.0;
-        vec4 footClip = projectionMatrix * footMv;
-        gl_Position.z = footClip.z / footClip.w * gl_Position.w;`);
-    };
-    T3.petSprite = new THREE.Sprite(petMat);
-    T3.petSprite.userData.pick = { isPet: true }; scene.add(T3.petSprite);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = .7; scene.add(sh); T3.petShadow = sh;
+    // everything in the house sits in one group, so walking to another room can slide the whole house past
+    T3.world = new THREE.Group(); scene.add(T3.world);
+    T3.items = new THREE.Group(); T3.world.add(T3.items);
+    const pet = makePetSprite();
+    T3.petSprite = pet.sprite; T3.petShadow = pet.shadow;
+    T3.petSprite.userData.pick = { isPet: true }; T3.world.add(pet.sprite, pet.shadow);
+    T3.friends = new Map();
     Object.assign(T3, { renderer: r, scene, camera: cam, hemi, sun, ray: new THREE.Raycaster() });
     t3ApplyCam();
     return true;
   } catch (e) { console.warn('3D unavailable', e); return false; }
 }
+// a pet's drawing on a sprite, with a soft shadow disc under it
+function makePetSprite() {
+  const petMat = new THREE.SpriteMaterial({ transparent: true, alphaTest: .35 });
+  // The pet is a flat picture. Seen from above, its top would lean back into whatever stands behind it
+  // and get cut off, so the whole picture takes the depth of its feet (nudged a little toward the camera).
+  petMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;',
+      `gl_Position = projectionMatrix * mvPosition;
+      vec4 footMv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); footMv.z += 30.0;
+      vec4 footClip = projectionMatrix * footMv;
+      gl_Position.z = footClip.z / footClip.w * gl_Position.w;`);
+  };
+  const sprite = new THREE.Sprite(petMat);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .7;
+  return { sprite, shadow };
+}
+// the pet's friends: one sprite each, redrawn when their look, the pet's stage or the mood changes
+function t3SyncFriends() {
+  const fr = state.home.friends || [];
+  for (const [id, o] of T3.friends) if (!fr.some(f => f.id === id)) { T3.world.remove(o.sprite, o.shadow); T3.friends.delete(id); }
+  let m = petMood(); if (m === 'egg') m = 'happy';
+  for (const f of fr) {
+    let o = T3.friends.get(f.id);
+    if (!o) { o = makePetSprite(); o.sprite.userData.pick = { friend: f.id }; T3.world.add(o.sprite, o.shadow); T3.friends.set(f.id, o); }
+    const sig = JSON.stringify([f.species, f.color, f.accent, stageIndex(), m]);
+    if (sig !== o.sig) { o.sig = sig; o.sprite.material.map = svgTexture(friendSVG(f, m), 'fr|' + sig, 480, 448); o.sprite.material.needsUpdate = true; }
+  }
+}
+function t3FriendBoing(id) { const o = T3.friends?.get(id); if (o) o.boingAt = performance.now(); }
 function t3Lighting() {
   const tod = timeOfDay();
   T3.hemi.intensity = tod === 'night' ? .38 : tod === 'dusk' ? .6 : .75;
@@ -450,14 +554,14 @@ function t3Lighting() {
 }
 function t3Rebuild(room) {
   for (const g of [...T3.items.children]) { T3.items.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  for (const l of T3.lights) T3.scene.remove(l); T3.lights = [];
+  for (const l of T3.lights) l.parent?.remove(l); T3.lights = [];
   const night = timeOfDay() !== 'day';
   const firstWindow = room.items.find(i => i.key === 'window')?.id; // only one window gets the sun
   for (const it of room.items) {
     if (!ITEMS[it.key]) continue;
     const g = buildItem(it, { noSun: it.key === 'window' && it.id !== firstWindow }); T3.items.add(g);
     const L = MODELS[it.key]?.light;
-    if (L && night && T3.lights.length < 4) { const pl = new THREE.PointLight(0xffd28a, .8, 260, 2); const v = new THREE.Vector3(...L); g.updateMatrixWorld(true); v.applyMatrix4(g.matrixWorld); pl.position.copy(v); T3.scene.add(pl); T3.lights.push(pl); }
+    if (L && night && T3.lights.length < 4) { const pl = new THREE.PointLight(0xffd28a, .8, 260, 2); const v = new THREE.Vector3(...L); g.updateMatrix(); v.applyMatrix4(g.matrix); pl.position.copy(v); T3.world.add(pl); T3.lights.push(pl); }
   }
   T3.selBox && T3.scene.remove(T3.selBox); T3.selBox = null;
   const sg = T3.items.children.find(g => g.userData.pick.id === selItem);
@@ -486,14 +590,19 @@ function t3Sync() {
   const room = state.home.rooms.find(r => r.id === roomEl.dataset.room) || curRoom();
   T3.interactive = roomEl.classList.contains('interactive');
   T3.ghost = roomEl.querySelector('.r-pet');
-  const shellSig = room.wall + '|' + room.floor;
-  if (shellSig !== T3.shellSig) { T3.shellSig = shellSig; t3BuildShell(room); }
+  // zoomed out to the whole house, or framing just this room
+  T3.houseMode = T3.interactive && !!state.home.houseView && state.home.rooms.length > 1;
+  const frame = T3.houseMode ? houseFrame(room) : null;
+  if (JSON.stringify(frame) !== JSON.stringify(CAM_FRAME)) { CAM_FRAME = frame; if (T3.view) { setCamView(T3.view.yaw, T3.view.tilt); t3ApplyCam(); } T3.cutKey = ''; }
+  const houseSig = JSON.stringify([room.id, state.home.rooms.map(r => [r.id, r.gx, r.gz, r.wall, r.floor, r.id === room.id ? 0 : r.items]), timeOfDay()]);
+  if (houseSig !== T3.houseSig) { T3.houseSig = houseSig; t3BuildHouse(room); }
   const sig = JSON.stringify([room.id, room.items, timeOfDay(), T3.interactive && selItem]);
   if (sig !== T3.sig) { T3.sig = sig; t3Rebuild(room); T3.cutKey = ''; }
   if (!T3.view) { const v = state.home.view || VIEW0; T3.view = { ...v }; setCamView(v.yaw, v.tilt); t3ApplyCam(); }
   t3UpdateCut();
-  if (T3.roomId !== room.id) { T3.roomId = room.id; T3.petCur = null; }
+  if (T3.roomId !== room.id) { T3.roomId = room.id; T3.petCur = null; for (const o of T3.friends.values()) o.cur = null; }
   t3PetLook();
+  t3SyncFriends();
   T3.dirty = true;
   if (!T3.raf) T3.raf = requestAnimationFrame(t3Loop);
 }
@@ -524,6 +633,23 @@ function t3Loop(now) {
   const shs = pb.w * .3 * Math.max(.35, 1 - p.y / 300);
   T3.petShadow.position.set(p.x, .7, p.z); T3.petShadow.scale.set(shs, shs * .55, 1); T3.petShadow.material.opacity = .22 * Math.max(.3, 1 - p.y / 300);
   if (T3.ghost) T3.ghost.style.cssText = standCSS(p.x, p.y, p.z, pb.w, pb.h, pb.base) + ';z-index:9600;pointer-events:none;transition:none';
+  // friends stroll toward wherever they want to be
+  (state.home.friends || []).forEach((f, i) => {
+    const o = T3.friends.get(f.id); if (!o) return;
+    const tp = friendPos(f, i), b = friendBox(f);
+    if (!o.cur) o.cur = { x: tp.x, z: tp.z };
+    const k = Math.min(1, dt * .8); o.cur.x += (tp.x - o.cur.x) * k; o.cur.z += (tp.z - o.cur.z) * k;
+    const ft = (now - (o.boingAt || 0)) / 500, fb = ft < 1 ? Math.sin(ft * Math.PI * 2) * .12 * (1 - ft) : 0;
+    o.sprite.center.set(.5, 1 - b.base); o.sprite.position.set(o.cur.x, 0, o.cur.z);
+    o.sprite.scale.set(b.w * (tp.flip ? -1 : 1) * (1 + fb), b.h * (1 + Math.sin(now / 410 + i * 1.7) * .012) * (1 - fb), 1);
+    const fs = b.w * .3; o.shadow.position.set(o.cur.x, .7, o.cur.z); o.shadow.scale.set(fs, fs * .55, 1);
+  });
+  // walking through a doorway: the house slides over to the new room
+  if (T3.slide) {
+    const k = Math.min(1, (now - T3.slide.t0) / 450), e = 1 - Math.pow(1 - k, 3);
+    T3.world.position.set(T3.slide.x * (1 - e), 0, T3.slide.z * (1 - e));
+    if (k >= 1) T3.slide = null;
+  }
   if (T3.selBox) T3.selBox.update();
   T3.renderer.render(T3.scene, T3.camera);
 }
@@ -534,13 +660,19 @@ function t3Pick(cx, cy) {
   if (!T3.renderer || !T3.renderer.domElement.isConnected) return null;
   const r = T3.renderer.domElement.getBoundingClientRect();
   T3.ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height * 2 - 1)), T3.camera);
-  const hits = T3.ray.intersectObjects([...T3.items.children, T3.petSprite], true);
-  const pb = petBox();
+  const friendSprites = [...T3.friends.values()].map(o => o.sprite);
+  const hits = T3.ray.intersectObjects([...T3.items.children, T3.petSprite, ...friendSprites, ...(T3.house ? [T3.house] : [])], true);
+  const pb = petBox(), wx = T3.world.position.x;
+  const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   for (const h of hits) {
+    if (!shown(h.object)) continue;
     let o = h.object; while (o && !o.userData.pick) o = o.parent;
     if (!o) continue;
-    if (o.userData.pick.isPet) { const p = T3.petCur || {}; if (Math.abs(h.point.x - p.x) > pb.w * .3 || h.point.y - (p.y || 0) > pb.h * .8) continue; }
-    return o.userData.pick;
+    const pk = o.userData.pick;
+    if (pk.blocker) return null; // this room's own walls and floor: nothing to pick up there
+    if (pk.isPet) { const p = T3.petCur || {}; if (Math.abs(h.point.x - wx - p.x) > pb.w * .3 || h.point.y - (p.y || 0) > pb.h * .8) continue; }
+    if (pk.friend) { const fo = T3.friends.get(pk.friend), f = state.home.friends.find(x => x.id === pk.friend); if (!fo?.cur || !f || Math.abs(h.point.x - wx - fo.cur.x) > friendBox(f).w * .3) continue; }
+    return pk;
   }
   return null;
 }

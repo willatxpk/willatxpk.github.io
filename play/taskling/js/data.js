@@ -223,6 +223,15 @@ function spend(cost, reason) {
   state.wallet.points -= cost; logLedger(-cost, reason); save();
   return true;
 }
+// selling something gives back exactly what it cost (coins only, no XP, and it doesn't count as "earned")
+function refund(amount, reason) {
+  if (!amount) return 0;
+  state.wallet.points += amount;
+  state.ledger.unshift({ t: Date.now(), amount, reason, refund: true });
+  if (state.ledger.length > 400) state.ledger.length = 400;
+  save(); toast(`+${amount} 🪙 ${esc(reason)}`, 'earn');
+  return amount;
+}
 function streakTouch() {
   const today = todayStr(), s = state.streak;
   if (s.last === today) return;

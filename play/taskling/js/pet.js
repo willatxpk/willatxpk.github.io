@@ -105,7 +105,7 @@ function ensureHome() {
   if (!p.acc) p.acc = {};
   if (!p.ownedAcc) p.ownedAcc = [];
   if (p.wander === undefined) p.wander = true;
-  if (state.home) return;
+  if (state.home) { ensureLayout(state.home); return; }
   const living = { id: uid(), type: 'living', name: 'Living room', wall: 'cream', floor: 'oak', items: [] };
   const home = { rooms: [living], cur: living.id, walls: ['cream'], floors: ['oak'], inv: [], petPos: {} };
   // carry over what was bought in the old habitat
@@ -122,10 +122,115 @@ function ensureHome() {
     living.items.push({ id: uid(), key: 'rug', x: 240, y: 298, color: null, flip: false, zb: 0 }, { id: uid(), key: 'window', x: 240, y: 170, color: null, flip: false, zb: 0 }, { id: uid(), key: 'floorlamp', x: 60, y: 270, color: null, flip: false, zb: 0 });
   }
   state.home = home;
+  ensureLayout(home);
   if (state.room) { delete state.room.decor; delete state.room.themes; delete state.room.theme; }
   save();
 }
 const curRoom = () => state.home?.rooms.find(r => r.id === state.home.cur) || state.home?.rooms[0];
+
+/* ---------- the house: rooms sit on a grid, share walls, and neighbours get a doorway ----------
+   gx grows to the right, gz grows toward the front (the side you look in from). */
+const SIDES = { right: [1, 0], left: [-1, 0], front: [0, 1], back: [0, -1] };
+const roomAt = (gx, gz) => state.home.rooms.find(r => r.gx === gx && r.gz === gz);
+const roomPrice = type => ROOMS[type]?.cost || 300;
+function neighborsOf(room) {
+  const o = {};
+  for (const [s, [dx, dz]] of Object.entries(SIDES)) o[s] = roomAt(room.gx + dx, room.gz + dz) || null;
+  return o;
+}
+function freeSpots() {
+  const seen = new Set(), out = [];
+  for (const r of state.home.rooms) for (const [dx, dz] of Object.values(SIDES)) {
+    const gx = r.gx + dx, gz = r.gz + dz, k = gx + ',' + gz;
+    if (seen.has(k) || roomAt(gx, gz)) continue;
+    seen.add(k); out.push({ gx, gz });
+  }
+  return out;
+}
+function ensureLayout(h) {
+  if (!h.friends) h.friends = [];
+  let freeLiving = false, changed = false;
+  for (const r of h.rooms) if (r.paid === undefined) {
+    r.paid = r.type === 'living' && !freeLiving ? 0 : roomPrice(r.type);
+    if (r.type === 'living') freeLiving = true;
+    changed = true;
+  }
+  // rooms from before the house existed: line them up, each joined to the one before
+  const placed = h.rooms.filter(r => Number.isInteger(r.gx));
+  const taken = (gx, gz) => placed.some(r => r.gx === gx && r.gz === gz);
+  for (const r of h.rooms) {
+    if (Number.isInteger(r.gx)) continue;
+    let spot = { gx: 0, gz: 0 };
+    if (placed.length) {
+      const prev = placed[placed.length - 1];
+      const order = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+      const s = order.map(([dx, dz]) => ({ gx: prev.gx + dx, gz: prev.gz + dz })).find(c => !taken(c.gx, c.gz));
+      spot = s || { gx: Math.max(...placed.map(p => p.gx)) + 1, gz: prev.gz };
+    }
+    r.gx = spot.gx; r.gz = spot.gz; placed.push(r); changed = true;
+  }
+  if (changed) save();
+}
+// would the house still be one connected piece without this room?
+function stillConnectedWithout(room) {
+  const rest = state.home.rooms.filter(r => r !== room);
+  if (!rest.length) return false;
+  const seen = new Set([rest[0]]), todo = [rest[0]];
+  while (todo.length) {
+    const r = todo.pop();
+    for (const [dx, dz] of Object.values(SIDES)) {
+      const n = rest.find(x => x.gx === r.gx + dx && x.gz === r.gz + dz);
+      if (n && !seen.has(n)) { seen.add(n); todo.push(n); }
+    }
+  }
+  return seen.size === rest.length;
+}
+// a small floor plan: click a room to go there; the + spots build a new room joined to the house
+function housePlan(opts = {}) {
+  const h = state.home, spots = opts.build ? freeSpots() : [];
+  const all = [...h.rooms, ...spots];
+  const x0 = Math.min(...all.map(r => r.gx)), x1 = Math.max(...all.map(r => r.gx));
+  const z0 = Math.min(...all.map(r => r.gz)), z1 = Math.max(...all.map(r => r.gz));
+  const cell = (gx, gz) => `grid-column:${gx - x0 + 1};grid-row:${gz - z0 + 1}`;
+  const rooms = h.rooms.map(r => {
+    const n = neighborsOf(r);
+    const doors = ['right', 'front'].filter(s => n[s]).map(s => `<i class="hp-door ${s}"></i>`).join('');
+    return `<button class="hp-room ${r.id === h.cur ? 'on' : ''}" style="${cell(r.gx, r.gz)};--floor:${(FLOORS[r.floor] || FLOORS.oak).css}" ${opts.build ? 'disabled' : `data-act="room-go" data-id="${r.id}"`} title="${esc(r.name)}"><span>${esc(r.name)}</span>${doors}</button>`;
+  }).join('');
+  const plus = spots.map(s => `<button class="hp-spot" style="${cell(s.gx, s.gz)}" data-act="room-build" data-id="${opts.build}|${s.gx}|${s.gz}" title="Build here">＋</button>`).join('');
+  return `<div class="house-plan" style="grid-template-columns:repeat(${x1 - x0 + 1},minmax(0,74px));grid-template-rows:repeat(${z1 - z0 + 1},50px)">${rooms}${plus}</div>`;
+}
+function chooseRoomSpot(type) {
+  const def = ROOMS[type], cost = type === 'living' && !state.home.rooms.some(r => r.type === 'living') ? 0 : roomPrice(type);
+  openModal(`<h2>Where should the ${esc(def.name.toLowerCase())} go?</h2>
+    <p class="muted small">Pick a ＋ next to your house. The new room shares a wall with its neighbours, with a doorway between them. ${cost ? `Costs ${cost} 🪙.` : 'Free.'}</p>
+    ${housePlan({ build: type })}
+    <p class="muted tiny">The bottom of the plan is the side you look into the house from.</p>
+    <div class="row end"><button class="btn" data-act="modal-close">Cancel</button></div>`);
+}
+
+/* ---------- pet friends: extra animals who live in the house and hang out with your pet ---------- */
+const FRIEND_COST = 350;
+const FRIEND_NAMES = ['Bean', 'Pip', 'Nori', 'Biscuit', 'Mango', 'Tofu', 'Pickle', 'Waffles', 'Juniper', 'Pebble', 'Clover', 'Sprout', 'Maple', 'Dumpling'];
+const FRIEND_POS = new Map(); // id → { x, z, flip }: where each friend is wandering (just for show, not saved)
+function friendSVG(f, mood) {
+  let m = mood || petMood(); if (m === 'egg') m = 'happy';
+  return petSVG({ species: f.species, color: f.color, accent: f.accent, acc: {}, stage: Math.max(1, stageIndex()), mood: m });
+}
+function friendBox(f) {
+  const ph = [48, 62, 72, 82, 92, 104][Math.max(1, stageIndex())] * (SPECIES[f.species]?.size || 1) * 1.25 * 1.5;
+  return { w: ph, h: ph * 112 / 120, base: (92 + 12) / 112 };
+}
+function friendPos(f, i) {
+  if (!FRIEND_POS.has(f.id)) {
+    const pp = state.home.petPos[curRoom().id] || { x: W3 / 2, z: D3 * .7 };
+    FRIEND_POS.set(f.id, { x: clamp(pp.x + (i % 2 ? 1 : -1) * (70 + 40 * i), 50, W3 - 50), z: clamp(pp.z - 30 + 25 * i, 50, D3 - 25), flip: i % 2 === 0 });
+  }
+  return FRIEND_POS.get(f.id);
+}
+function friendSay(f) {
+  petSay(`${f.name}: ${pick(['Hi hi! 👋', `${state.pet.name} is my best friend!`, 'I love this house!', '*happy hop*', 'Can we have a snack?', 'Hehe!'])}`, 2600);
+}
 
 function homeComfort() {
   if (!state.home) return 0;
@@ -134,7 +239,7 @@ function homeComfort() {
     const def = ITEMS[it.key]; if (!def) continue;
     c += seen.has(it.key) ? 1 : def.comfort; seen.add(it.key);
   }
-  return c + 3 * (state.home.rooms.length - 1) + (state.home.walls.length - 1) + (state.home.floors.length - 1);
+  return c + 3 * (state.home.rooms.length - 1) + (state.home.walls.length - 1) + (state.home.floors.length - 1) + 5 * (state.home.friends?.length || 0);
 }
 function comfortScore() { return homeComfort(); }
 function comfortFloor() { return Math.min(70, Math.round(homeComfort() * 1.2)); }
@@ -165,16 +270,17 @@ function renderHabitat() {
             <button class="icon-btn" data-act="it-fwd" title="Bring forward">⬆</button>
             <button class="icon-btn" data-act="it-back" title="Send back">⬇</button>
             <span class="swatches">${ITEM_COLORS.map(c => `<button class="sw" style="background:${c}" data-act="it-color" data-id="${c}" title="Recolor"></button>`).join('')}<button class="sw reset" data-act="it-color" data-id="" title="Original color">↺</button></span>
-            <button class="btn sm" data-act="it-store">📦 Put away</button><button class="icon-btn" data-act="it-desel" title="Done">✓</button>`
-          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere, or flick to throw. Click an item to turn, flip, recolor or put it away.</span>`}
+            <button class="btn sm" data-act="it-store">📦 Put away</button><button class="btn sm" data-act="it-sell" title="Sell it back for the full price">💰 Sell +${selDef.cost}</button><button class="icon-btn" data-act="it-desel" title="Done">✓</button>`
+          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere, or flick to throw. Click an item to turn, flip, recolor, put away or sell it. Click a doorway to walk into the next room.</span>`}
         </div>
         ${roomHTML(room, { interactive: true, sel: selItem })}
         <div class="room-custom">
-          <label class="small">Room name <input data-change="room-name" value="${esc(room.name)}" maxlength="24"></label>
+          <div class="row gap wrap between"><label class="small">Room name <input data-change="room-name" value="${esc(room.name)}" maxlength="24"></label>
+            ${h.rooms.length > 1 ? `<button class="btn sm" data-act="room-sell" title="Sell this room back for what it cost. Its furniture goes to storage.">💰 Sell room${room.paid ? ` +${room.paid}` : ''}</button>` : ''}</div>
           <div><span class="small muted">Walls</span><div class="surf-row">${Object.entries(WALLS).map(([k, w]) => `<button class="surf ${room.wall === k ? 'on' : ''} ${h.walls.includes(k) ? '' : 'locked'}" style="background:${w.css}" data-act="set-wall" data-id="${k}" title="${w.name}${h.walls.includes(k) ? '' : ` — ${w.cost} 🪙`}">${h.walls.includes(k) ? '' : '🔒'}</button>`).join('')}</div></div>
           <div><span class="small muted">Floor</span><div class="surf-row">${Object.entries(FLOORS).map(([k, f]) => `<button class="surf ${room.floor === k ? 'on' : ''} ${h.floors.includes(k) ? '' : 'locked'}" style="background:${f.css}" data-act="set-floor" data-id="${k}" title="${f.name}${h.floors.includes(k) ? '' : ` — ${f.cost} 🪙`}">${h.floors.includes(k) ? '' : '🔒'}</button>`).join('')}</div></div>
         </div>
-        ${h.inv.length ? `<div class="storage"><span class="muted small">📦 Storage — click to place in this room:</span> ${h.inv.map(it => `<button class="chip inv" data-act="inv-place" data-id="${it.id}" title="${ITEMS[it.key]?.name}">${itemSVG(it.key, it.color, 'mini')}<span>${ITEMS[it.key]?.name}</span></button>`).join('')}</div>` : ''}
+        ${h.inv.length ? `<div class="storage"><span class="muted small">📦 Storage — click to place in this room:</span> ${h.inv.map(it => `<span class="inv-wrap"><button class="chip inv" data-act="inv-place" data-id="${it.id}" title="${ITEMS[it.key]?.name}">${itemSVG(it.key, it.color, 'mini')}<span>${ITEMS[it.key]?.name}</span></button><button class="inv-sell" data-act="inv-sell" data-id="${it.id}" title="Sell for ${ITEMS[it.key]?.cost} 🪙">💰${ITEMS[it.key]?.cost}</button></span>`).join('')}</div>` : ''}
       </div>
     </div>
     <div class="col gap">
@@ -188,6 +294,16 @@ function renderHabitat() {
         <div class="stat-line"><span>Coin bonus right now</span><b>×${petMultiplier()}</b></div>
         <label class="small row gap"><input type="checkbox" data-change="wander" ${p.wander ? 'checked' : ''}> Let ${esc(p.name)} wander around</label>
         <p class="muted tiny">Happiness ≥40 → ×1.05, ≥60 → ×1.15, ≥80 → ×1.25 on all coins (pet must be fed). Every new kind of furniture adds comfort, which keeps happiness up for good.</p>
+      </div>
+      <div class="card">
+        <div class="row between"><strong>🏠 House</strong><button class="btn sm" data-act="shop-tab" data-id="rooms">+ Add a room</button></div>
+        ${housePlan()}
+        <p class="muted tiny">Click a room to go there, or walk through a doorway in the 3D view. 🏠 in the 3D view zooms out to the whole house.</p>
+      </div>
+      <div class="card">
+        <div class="row between"><strong>🐾 ${esc(p.name)}’s friends</strong><button class="btn sm" data-act="shop-tab" data-id="friends">+ Adopt</button></div>
+        ${h.friends.length ? `<div class="friend-list">${h.friends.map(f => `<div class="friend"><div class="friend-pic">${friendSVG(f)}</div><span>${esc(f.name)}<br><span class="muted tiny">${SPECIES[f.species]?.name}</span></span></div>`).join('')}</div>`
+          : `<p class="muted small">${esc(p.name)} lives alone. Adopt a friend in the shop. They follow you from room to room and each adds +5 comfort.</p>`}
       </div>
       <div class="card">
         <strong>Pantry</strong>
@@ -247,7 +363,7 @@ function renderShop() {
         <button class="btn primary sm" data-act="buy-item" data-id="${k}">${it.cost} 🪙</button>
       </div>`).join('')}</div>`;
   } else if (shopTab === 'rooms') {
-    body = `<p class="muted small">Each room is its own space to decorate. ${esc(state.pet.name)} follows you between rooms. Every extra room adds +3 comfort.</p>
+    body = `<p class="muted small">New rooms join onto your house: you choose where, and a doorway connects them to the rooms next door. ${esc(state.pet.name)} follows you between rooms. Every extra room adds +3 comfort, and you can sell a room back for what it cost.</p>
       <div class="shop-grid">${Object.entries(ROOMS).map(([k, r]) => {
         const have = h.rooms.filter(x => x.type === k).length;
         return `<div class="shop-item"><div class="shop-prev roomprev" style="--wall:${WALLS[r.wall].css};--floor:${FLOORS[r.floor].css}"><div class="r-wall"></div><div class="r-floor"></div></div>
@@ -268,6 +384,14 @@ function renderShop() {
         return `<div class="shop-item"><div class="shop-prev">${petSVG({ stage: Math.max(1, stageIndex()), mood: 'happy', acc: { [a.slot]: k } })}</div><div class="shop-name">${a.name}</div>
           ${own ? `<button class="btn sm" data-act="acc-wear" data-id="${a.slot}:${k}">${petLook().acc[a.slot] === k ? 'Wearing ✓' : 'Wear'}</button>` : `<button class="btn primary sm" data-act="acc-wear" data-id="${a.slot}:${k}">${a.cost} 🪙</button>`}</div>`;
       }).join('')}</div>`;
+  } else if (shopTab === 'friends') {
+    body = `<p class="muted small">Adopt friends for ${esc(state.pet.name)}. They live in the house, follow you from room to room, wander around with ${esc(state.pet.name)}, and each adds +5 comfort. They grow up along with ${esc(state.pet.name)}. Rehoming gives back the full ${FRIEND_COST} 🪙.</p>
+      <div class="shop-grid">${Object.entries(SPECIES).map(([k, s]) => `<div class="shop-item ${FRIEND_COST > pts ? 'cant' : ''}"><div class="shop-prev">${friendSVG({ species: k, color: s.color, accent: s.accent }, 'happy')}</div>
+        <div class="shop-name">${s.name}</div><button class="btn primary sm" data-act="friend-adopt" data-id="${k}">${FRIEND_COST} 🪙</button></div>`).join('')}</div>
+      ${h.friends.length ? `<h3>Your pets</h3><div class="friend-admin">${h.friends.map(f => `<div class="friend-row"><div class="friend-pic">${friendSVG(f, 'happy')}</div>
+        <label class="small grow">Name <input data-change="friend-name" data-id="${f.id}" value="${esc(f.name)}" maxlength="20"></label>
+        <label class="sw custom" title="Color"><input type="color" data-change="friend-color" data-id="${f.id}" value="${f.color}"></label>
+        <button class="btn sm" data-act="friend-sell" data-id="${f.id}">Rehome +${f.paid ?? FRIEND_COST} 🪙</button></div>`).join('')}</div>` : ''}`;
   } else if (shopTab === 'food') {
     body = `<p class="muted small">Goes to the pantry. Fullness drops ~3.5%/hour; a hungry pet loses happiness faster and gives no coin bonus.</p>
       <div class="shop-grid">${Object.entries(FOODS).map(([k, f]) => `<div class="shop-item ${f.cost > pts ? 'cant' : ''}"><div class="shop-e">${f.e}</div><div class="shop-name">${f.name}</div>
@@ -283,7 +407,7 @@ function handleHomeAct(act, id, el) {
   const h = state.home, room = curRoom();
   const sel = () => room.items.find(i => i.id === selItem);
   switch (act) {
-    case 'room-go': h.cur = id; selItem = null; save(); return true;
+    case 'room-go': if (typeof goToRoom === 'function') { goToRoom(id); return 'modal'; } h.cur = id; selItem = null; save(); return true;
     case 'shop-tab': shopTab = id; if (view !== 'shop') setView('shop'); return true;
     case 'it-flip': { const s = sel(); if (s) { s.flip = !s.flip; save(); } return true; }
     case 'it-rot': { const s = sel(); if (s) { s.rot = ((s.rot || 0) + 1) % 4; save(); } return true; }
@@ -314,17 +438,64 @@ function handleHomeAct(act, id, el) {
       return true;
     }
     case 'buy-room': {
-      const def = ROOMS[id];
-      const cost = id === 'living' && !h.rooms.some(r => r.type === 'living') ? 0 : def.cost || 300;
+      const cost = id === 'living' && !h.rooms.some(r => r.type === 'living') ? 0 : roomPrice(id);
+      if (state.wallet.points < cost) { toast(`Need ${cost - state.wallet.points} more 🪙`, 'warn'); return true; }
+      chooseRoomSpot(id); return 'modal';
+    }
+    case 'room-build': {
+      const [type, gxs, gzs] = id.split('|'), gx = +gxs, gz = +gzs, def = ROOMS[type];
+      if (!def || roomAt(gx, gz) || !Object.values(SIDES).some(([dx, dz]) => roomAt(gx + dx, gz + dz))) return true;
+      const cost = type === 'living' && !h.rooms.some(r => r.type === 'living') ? 0 : roomPrice(type);
       if (cost && !spend(cost, `New room: ${def.name}`)) return true;
-      const n = h.rooms.filter(r => r.type === id).length;
-      const r = { id: uid(), type: id, name: def.name + (n ? ` ${n + 1}` : ''), wall: def.wall, floor: def.floor, items: [] };
+      const n = h.rooms.filter(r => r.type === type).length;
+      const r = { id: uid(), type, name: def.name + (n ? ` ${n + 1}` : ''), wall: def.wall, floor: def.floor, items: [], gx, gz, paid: cost };
       if (!h.walls.includes(def.wall)) h.walls.push(def.wall);
       if (!h.floors.includes(def.floor)) h.floors.push(def.floor);
       h.rooms.push(r); h.cur = r.id; selItem = null; save();
-      toast(`New room: ${def.name}! 🏠`, 'earn'); setView('habitat');
+      closeModal(); toast(`New room: ${def.name}! 🏠 Walk through the doorway any time.`, 'earn'); setView('habitat');
       return true;
     }
+    case 'room-sell': {
+      if (h.rooms.length < 2) return true;
+      if (!stillConnectedWithout(room)) { toast('Selling this room would split the house in two. Sell a room on the edge first.', 'warn'); return true; }
+      const n = room.items.length;
+      if (!confirm(`Sell “${room.name}” for ${room.paid || 0} 🪙?${n ? ` Its ${n} item${n > 1 ? 's' : ''} will go to storage.` : ''}`)) return true;
+      for (const it of room.items) h.inv.push({ id: it.id, key: it.key, color: it.color });
+      h.rooms = h.rooms.filter(r => r !== room); delete h.petPos[room.id];
+      const next = Object.values(neighborsOf(room)).find(Boolean) || h.rooms[0];
+      h.cur = next.id; selItem = null; save();
+      if (room.paid) refund(room.paid, `Sold room: ${room.name}`); else toast(`${room.name} removed`);
+      return true;
+    }
+    case 'it-sell': {
+      const s = sel(); if (!s) return true;
+      room.items = room.items.filter(i => i !== s); selItem = null; save();
+      refund(ITEMS[s.key].cost, `Sold ${ITEMS[s.key].name}`);
+      return true;
+    }
+    case 'inv-sell': {
+      const it = h.inv.find(i => i.id === id); if (!it) return true;
+      h.inv = h.inv.filter(i => i !== it); save();
+      refund(ITEMS[it.key]?.cost || 0, `Sold ${ITEMS[it.key]?.name || 'item'}`);
+      return true;
+    }
+    case 'friend-adopt': {
+      const s = SPECIES[id]; if (!s) return true;
+      if (!spend(FRIEND_COST, `Adopted a ${s.name.toLowerCase()}`)) return true;
+      const used = new Set([state.pet.name, ...h.friends.map(f => f.name)]);
+      const name = FRIEND_NAMES.find(n => !used.has(n)) || `Buddy ${h.friends.length + 1}`;
+      h.friends.push({ id: uid(), name, species: id, color: s.color, accent: s.accent, paid: FRIEND_COST }); save();
+      toast(`Welcome home, ${name}! 🐾`, 'earn');
+      return true;
+    }
+    case 'friend-sell': {
+      const f = h.friends.find(x => x.id === id); if (!f) return true;
+      if (!confirm(`Rehome ${f.name}? You get back ${f.paid ?? FRIEND_COST} 🪙.`)) return true;
+      h.friends = h.friends.filter(x => x !== f); FRIEND_POS.delete(f.id); save();
+      refund(f.paid ?? FRIEND_COST, `Rehomed ${f.name}`);
+      return true;
+    }
+    case 'view-house': state.home.houseView = !state.home.houseView; save(); return true;
     case 'pet-custom': petCustomizer(); return 'modal';
     case 'pet-species': {
       const s = SPECIES[id]; state.pet.species = id; state.pet.color = s.color; state.pet.accent = s.accent; save();
@@ -353,6 +524,11 @@ function handleHomeAct(act, id, el) {
 function handleHomeChange(kind, el) {
   ensureHome();
   if (kind === 'room-name') { curRoom().name = el.value.trim() || 'Room'; save(); render(); return true; }
+  if (kind === 'friend-name' || kind === 'friend-color') {
+    const f = state.home.friends.find(x => x.id === el.dataset.id); if (!f) return true;
+    if (kind === 'friend-name') f.name = el.value.trim() || f.name; else f.color = el.value;
+    save(); render(); return true;
+  }
   if (kind === 'wander') { state.pet.wander = el.checked; save(); return true; }
   if (kind === 'pet-name') { state.pet.name = el.value.trim() || 'Mochi'; save(); renderTopbar(); return true; }
   if (kind === 'pet-color') { state.pet.color = el.value; save(); petCustomizer(); return true; }

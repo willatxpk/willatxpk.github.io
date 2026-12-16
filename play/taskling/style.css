@@ -676,3 +676,25 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
    (left/right drags still turn it, and touching furniture or the pet still picks them up) */
 .dio-room.mini, .dio-room[data-gl].mini { touch-action: auto; }
 .dio-room.interactive { touch-action: pan-y; }
+
+/* ---------- house plan, friends, selling ---------- */
+.house-plan { display: grid; gap: 6px; margin: 10px 0 6px; justify-content: center; }
+.hp-room { position: relative; border: 2px solid var(--line); border-radius: 8px; background: var(--floor); cursor: pointer; padding: 0; overflow: visible; min-width: 0; }
+.hp-room span { position: absolute; inset: auto 3px 3px 3px; background: color-mix(in srgb, var(--panel) 85%, transparent); border-radius: 5px; font-size: .68rem; font-weight: 700; line-height: 1.2; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.hp-room.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.hp-room[disabled] { cursor: default; opacity: .85; }
+.hp-door { position: absolute; background: #b98353; border-radius: 2px; z-index: 2; pointer-events: none; }
+.hp-door.right { right: -7px; top: 50%; width: 8px; height: 16px; transform: translateY(-50%); }
+.hp-door.front { bottom: -7px; left: 50%; height: 8px; width: 16px; transform: translateX(-50%); }
+.hp-spot { border: 2px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.hp-spot:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.friend-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.friend { display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; }
+.friend-pic { width: 46px; height: 44px; flex: none; }
+.friend-pic svg { width: 100%; height: 100%; }
+.friend-admin { display: flex; flex-direction: column; gap: 8px; }
+.friend-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--panel); }
+.inv-wrap { display: inline-flex; align-items: center; gap: 2px; margin: 2px 4px 2px 0; }
+.inv-sell { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; font-size: .72rem; padding: 3px 7px; cursor: pointer; color: var(--muted); }
+.inv-sell:hover { color: var(--ink); border-color: var(--accent); }
+.view-ctl button.on { background: var(--accent); color: #fff; }
