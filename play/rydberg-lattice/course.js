@@ -2081,11 +2081,25 @@ KINDS.scars=(C,Rt,lv)=>{
       const Ph=plotSVG({h:240,w:320,xr:[0,1],yr:[0,1],xlabel:'even-site Rydberg density',ylabel:'odd-site density',series:[{xs:s.cmp.g.ne,ys:s.cmp.g.no,color:COL.Z,width:1.2},{xs:s.cmp.z.ne,ys:s.cmp.z.no,color:COL.gold,width:1.8}]});
       body.appendChild(E.svg); const row=H('div',{cls:'simrow'}); row.appendChild(Ph.svg); body.appendChild(row);
       const q=miniQ(card,s,'orbit','What do the plots show?',['Both states entangle equally fast','|Z₂⟩ entanglement grows slowly and oscillates as it swings between the two sublattices along a near-periodic orbit; |00…0⟩ entangles quickly and its trajectory wanders','Neither state becomes entangled','|00…0⟩ follows the periodic orbit'],1,'Low, oscillating entanglement is why a low-bond-dimension MPS captures the scar. Bluvstein et al. (2022) measured exactly this non-monotonic entanglement in the lab.');
-      if(q) s.stage=3;
+      if(q && s.stage<3) s.stage=3;
+    }
+  }
+  if(s.stage>=3){
+    card.appendChild(H('h3',{},'Part 4: an exact scar (Lin & Motrunich 2019)'));
+    card.appendChild(H('div',{cls:'small'},'Lin and Motrunich (Caltech) found eigenstates of this non-integrable chain that you can write down exactly, as a matrix-product state with bond dimension only 2–3. They sit at E = 0, the middle of the spectrum ("infinite temperature"), where the eigenstate thermalization hypothesis says every state should look thermal. Build one and test it.'));
+    if(!s.lm){ const b=H('div',{cls:'acts'}); b.appendChild(btn('Build the exact MPS state',()=>{ s.lm=linMotrunich(); rerender(); },'pri')); card.appendChild(b); }
+    else {
+      const lm=s.lm, thermal=s.cmp?s.cmp.g.S2[s.cmp.g.S2.length-1]:1.9;
+      const bars=lm.cutS2.map((v,i)=>({x0:i+0.15,x1:i+0.85,y:v,color:i%2?COL.Z:COL.gold}));
+      const Pb=plotSVG({h:200,xr:[0,12],yr:[0,Math.max(2.3,thermal*1.1)],xlabel:'where the half-ring cut starts (site j)',ylabel:'Rényi-2 entropy',bars,xticks:[0,2,4,6,8,10,12],hlines:[{y:thermal,color:COL.bad,label:'thermal (quench from |00…0⟩)'}]});
+      body.appendChild(Pb.svg);
+      body.appendChild(H('div',{cls:'kv'},`<span>‖H|ψ⟩‖ = <b>${lm.energy.toExponential(1)}</b> (an exact E = 0 eigenstate)</span><span>entropy alternates: <b>${lm.cutS2[0].toFixed(2)}</b> / <b>${lm.cutS2[1].toFixed(2)}</b> (bond dimension 2 vs 3: bounds 2 ln 2 = ${(2*Math.LN2).toFixed(2)}, 2 ln 3 = ${(2*Math.log(3)).toFixed(2)})</span><span>thermal value ≈ <b>${thermal.toFixed(2)}</b></span>`));
+      const q4=miniQ(card,s,'lm','What makes this state a "scar"?',['It has the highest energy','It is an exact eigenstate in the middle of the spectrum, yet has tiny (area-law) entanglement and a period-2 bond pattern, so it violates the strong eigenstate thermalization hypothesis','It is the ground state','It is a product state'],1,'Thermal states at E = 0 would carry near-maximal entanglement and be translation-invariant. Lin & Motrunich also built nearby scar states as quasiparticles on top of these exact ones, which explains the experiment\'s oscillations.');
+      if(q4 && s.stage<4) s.stage=4;
     }
   }
   msgBox(card,s.msg);
-  if(s.stage>=3) doneBox(card,lv,'Scars engineered and explained.');
+  if(s.stage>=4) doneBox(card,lv,'Scars engineered and explained.');
 };
 
 /* ---------- How long is long-range? (Defenu et al., RMP 2023) ---------- */
@@ -2301,6 +2315,189 @@ KINDS.dressing=(C,Rt,lv)=>{
 };
 
 /* ================================================================
+   Batch 5: Lin & Motrunich 2019 exact scar (scars Part 4) and the Qualtran resource-estimation track
+   ================================================================ */
+
+/* ---------- Exact E = 0 scar state of the PXP ring (Lin & Motrunich, PRL 122, 173401, 2019) ---------- */
+// Bond-dimension-2/3 MPS: B (2×3) on even sites, C (3×2) on odd sites; amplitude = Tr(B C B C …).
+function linMotrunich(){
+  const sys=scarSys(), n=sys.n, K=sys.K, r2=Math.SQRT2;
+  const B={0:[[1,0,0],[0,1,0]], 1:[[0,0,0],[r2,0,r2]]}, Cm={0:[[0,-1],[1,0],[0,0]], 1:[[r2,0],[0,0],[-r2,0]]};
+  const mul=(A,M)=>A.map(row=>M[0].map((_,j)=>row.reduce((s,v,k)=>s+v*M[k][j],0)));
+  const psi=new Float64Array(K);
+  for(let k=0;k<K;k++){ let M=null; for(let i=0;i<n;i++){ const b=(sys.basis[k]>>i)&1, T=i%2===0?B[b]:Cm[b]; M=M?mul(M,T):T; } let tr=0; for(let i=0;i<M.length;i++) tr+=M[i][i]; psi[k]=tr; }
+  let nrm=0; for(const v of psi) nrm+=v*v; nrm=Math.sqrt(nrm); for(let k=0;k<K;k++) psi[k]/=nrm;
+  let hn=0; for(let k=0;k<K;k++){ let s=0; for(const k2 of sys.nbrs[k]) s+=psi[k2]; hn+=s*s; }
+  // Rényi-2 entropy of sites 0–5 (two cuts on the ring)
+  const rho=new Float64Array(64*64), groups=new Map();
+  for(let k=0;k<K;k++){ const r=sys.basis[k]>>6; if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(k); }
+  for(const ks of groups.values()) for(const a of ks) for(const b of ks) rho[(sys.basis[a]&63)*64+(sys.basis[b]&63)]+=psi[a]*psi[b];
+  let pur=0; for(const v of rho) pur+=v*v;
+  // Rényi-2 entropy for each half-ring cut starting at site j (sites j … j+5 vs the rest)
+  const cutS2=Array.from({length:n},(_,j)=>{ const rot=m=>((m>>j)|(m<<(n-j)))&((1<<n)-1); const r2=new Float64Array(64*64), gr=new Map();
+    for(let k=0;k<K;k++){ const r=rot(sys.basis[k])>>6; if(!gr.has(r)) gr.set(r,[]); gr.get(r).push(k); }
+    for(const ks of gr.values()) for(const a of ks) for(const b of ks) r2[(rot(sys.basis[a])&63)*64+(rot(sys.basis[b])&63)]+=psi[a]*psi[b];
+    let q=0; for(const v of r2) q+=v*v; return -Math.log(q); });
+  return {psi, energy:Math.sqrt(hn), S2:-Math.log(pur), cutS2};
+}
+
+/* ================================================================
+   Qualtran track: a JavaScript port of Qualtran 0.7's Gidney–Fowler cost model
+   (QECScheme, CCZ2TFactory, SimpleDataBlock, MultiFactory, PhysicalCostModel, grid search),
+   checked against Qualtran's own output.
+   Portions translated from Qualtran (https://github.com/quantumlib/Qualtran), Copyright 2024 Google LLC,
+   licensed under the Apache License, Version 2.0 (see qualtran/QUALTRAN-LICENSE.txt).
+   Modified: rewritten in JavaScript; QT_FIF and QT_COUNTS are values computed by running Qualtran 0.7.
+   ================================================================ */
+const QT={A:0.1, pth:0.01};
+const qtPL=(d,p)=>QT.A*Math.pow(p/QT.pth,(d+1)/2);                                   // QECScheme.logical_error_rate
+function ccz2t(l1,l2){
+  return {l1,l2, qubits:6*(4*8*2*l1*l1)+4*8*2*l2*l2,                                    // CCZ2TFactory.n_physical_qubits
+    l2err(p){ const L=d=>qtPL(d,p), l0=p+100*L(Math.floor(l1/2)), e1=1000*L(l1)+100*L(l1)+35*l0**3; return 1000*L(l2)+28*e1*e1; },
+    cycles(nccz){ return Math.ceil(nccz*5.5*Math.max(2*l1+1,l2)); } };
+}
+function qtModel({n,tof,p,cyc=1,d,l1,l2,k=1}){
+  const f=ccz2t(l1,l2), tiles=Math.ceil(1.5*n);                                        // SimpleDataBlock: 50% routing overhead
+  const cycles=Math.ceil(f.cycles(tof)/k), fq=f.qubits*k, dq=2*d*d*tiles;
+  const ferr=f.l2err(p)*tof, derr=tiles*cycles*qtPL(d,p);
+  return {qubits:fq+dq, fq, dq, cycles, hours:cyc*cycles/3.6e9, err:ferr+derr, ferr, derr};
+}
+function qtGrid({n,tof,p,budget=0.01,k=1}){                                              // get_ccz2t_costs_from_grid_search
+  let best=null;
+  for(let l1=5;l1<25;l1+=2) for(let l2=l1+2;l2<41;l2+=2) for(let d=7;d<35;d+=2){
+    const m=qtModel({n,tof,p,d,l1,l2,k}); if(m.err>budget) continue;
+    const c=m.qubits*m.hours; if(!best||c<best.c) best={...m,c,d,l1,l2};
+  }
+  return best;
+}
+const QT_FIF={"0.002":[[5,770,0.07305,36.12],[7,1498,0.02137,44.89],[9,2466,0.005566,55.75],[11,3674,0.001365,67.53],[13,5122,0.000323,79.63],[15,6810,7.462e-05,91.83],[17,8738,1.698e-05,104.07],[19,10906,3.86e-06,116.31],[21,13314,9.182e-07,128.55],[23,15962,2.662e-07,140.79],[25,18850,1.231e-07,153.03],[27,21978,9.188e-08,165.27],[29,25346,8.514e-08,177.52],[31,28954,8.369e-08,189.76]],"0.001":[[5,770,0.00963,30.94],[7,1498,0.001357,42.55],[9,2466,0.0001747,54.56],[11,3674,2.136e-05,66.67],[13,5122,2.534e-06,78.78],[15,6810,3.015e-07,90.9],[17,8738,4.339e-08,103.03],[19,10906,1.408e-08,115.15],[21,13314,1.08e-08,127.27],[23,15962,1.044e-08,139.39],[25,18850,1.04e-08,151.51],[27,21978,1.039e-08,163.63],[29,25346,1.039e-08,175.75],[31,28954,1.039e-08,187.87]],"0.0005":[[5,770,0.001212,30.23],[7,1498,8.49e-05,42.22],[9,2466,5.46e-06,54.27],[11,3674,3.349e-07,66.33],[13,5122,2.101e-08,78.39],[15,6810,2.435e-09,90.45],[17,8738,1.362e-09,102.51],[19,10906,1.301e-09,114.57],[21,13314,1.298e-09,126.63],[23,15962,1.298e-09,138.69],[25,18850,1.298e-09,150.75],[27,21978,1.298e-09,162.81],[29,25346,1.298e-09,174.87],[31,28954,1.298e-09,186.93]],"0.0001":[[5,770,9.703e-06,30.03],[7,1498,1.359e-07,42.04],[9,2466,1.757e-09,54.05],[11,3674,3.172e-11,66.07],[13,5122,1.062e-11,78.08],[15,6810,1.038e-11,90.09],[17,8738,1.037e-11,102.1],[19,10906,1.037e-11,114.11],[21,13314,1.037e-11,126.13],[23,15962,1.037e-11,138.14],[25,18850,1.037e-11,150.15],[27,21978,1.037e-11,162.16],[29,25346,1.037e-11,174.17],[31,28954,1.037e-11,186.19]]};
+// Qualtran 0.7 T-equivalent counts (QECGatesCost().total_t_count()) and ModExp Toffoli-type counts
+const QT_COUNTS={add:{8:28,32:124,64:252,256:1020,1024:4092,2048:8188}, product:{8:480,32:8064,64:32512,256:523264},
+  modexp:{1024:2.149e10,2048:1.718e11,4096:1.375e12}};
+const fmtBig=v=>v>=1e6?(v/1e6).toFixed(v>=1e8?0:2)+' M':v>=1e4?(v/1e3).toFixed(0)+' k':String(Math.round(v));
+const fmtH=h=>h<1?(h*60).toFixed(0)+' min':h<48?h.toFixed(2)+' h':(h/24).toFixed(1)+' days';
+
+/* ---------- Q1: counting what matters ---------- */
+const QC_CARDS=[
+  {kind:'bucket',q:'Which cost bucket does the **CNOT** gate fall in on a surface-code computer?',o:['Pauli (free)','Clifford (cheap)','Non-Clifford (expensive)'],a:1,why:'CNOT is Clifford: done by lattice surgery in about d cycles, no magic state needed.'},
+  {kind:'bucket',q:'…the **X** gate?',o:['Pauli (free)','Clifford (cheap)','Non-Clifford (expensive)'],a:0,why:'Paulis are tracked in classical software (the Pauli frame). They cost nothing.'},
+  {kind:'bucket',q:'…the **T** gate?',o:['Pauli (free)','Clifford (cheap)','Non-Clifford (expensive)'],a:2,why:'T needs a magic state from a factory. Without non-Clifford gates, Gottesman–Knill makes the computer classically simulable.'},
+  {kind:'bucket',q:'…Gidney\'s **logical AND** (half a Toffoli, uncomputed by measurement)?',o:['Pauli (free)','Clifford (cheap)','Non-Clifford: one CCZ to compute, zero T to uncompute'],a:2,why:'That asymmetry is why modern adders use it: n−1 ANDs for an n-bit add.'},
+  {kind:'scale',q:'Qualtran\'s `Add(QUInt(n))` T-equivalent count: 8 → 28, 32 → 124, 64 → 252, 1024 → 4092. The formula is…',o:['n²','4(n − 1)','7n','2ⁿ'],a:1,why:'n − 1 logical-AND gates at 4 T-equivalents each. Addition is linear.'},
+  {kind:'scale',q:'`Product(n, n)`: 8 → 480, 32 → 8064, 64 → 32 512. How does multiplication scale?',o:['Linearly','Quadratically (≈ 8n²)','Cubically','Exponentially'],a:1,why:'8n² − 4n: schoolbook multiplication is n shifted additions.'},
+  {kind:'scale',q:'Textbook `ModExp` for RSA (Toffoli-type count): 1024-bit 2.1×10¹⁰, 2048-bit 1.7×10¹¹, 4096-bit 1.4×10¹². Doubling the key size multiplies the cost by…',o:['2 (linear)','4 (quadratic)','8 (cubic)','16'],a:2,why:'n multiplications × n² each = n³. Optimized constructions (Gidney & Ekerå 2021) need ~100× fewer Toffolis, but the scaling idea is the same.'},
+  {kind:'opt',q:'Your circuit computes a·b + c on 2048-bit numbers: one `Product` then one `Add`. What do you optimize first?',o:['The Add','The Product (≈ 8 M Toffolis vs ≈ 4 k ANDs)','Neither: they cost the same','The Clifford gates'],a:1,why:'Qualtran\'s call graph points you straight at the dominant sub-bloq. Optimizing the Add would change the total by 0.05%.'},
+];
+KINDS.qtcosts=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({i:0, miss:0, pick:null}));
+  const done=s.i>=QC_CARDS.length;
+  const body=simShell(C,lv, done?'Complete':`Card <b>${s.i+1}/${QC_CARDS.length}</b>`);
+  const box=H('div',{cls:'quizbox'});
+  const md=t=>t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
+  if(done) box.innerHTML=`<div class="big">You can read a cost report</div><p class="small">Pipeline: your circuit → <code>QECGatesCost</code> → non-Clifford count → magic-state factories and code distance → physical qubits and hours. The next two lessons do the last two arrows.</p>`;
+  else {
+    const c=QC_CARDS[s.i];
+    if(c.kind==='scale'){ const rows=c.q.includes('Add')?QT_COUNTS.add:c.q.includes('Product')?QT_COUNTS.product:QT_COUNTS.modexp;
+      const ns=Object.keys(rows).map(Number), vs=ns.map(n=>Math.log10(rows[n]));
+      const P=plotSVG({h:200,xr:[Math.log10(ns[0])-0.1,Math.log10(ns[ns.length-1])+0.1],yr:[Math.min(...vs)-0.3,Math.max(...vs)+0.3],xlabel:'log₁₀ n (bits)',ylabel:'log₁₀ count',points:ns.map((n,i)=>({x:Math.log10(n),y:vs[i],color:COL.gold,r:5})),series:[{xs:ns.map(n=>Math.log10(n)),ys:vs,color:COL.gold,width:1.5}]});
+      box.appendChild(P.svg); box.appendChild(H('div',{cls:'small mut',style:'margin-bottom:8px'},'On a log–log plot the slope is the power: 1 linear, 2 quadratic, 3 cubic. (Numbers from Qualtran 0.7.)')); }
+    box.appendChild(H('div',{cls:'qq'},md(c.q)));
+    const o=H('div',{cls:'qopts'});
+    c.o.forEach((t,k)=>o.appendChild(btn(t,()=>{ if(s.pick===c.a) return; s.pick=k; if(k!==c.a) s.miss++; rerender(); },'qopt'+(s.pick===k?(k===c.a?' good':' badb'):''))));
+    box.appendChild(o);
+    if(s.pick!==null){ const ok=s.pick===c.a; box.appendChild(H('div',{cls:'msg '+(ok?'good':'bad')},(ok?'<b>Correct.</b> '+md(c.why):'<b>Not quite.</b> Try again.')));
+      if(ok){ const a=H('div',{cls:'acts'}); a.appendChild(btn(s.i+1<QC_CARDS.length?'Next →':'Finish',()=>{ s.i++; s.pick=null; if(s.i>=QC_CARDS.length) completeLesson(lv,s.miss===0?3:s.miss<=2?2:1); rerender(); },'pri')); box.appendChild(a); } }
+  }
+  body.appendChild(box);
+  const card=sidePanel(Rt,lv);
+  if(done) doneBox(card,lv,'Costs counted.');
+  else card.appendChild(H('div',{cls:'small mut'},'In Python: <code>get_cost_value(bloq, QECGatesCost())</code> returns these buckets for any bloq.'));
+};
+
+/* ---------- Q2: magic-state factories ---------- */
+KINDS.qtfactory=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({part:1, d:9, l1:11, l2:21, k:1, extra:0, msg:null}));
+  const body=simShell(C,lv, s.part===1?'Part 1: a 15-to-1 factory for 10⁶ T gates (p = 10⁻³)':s.part===2?'Part 2: a two-level CCZ factory for 10⁸ Toffolis':s.part===3?'Part 3: buy time with parallel factories':'Factories mastered');
+  const card=sidePanel(Rt,lv);
+  const p=1e-3;
+  if(s.part===1){
+    const rows=QT_FIF['0.001'], r=rows.find(x=>x[0]===s.d), tot=r[2]*1e6;
+    const P=plotSVG({h:240,xr:[4,32],yr:[-9,-1],xlabel:'factory code distance d (= d_X = d_Z = d_m)',ylabel:'log₁₀ error per T',yticks:[-9,-7,-5,-3,-1],
+      series:[{xs:rows.map(x=>x[0]),ys:rows.map(x=>Math.log10(x[2])),color:COL.gold}],hlines:[{y:Math.log10(35e-9),color:COL.mut,label:'35ε³ (distillation alone)'},{y:Math.log10(0.02/1e6),color:COL.ok,label:'budget: 2% over 10⁶ T'}],points:[{x:s.d,y:Math.log10(r[2]),color:'#fff',r:5}]});
+    body.appendChild(P.svg);
+    body.appendChild(H('div',{cls:'kv'},`<span>d = <b>${s.d}</b></span><span>${r[1].toLocaleString()} physical qubits</span><span>error per T <b>${r[2].toExponential(2)}</b></span><span>total factory error <b style="color:${tot<=0.02?COL.ok:COL.bad}">${fmtP(Math.min(tot,1),2)}</b></span>`));
+    card.appendChild(H('div',{cls:'small'},'15 noisy T states in, 1 better one out: ε → 35ε³ (Bravyi & Kitaev). But the factory is built from surface-code patches, so at small d their logical errors swamp the distillation. Find the <b>smallest</b> d whose total error over a million T gates stays ≤ 2%. Numbers are Qualtran\'s <code>FifteenToOne</code> model.'));
+    card.appendChild(slider('Factory distance d',5,31,2,s.d,v=>`d = ${v}`,null,v=>{s.d=v;rerender();}));
+    const a=H('div',{cls:'acts'}); a.appendChild(btn(`d = ${s.d} is the smallest`,()=>{ const ok=rows.find(x=>x[2]*1e6<=0.02)[0];
+      if(s.d===ok){ s.part=2; s.msg={t:`✓ d = ${ok}. Note the floor near 10⁻⁸ beyond d ≈ 21: past that, bigger patches buy nothing. A billion T gates would need a second level of distillation.`,c:'good'}; }
+      else { s.extra++; s.msg={t:tot>0.02?'Too much error at this distance.':'A smaller distance already meets the budget.',c:'warn'}; } rerender(); },'pri')); card.appendChild(a);
+  } else if(s.part===2){
+    const f=ccz2t(s.l1,s.l2), err=f.l2err(p)*1e8;
+    body.appendChild(H('div',{cls:'quizbox',style:'min-height:0'},`<div class="qq">CCZ2TFactory(l1 = ${s.l1}, l2 = ${s.l2})</div><div class="kv"><span>physical qubits <b>${f.qubits.toLocaleString()}</b></span><span>error per CCZ <b>${f.l2err(p).toExponential(2)}</b></span><span>factory error over 10⁸ Toffolis <b style="color:${err<0.01?COL.ok:COL.bad}">${fmtP(Math.min(err,1),2)}</b></span><span>cycles <b>${f.cycles(1e8).toExponential(2)}</b></span></div><p class="small mut">Level 1: six 15-to-1-style factories at distance l1 make T states. Level 2 combines them into CCZ states at distance l2 (Gidney & Fowler 2019).</p>`));
+    card.appendChild(H('div',{cls:'small'},'Arithmetic is Toffoli-heavy, so distill CCZ states directly. Find the factory with the <b>fewest physical qubits</b> whose total error stays below 1% for 10⁸ Toffolis. This is the notebook\'s Lesson 6 exercise 1.'));
+    card.appendChild(slider('Level-1 distance l1',5,23,2,s.l1,v=>`${v}`,null,v=>{s.l1=v; if(s.l2<v+2) s.l2=v+2; rerender();}));
+    card.appendChild(slider('Level-2 distance l2',7,39,2,s.l2,v=>`${v}`,null,v=>{s.l2=Math.max(v,s.l1+2);rerender();}));
+    const a=H('div',{cls:'acts'}); a.appendChild(btn('This is the smallest good factory',()=>{ let best=null; for(let a1=5;a1<25;a1+=2) for(let a2=a1+2;a2<41;a2+=2){ const g=ccz2t(a1,a2); if(g.l2err(p)*1e8<0.01&&(!best||g.qubits<best.qubits)) best=g; }
+      if(err<0.01 && f.qubits<=best.qubits){ s.part=3; s.msg={t:`✓ CCZ2TFactory(${best.l1}, ${best.l2}): ${best.qubits.toLocaleString()} qubits.`,c:'good'}; }
+      else { s.extra++; s.msg={t:err>=0.01?'Factory error is above 1%.':`Works, but a smaller one exists (${best.qubits.toLocaleString()} qubits).`,c:'warn'}; } rerender(); },'pri')); card.appendChild(a);
+  } else if(s.part===3){
+    const f=ccz2t(17,33), tof=2.7e9, hrs=k=>Math.ceil(f.cycles(tof)/k)/3.6e9;
+    const ks=Array.from({length:32},(_,i)=>i+1);
+    const P=plotSVG({h:240,xr:[0,33],yr:[0,Math.log10(hrs(1))+0.3],xlabel:'number of parallel CCZ2T(17,33) factories',ylabel:'log₁₀ hours of distillation',series:[{xs:ks,ys:ks.map(k=>Math.log10(hrs(k))),color:COL.gold}],hlines:[{y:1,color:COL.ok,label:'10-hour target'}],points:[{x:s.k,y:Math.log10(hrs(s.k)),color:'#fff',r:5}]});
+    body.appendChild(P.svg);
+    body.appendChild(H('div',{cls:'kv'},`<span>${s.k} factories: <b>${(f.qubits*s.k/1e6).toFixed(2)} M</b> factory qubits</span><span>distillation time <b>${fmtH(hrs(s.k))}</b></span>`));
+    card.appendChild(H('div',{cls:'small'},'An RSA-2048-sized job (2.7×10⁹ Toffolis, Gidney & Ekerå 2021 scale) waits on its factory: one magic state per ~5.5 × 35 cycles. <code>MultiFactory</code> runs k copies in parallel: k× the qubits, 1/k the time. What is the fewest factories that finish distillation in ≤ 10 hours at 1 µs cycles?'));
+    card.appendChild(slider('Factories k',1,32,1,s.k,v=>`${v}`,null,v=>{s.k=v;rerender();}));
+    const a=H('div',{cls:'acts'}); a.appendChild(btn(`k = ${s.k} is the fewest`,()=>{ const need=ks.find(k=>hrs(k)<=10);
+      if(s.k===need){ s.part=4; completeLesson(lv,3-Math.min(2,s.extra)); s.msg={t:`✓ ${need} factories: ${fmtH(hrs(need))}. Space and time trade almost perfectly. That's how Gidney & Ekerå's 8-hour estimate is possible.`,c:'good'}; }
+      else { s.extra++; s.msg={t:hrs(s.k)>10?'Still over 10 hours.':'Fewer factories also make it.',c:'warn'}; } rerender(); },'pri')); card.appendChild(a);
+  }
+  msgBox(card,s.msg);
+  if(s.part>=4) doneBox(card,lv,'Magic is expensive, and now you know how expensive.');
+};
+
+/* ---------- Q3: a full resource estimate ---------- */
+const QE_TASKS=[
+  {name:'Made-up algorithm', n:100, tof:1e8, kmax:1, goal:'Meet a 1% failure budget with the smallest qubits × hours. That is what Qualtran\'s grid search minimizes.'},
+  {name:'RSA-2048 (Gidney–Ekerå 2021-like counts)', n:6200, tof:2.7e9, kmax:32, goal:'Finish in ≤ 10 hours with ≤ 1% failure on ≤ 25 million physical qubits.'},
+];
+KINDS.qtestimate=(C,Rt,lv)=>{
+  const s=lstate(lv,()=>({t:0, d:21, l1:13, l2:23, k:1, extra:0, msg:null}));
+  const done=s.t>=QE_TASKS.length, T=QE_TASKS[Math.min(s.t,QE_TASKS.length-1)];
+  const body=simShell(C,lv, done?'Estimates complete':`Task <b>${s.t+1}/2</b>: ${T.name} · ${T.n.toLocaleString()} logical qubits, ${T.tof.toExponential(1)} Toffolis, p = 10⁻³, 1 µs cycles`);
+  const card=sidePanel(Rt,lv);
+  if(!done){
+    const m=qtModel({n:T.n,tof:T.tof,p:1e-3,d:s.d,l1:s.l1,l2:s.l2,k:s.k});
+    const w=620,h=150,svg=S('svg',{viewBox:`0 0 ${w} ${h}`,class:'plot'});
+    const tot=m.qubits, X=v=>20+v/tot*580;
+    S('rect',{x:20,y:20,width:X(m.dq)-20,height:34,fill:COL.Z,opacity:.8,rx:3},svg); S('rect',{x:X(m.dq),y:20,width:X(m.qubits)-X(m.dq),height:34,fill:COL.X,opacity:.8,rx:3},svg);
+    S('text',{x:24,y:42,fill:'#000','font-size':12},svg).textContent=`data ${fmtBig(m.dq)}`; S('text',{x:X(m.dq)+4,y:42,fill:'#000','font-size':12},svg).textContent=`factories ${fmtBig(m.fq)}`;
+    const ex=Math.max(m.err,1e-6), Y=v=>20+Math.min(v/Math.max(ex,0.012),1)*580;
+    S('rect',{x:20,y:90,width:Y(m.derr)-20,height:30,fill:COL.Z,opacity:.5,rx:3},svg); S('rect',{x:Y(m.derr),y:90,width:Math.max(0,Y(m.err)-Y(m.derr)),height:30,fill:COL.X,opacity:.5,rx:3},svg);
+    S('line',{x1:Y(0.01),x2:Y(0.01),y1:84,y2:126,stroke:COL.ok,'stroke-width':2},svg); S('text',{x:Y(0.01)+4,y:138,fill:COL.ok,'font-size':11},svg).textContent='1% budget';
+    S('text',{x:20,y:84,fill:COL.mut,'font-size':11},svg).textContent='failure probability: data errors | factory errors';
+    body.appendChild(svg);
+    body.appendChild(H('div',{cls:'kv'},`<span>physical qubits <b>${fmtBig(m.qubits)}</b></span><span>run time <b>${fmtH(m.hours)}</b></span><span>failure <b style="color:${m.err<=0.01?COL.ok:COL.bad}">${m.err>1?'> 100% (certain)':fmtP(m.err,2)}</b></span><span>qubit·hours ${(m.qubits*m.hours).toExponential(2)}</span>`));
+    card.appendChild(H('div',{cls:'small'},`${T.goal} Physical qubits = 2d² × 1.5n data tiles + factory qubits. Run time = factory cycles × 1 µs. Failure = factory errors + (data tiles × cycles × p_L(d)). This is Qualtran's <code>PhysicalCostModel</code> with <code>SimpleDataBlock</code> and <code>CCZ2TFactory</code>.`));
+    card.appendChild(slider('Data code distance d',7,41,2,s.d,v=>`${v}`,null,v=>{s.d=v;rerender();}));
+    card.appendChild(slider('Factory level-1 distance l1',5,23,2,s.l1,v=>`${v}`,null,v=>{s.l1=v; if(s.l2<v+2) s.l2=v+2; rerender();}));
+    card.appendChild(slider('Factory level-2 distance l2',7,39,2,s.l2,v=>`${v}`,null,v=>{s.l2=Math.max(v,s.l1+2);rerender();}));
+    if(T.kmax>1) card.appendChild(slider('Parallel factories k',1,T.kmax,1,s.k,v=>`${v}`,null,v=>{s.k=v;rerender();}));
+    const a=H('div',{cls:'acts'});
+    a.appendChild(btn('Submit estimate',()=>{
+      if(s.t===0){ const g=qtGrid({n:T.n,tof:T.tof,p:1e-3});
+        if(m.err<=0.01 && m.qubits*m.hours<=1.1*g.c){ s.msg={t:`✓ ${fmtBig(m.qubits)} qubits, ${fmtH(m.hours)}, failure ${fmtP(m.err,2)}. Qualtran's grid search picks d = ${g.d}, CCZ2T(${g.l1}, ${g.l2}): ${g.qubits.toLocaleString()} qubits, ${fmtH(g.hours)}.`,c:'good'}; s.t=1; s.d=25; s.l1=15; s.l2=25; s.k=1; }
+        else { s.extra++; s.msg={t:m.err>0.01?`Failure ${m.err>1?'>100%':fmtP(m.err,1)}: over budget. ${m.derr>m.ferr?'Data errors dominate: raise d.':'Factory errors dominate: raise the factory distances.'}`:`Valid, but ${((m.qubits*m.hours)/g.c).toFixed(2)}× the optimal qubit·hours. Something is over-protected.`,c:'warn'}; } }
+      else { if(m.err<=0.01&&m.hours<=10&&m.qubits<=25e6){ s.t=2; completeLesson(lv,3-Math.min(2,s.extra)); s.msg={t:`✓ ${fmtBig(m.qubits)} qubits for ${fmtH(m.hours)}. Gidney & Ekerå (2021) estimated about 20 million qubits for 8 hours; Gidney (2025) brought it under a million qubits. The gap is the algorithm (Toffoli and qubit counts), not the error-correction model.`,c:'good'}; }
+        else { s.extra++; s.msg={t:m.err>0.01?'Over the failure budget.':m.hours>10?'Too slow: add factories.':'Too many qubits: trim distances or factories.',c:'warn'}; } }
+      rerender(); },'pri'));
+    card.appendChild(a);
+  }
+  msgBox(card,s.msg);
+  if(done) doneBox(card,lv,'You produced a fault-tolerant resource estimate.');
+};
+
+/* ================================================================
    Syllabus
    ================================================================ */
 const Q = id => ({...QEC_LEVELS.find(l=>l.id===id), id:'q'+id});
@@ -2468,7 +2665,7 @@ const UNITS=[
    <p>Exact simulation of 9 atoms here (89 blockade-allowed states). Snapshots sample the quantum state at random. Goal: P(Z₂) ≥ 50% <i>after</i> Rydberg decay, which punishes slow sweeps.</p>`},
   {id:'scars', kind:'scars', title:'Quantum many-body scars',
    brief:`<p>Quench a Rydberg chain prepared in |Z₂⟩ = r g r g … and it keeps coming back. Bernien et al. (2017) saw these persistent oscillations in 51 atoms, though generic interacting systems should thermalize. Choi et al. (2019) explained them as an emergent SU(2) spin dynamics in a small subspace and showed how to make them nearly perfect.</p>
-   <p class="cite">Choi et al., PRL 122, 220603 (2019); Ho, Choi, Pichler & Lukin, PRL 122, 040603 (2019); Bernien et al. 2017; Bluvstein et al. 2022.</p>`},
+   <p class="cite">Choi et al., PRL 122, 220603 (2019); Ho, Choi, Pichler & Lukin, PRL 122, 040603 (2019); Lin & Motrunich, PRL 122, 173401 (2019); Bernien et al. 2017; Bluvstein et al. 2022.</p>`},
   {id:'mis', kind:'mis', title:'Solving MIS with atoms',
    brief:`<p>Place atoms on the vertices of a graph so that edges = pairs within the blockade radius (a <b>unit-disk graph</b>). The Rydberg ground state at large Δ is then the graph's <b>maximum independent set</b>, an NP-hard optimization problem.</p>
    <p>Ebadi et al. (2022) ran this on up to 289 atoms in 2D. They used variational, closed-loop optimization of the sweep, benchmarked against simulated annealing, and reported a superlinear quantum speed-up on the hardest graphs in the deep-circuit regime. First solve it yourself, then let the quantum sweep do it.</p>
@@ -2588,9 +2785,31 @@ const UNITS=[
   ]},
  ]},
 ];
+UNITS.push({t:'Resource estimation with Qualtran', ls:[
+  {id:'qt-costs', kind:'qtcosts', title:'Counting what matters: bloqs & T gates',
+   brief:`<p><b>Qualtran</b> (Google) writes quantum algorithms as hierarchies of <b>bloqs</b> and estimates what they cost on an error-corrected machine. Every cost estimate starts the same way: count the gates that need magic states (T, Toffoli, CCZ), because everything else is cheap on the surface code.</p>
+   <p>Sort gates into cost buckets, read Qualtran's counts for adders, multipliers and RSA modular exponentiation, and decide what to optimize.</p>`},
+  {id:'qt-factory', kind:'qtfactory', title:'Magic-state factories',
+   brief:`<p>Non-Clifford gates consume <b>magic states</b>, made noisy and then <b>distilled</b> in factories built from surface-code patches. Factories dominate the footprint of most fault-tolerant computers.</p>
+   <p>Size a 15-to-1 factory, choose the cheapest two-level CCZ factory, then trade qubits for time with parallel factories. All numbers come from Qualtran's models.</p>`},
+  {id:'qt-estimate', kind:'qtestimate', title:'A full fault-tolerant resource estimate',
+   brief:`<p>Put it together: algorithm counts + data qubits + factories + code distance → <b>physical qubits, hours and failure probability</b>. You will reproduce Qualtran's grid-search optimum, then a famous headline number: RSA-2048 on roughly 20 million qubits in about 8 hours (Gidney & Ekerå 2021).</p>
+   <p class="cite">The JavaScript here is a port of Qualtran 0.7's <code>PhysicalCostModel</code> (Gidney–Fowler model), checked against Qualtran's own output.</p>`},
+  {id:'quiz-qualtran', kind:'quiz', title:'Checkpoint & the Python notebooks', brief:`<p>Five questions, then go hands-on: the full eight-notebook Qualtran course is linked below. Run it on your own computer to write real bloqs and estimates.</p>`, qs:[
+   {q:'Why do resource estimates focus on the T / Toffoli count?',o:['Those gates are the slowest physical pulses','On the surface code, Paulis are free and Cliffords cheap, but each non-Clifford gate needs a distilled magic state, so run time ≈ count × time per magic state','They are the only gates that cause errors','Qualtran cannot count other gates'],a:1,why:'That one number drives both the factory footprint and the run time.'},
+   {q:'Qualtran\'s Gidney–Fowler model sets p_L(d) = 0.1 (p/0.01)^((d+1)/2). At p = 10⁻³, raising d by 2 suppresses logical errors by…',o:['2×','10×','100×','nothing'],a:1,why:'Λ = p_th/p = 10. Better hardware raises Λ and shrinks every distance.'},
+   {q:'Why does a 15-to-1 factory hit an error floor as its distance grows?',o:['Cosmic rays','Once the patches are good enough, the residual is the distillation protocol itself (≈ 35ε³ of the injected states). More distance buys nothing; you need another distillation level','Qubits run out','Decoders get slower'],a:1,why:'That is why big algorithms use two-level factories such as CCZ2T.'},
+   {q:'What does a MultiFactory trade?',o:['Accuracy for speed','More physical qubits for proportionally less run time, with the same factory error','Logical qubits for Toffolis','Nothing'],a:1,why:'16 factories turned a 6-day RSA run into ~9 hours in the notebook (Lesson 7.6).'},
+   {q:'Textbook modular exponentiation gives about 10¹¹ Toffolis for RSA-2048, but Gidney & Ekerå needed ~3×10⁹. Where does the difference come from?',o:['A better error-correction model','A better algorithm construction (windowing, approximate arithmetic) that cuts the logical gate count','Faster hardware','A different factory'],a:1,why:'Resource estimation separates algorithm cost from hardware cost, so you can see which one to improve.'},
+  ]},
+]});
+const NB_TITLES={'01':'01_qubits_and_gates','02':'02_building_bloqs','03':'03_repetition_code','04':'04_surface_code','05':'05_t_gates_and_costs','06':'06_magic_state_factories','07':'07_full_resource_estimate','08':'08_capstone'};
+const NB_LINKS={'q1.1':['01'],'th-circuit':['01','02'],'q1.2':['03'],'q1.3':['03'],'q2.1':['04'],'q2.6':['04'],'th-concat':['04','06'],
+  'qt-costs':['02','05'],'qt-factory':['06'],'qt-estimate':['07','08'],'quiz-qualtran':['01','02','03','04','05','06','07','08']};
 const LEVELS=[];
 UNITS.forEach((u,ui)=>u.ls.forEach((lv,li)=>{ lv.unit=ui; lv.num=`${ui+1}.${li+1}`; LEVELS.push(lv); }));
 KINDS.intro=renderIntro;
+LEVELS.forEach(lv=>{ if(NB_LINKS[lv.id]) lv.nb=NB_LINKS[lv.id]; });
 
 /* ---------- sidebar ---------- */
 function renderCourseList(L){
@@ -2620,6 +2839,15 @@ function renderCourseList(L){
 }
 
 const COURSE_REFS=`
+  <div class="card"><h2>Hands-on: the Qualtran notebooks</h2>
+  <p>The "Resource estimation with Qualtran" unit has a companion of eight Jupyter notebooks. In them you write bloqs in Python and run Google's <a href="https://github.com/quantumlib/Qualtran" target="_blank">Qualtran</a> library yourself. Lessons that match a notebook link to it under <b>Code it in Qualtran</b>.</p>
+  <p class="small">${Object.values(NB_TITLES).map(n=>`<a href="qualtran/${n}.ipynb" download>${n}.ipynb</a>`).join(' · ')}</p>
+  <p class="small"><b>License note:</b> Qualtran is © Google LLC and licensed under the <a href="qualtran/QUALTRAN-LICENSE.txt" target="_blank">Apache License 2.0</a>. The resource-estimation lessons use a JavaScript translation of parts of its surface-code cost model, plus numbers computed with it. The notebooks themselves are original to this course and only <i>use</i> the library.</p>
+  <p class="small"><b>To run them:</b> install Python 3.10 or newer, then <code>pip install qualtran notebook</code>, then <code>python -m notebook</code> in the folder holding the notebooks. Qualtran 0.7 was used to write them.</p>
+  </div>
+  <div class="card"><h2>Exact scars</h2>
+  <p class="ref">Lin & Motrunich, "Exact quantum many-body scar states in the Rydberg-blockaded atom chain," <i>PRL</i> 122, 173401 (2019).</p>
+  </div>
   <div class="card"><h2>Further papers in the course</h2>
   <p class="ref">Gorshkov, Otterbach, Fleischhauer, Pohl & Lukin, "Photon-photon interactions via Rydberg blockade," <i>PRL</i> 107, 133602 (2011). <a href="https://arxiv.org/abs/1103.3700" target="_blank">arXiv:1103.3700</a></p>
   <p class="ref">Kaufman, Lester & Regal, "Cooling a single atom in an optical tweezer to its quantum ground state," <i>PRX</i> 2, 041014 (2012).</p>

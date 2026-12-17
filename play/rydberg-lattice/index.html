@@ -161,6 +161,8 @@ table.tt td,table.tt th{text-align:center}
 .qrow{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 14px}
 .qbtn{min-width:46px}
 code{font-family:Consolas,monospace;font-size:12px;color:var(--gold)}
+.nblinks{margin-top:8px;padding:7px 9px;border:1px dashed #2f6bb3;border-radius:8px;background:#0b1730}
+.nblinks a{color:#7cc8ff}
 </style>
 </head>
 <body>
@@ -944,6 +946,7 @@ function briefCard(lv){
   det.appendChild(H('summary',{},'Briefing'));
   det.appendChild(H('div',{cls:'brief'},lv.brief));
   c.appendChild(det);
+  if(lv.nb && lv.nb.length) c.appendChild(H('div',{cls:'nblinks small'},'<b>Code it in Qualtran:</b> '+lv.nb.map(k=>`<a href="qualtran/${NB_TITLES[k]}.ipynb" download>Notebook ${+k}: ${NB_TITLES[k].slice(3).replace(/_/g,' ')}</a>`).join(' · ')+' <span class="mut">(Jupyter; setup in the Field guide)</span>'));
   return c;
 }
 function playPanel(R){

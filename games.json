@@ -301,10 +301,10 @@
                       "excludeFiles":  [
 
                                        ],
-                      "version":  3,
-                      "updated":  "2026-12-15",
-                      "hash":  "ac439b3e4200cd33bbffe74c49202c78f1646e4a863c84d9bd51dc09521591ed",
-                      "size":  123842,
+                      "version":  4,
+                      "updated":  "2026-12-16",
+                      "hash":  "3285ffa417cf9027db2d1a2579a8003e67d881b88c4621923f7b95f90cf7bc3e",
+                      "size":  352113,
                       "type":  "learning",
                       "image":  "img/art/rydberg-lattice.jpg"
                   },

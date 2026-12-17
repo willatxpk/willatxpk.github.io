@@ -11,6 +11,9 @@ Third-party material keeps its own license:
   - three.js (loaded from cdn.jsdelivr.net) - MIT License, (c) three.js authors
   - Inter, Source Serif 4, IBM Plex Mono and other Google Fonts - SIL Open Font License 1.1
   - Comments left through Giscus belong to the people who wrote them.
+  - Rydberg Lattice's resource-estimation lessons include a JavaScript translation of
+    parts of Qualtran (Copyright 2024 Google LLC) - Apache License 2.0; see
+    play/rydberg-lattice/qualtran/QUALTRAN-LICENSE.txt
 
 Caltech: these are personal projects made on my own time. They are not
 Caltech works and are not affiliated with, sponsored by, or endorsed by the
