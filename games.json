@@ -336,12 +336,12 @@
                                                "Start Taskling.bat"
                                            ],
                       "downloadNote":  "To save to a file on your PC: unzip, then double-click Start Taskling.bat (needs Python 3). The 3D room needs an internet connection the first time.",
-                      "version":  6,
-                      "hash":  "019db2e407f943a421f4318d62053406520599640735634be27c3826298f3984",
+                      "version":  7,
+                      "hash":  "6c480ac65c47d2b29f15f594b3413e4b0f1c42f36ef5182d878f72d3d1cc07ca",
                       "type":  "app",
                       "image":  "img/art/taskling.jpg",
-                      "updated":  "2026-12-15",
-                      "size":  252767
+                      "updated":  "2026-12-16",
+                      "size":  257341
                   },
                   {
                       "id":  "kerdos",

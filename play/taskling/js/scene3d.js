@@ -285,6 +285,13 @@ function buildItem(it, opts = {}) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .1, side: THREE.DoubleSide }));
     p.position.y = h / 2 - 3; p.castShadow = true; p.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .1 }); g.add(p);
   }
+  // a lamp or candle that's switched off: no glow (a candle's flame goes out)
+  if (it.off && model?.light) g.traverse(m => {
+    if (!m.isMesh || !m.material.emissive || !m.material.emissive.getHex() || !(m.material.emissiveIntensity > 0)) return;
+    if (it.key === 'candle' && m.material.emissiveIntensity >= 1) { m.visible = false; return; }
+    const col = '#' + m.material.color.getHexString();
+    m.material = mat3(m.material.emissiveIntensity >= 1 ? shade(col, -.25) : col, m.material.transparent ? { op: m.material.opacity } : {});
+  });
   // an invisible box around the whole thing so thin parts (lamp arms, plant leaves) are easy to grab
   const bb = new THREE.Box3().setFromObject(g);
   if (!bb.isEmpty()) {
@@ -551,6 +558,50 @@ function t3SyncFriends() {
   }
 }
 function t3FriendBoing(id) { const o = T3.friends?.get(id); if (o) o.boingAt = performance.now(); }
+// a soft outline around whatever you'd pick up if you pressed now
+function t3Hover(id) {
+  if (!T3.scene || (T3.hoverId || null) === (id || null)) return;
+  if (T3.hoverBox) { T3.scene.remove(T3.hoverBox); T3.hoverBox = null; }
+  T3.hoverId = id || null;
+  const g = id && T3.items.children.find(o => o.userData.pick.id === id);
+  if (g) { T3.hoverBox = new THREE.BoxHelper(g, 0xc4b5fd); T3.scene.add(T3.hoverBox); }
+  T3.dirty = true;
+}
+// while you carry furniture: a patch on the floor (or table top) showing where it will land.
+// Green when it fits, orange when it overlaps something. Pass null to hide it.
+function t3DropMark(it, x, y, z, ok) {
+  if (!T3.scene) return;
+  if (!T3.dropMark) {
+    T3.dropMark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .35, depthWrite: false }));
+    T3.dropMark.rotation.x = -Math.PI / 2; T3.dropMark.renderOrder = 2; T3.world.add(T3.dropMark);
+  }
+  const m = T3.dropMark;
+  if (!it) { m.visible = false; return; }
+  const def = ITEMS[it.key];
+  if (def.place === 'rug') { const d = depthOf(it); m.scale.set(it.rot % 2 ? d : def.w, it.rot % 2 ? def.w : d, 1); m.position.set(x, 1, z); }
+  else { const f = footprint({ ...it, x, z }); m.scale.set(f.hx * 2, f.hz * 2, 1); m.position.set(x, y + 1, f.cz); }
+  m.material.color.set(ok ? 0x22c55e : 0xf59e0b); m.visible = true;
+}
+// the book the pet carries around or reads: closed in its mouth, or open on the floor in front of it
+function t3Book() {
+  if (T3.book) return T3.book;
+  // like the pet's picture, the book is drawn a little nearer the camera than it really is, so the pet never hides it
+  const nudge = m => { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 nearMv = mvPosition; nearMv.z += 40.0; vec4 nearClip = projectionMatrix * nearMv; gl_Position.z = nearClip.z / nearClip.w * gl_Position.w;`); }; return m; };
+  const b = new THREE.Group(), cover = nudge(new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: .7 })), page = nudge(new THREE.MeshStandardMaterial({ color: '#fdfaf0', roughness: .9 }));
+  const closed = new THREE.Group();
+  closed.add(new THREE.Mesh(new THREE.BoxGeometry(12, 3, 16), cover));
+  const pg = new THREE.Mesh(new THREE.BoxGeometry(11, 2.2, 15.4), page); pg.position.x = .7; closed.add(pg);
+  const open = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const half = new THREE.Group(); half.rotation.z = s * .16; // pages tilt up away from the spine
+    const c = new THREE.Mesh(new THREE.BoxGeometry(12, .8, 16), cover); c.position.x = s * 6; half.add(c);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(11, 1, 15), page); p.position.set(s * 6, .8, 0); half.add(p);
+    open.add(half);
+  }
+  b.add(closed, open); b.userData = { closed, open }; b.visible = false;
+  T3.world.add(b); T3.book = b; return b;
+}
 function t3Lighting() {
   const tod = timeOfDay();
   T3.hemi.intensity = tod === 'night' ? .38 : tod === 'dusk' ? .6 : .75;
@@ -566,18 +617,18 @@ function t3Rebuild(room) {
     if (!ITEMS[it.key]) continue;
     const g = buildItem(it, { noSun: it.key === 'window' && it.id !== firstWindow }); T3.items.add(g);
     const L = MODELS[it.key]?.light;
-    if (L && night && T3.lights.length < 4) { const pl = new THREE.PointLight(0xffd28a, .8, 260, 2); const v = new THREE.Vector3(...L); g.updateMatrix(); v.applyMatrix4(g.matrix); pl.position.copy(v); T3.world.add(pl); T3.lights.push(pl); }
+    if (L && !it.off && T3.lights.length < 4) { const pl = new THREE.PointLight(0xffd28a, night ? .8 : .35, 260, 2); const v = new THREE.Vector3(...L); g.updateMatrix(); v.applyMatrix4(g.matrix); pl.position.copy(v); T3.world.add(pl); T3.lights.push(pl); }
   }
-  T3.selBox && T3.scene.remove(T3.selBox); T3.selBox = null;
+  T3.selBox && T3.scene.remove(T3.selBox); T3.selBox = null; t3Hover(null);
   const sg = T3.items.children.find(g => g.userData.pick.id === selItem);
   if (sg && T3.interactive) { T3.selBox = new THREE.BoxHelper(sg, 0x8b5cf6); T3.scene.add(T3.selBox); }
   t3Lighting();
 }
 function t3PetLook() {
-  const sig = JSON.stringify([petLook(), stageIndex(), petMood()]);
+  const sig = JSON.stringify([petLook(), stageIndex(), petMood(), T3.petPose || '']);
   if (sig === T3.petSig) return;
   T3.petSig = sig;
-  const svg = petSVG(), tex = svgTexture(svg, 'pet|' + sig, 480, 448);
+  const svg = petSVG(T3.petPose === 'curl' ? { mood: 'sleepy' } : {}), tex = svgTexture(svg, 'pet|' + sig, 480, 448);
   T3.petSprite.material.map = tex; T3.petSprite.material.needsUpdate = true;
 }
 
@@ -639,7 +690,23 @@ function t3Loop(now) {
   const bt = (now - T3.boingAt) / 500, boing = bt < 1 ? Math.sin(bt * Math.PI * 2) * .12 * (1 - bt) : 0;
   const bob = 1 + Math.sin(now / 380) * .012;
   sp.center.set(.5, 1 - pb.base); sp.position.set(p.x, p.y, p.z);
-  sp.scale.set(pb.w * (pp.flip ? -1 : 1) * (1 + boing), pb.h * bob * (1 - boing), 1);
+  const curl = T3.petPose === 'curl' && !T3.petManual; // curled up asleep: low and round
+  sp.scale.set(pb.w * (pp.flip ? -1 : 1) * (1 + boing) * (curl ? 1.12 : 1), pb.h * (curl ? .7 + Math.sin(now / 900) * .015 : bob) * (1 - boing), 1);
+  // the book: in its mouth while it carries it, open on the floor (facing you) while it reads
+  if (T3.petProp || T3.book) {
+    const bk = t3Book(), prop = T3.petManual ? null : T3.petProp;
+    bk.visible = !!prop;
+    if (prop) {
+      const [cx, , cz] = CAM.C, wx = T3.world.position.x, wz = T3.world.position.z;
+      let dx = cx - wx - p.x, dz = cz - wz - p.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const open = prop === 'open';
+      bk.userData.open.visible = open; bk.userData.closed.visible = !open;
+      bk.rotation.set(open ? 0 : .3, Math.atan2(dx, dz) + (open ? 0 : Math.PI / 2), 0);
+      // the pet's picture is drawn ~30 cm in front of its feet, so the book is nudged nearer too (see t3Book); sized to the pet
+      const k = clamp(pb.h / 75, .8, 2.4); bk.scale.setScalar(k);
+      bk.position.set(p.x + dx * 22 + (open ? 0 : (pp.flip ? -1 : 1) * pb.w * .12), p.y + (open ? 1.5 : pb.h * .22), p.z + dz * 22);
+    }
+  }
   sp.material.rotation = T3.petSpin || 0;
   const floorY = Math.min(p.y, pp.y || 0), air = p.y - floorY, shs = pb.w * .3 * Math.max(.35, 1 - air / 300);
   T3.petShadow.position.set(p.x, floorY + .7, p.z); T3.petShadow.scale.set(shs, shs * .55, 1); T3.petShadow.material.opacity = .22 * Math.max(.3, 1 - air / 300);
@@ -710,14 +777,16 @@ function t3Pick(cx, cy) {
 // a handle that moves a 3D thing while you drag or throw it
 function t3Handle(pick) {
   if (pick.isPet) return {
-    draw(x, y, z) { T3.petManual = true; T3.petCur = { x, y, z }; T3.petPath = null; },
+    draw(x, y, z) { T3.petManual = true; T3.petCur = { x, y, z }; T3.petPath = null; if (T3.petPose || T3.petProp) { T3.petPose = T3.petProp = null; t3PetLook(); } },
     spin(deg) { T3.petSpin = deg * Math.PI / 180; },
     boing() { T3.boingAt = performance.now(); },
     end() { T3.petManual = false; T3.petSpin = 0; },
   };
   const g = T3.items.children.find(o => o.userData.pick.id === pick.id), it = curRoom().items.find(i => i.id === pick.id);
   return {
-    draw(x, y, z, held, side) { if (g) placeGroup(g, side ? { ...it, wall: side } : it, x, y, z); if (T3.selBox) T3.selBox.update(); },
+    // while held, floor and table things float a little above where they'll land
+    draw(x, y, z, held, side) { if (g) placeGroup(g, side ? { ...it, wall: side } : it, x, y + (held && ITEMS[it.key].place !== 'wall' ? 4 : 0), z); if (T3.selBox) T3.selBox.update(); if (T3.hoverBox) T3.hoverBox.update(); },
+    turn() { if (g) g.rotation.y = (it.rot || 0) * Math.PI / 2; },
     spin(deg) { if (g) { g.rotation.z = -deg * Math.PI / 180; g.rotation.x = deg * Math.PI / 360; } },
     boing() {},
     end() { if (g) { g.rotation.z = 0; g.rotation.x = 0; } },

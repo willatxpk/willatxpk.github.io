@@ -266,12 +266,13 @@ function renderHabitat() {
         <div class="room-bar">
           ${sel ? `<b>${esc(selDef.name)}</b><span class="muted small">${selDef.w}×${selDef.h} cm</span>
             ${typeof GL_OK !== 'undefined' && GL_OK && !['wall'].includes(selDef.place) ? '<button class="icon-btn" data-act="it-rot" title="Turn 90°">⟳</button>' : ''}
+            ${typeof MODELS !== 'undefined' && MODELS[sel.key]?.light ? `<button class="icon-btn" data-act="it-light" title="${sel.off ? 'Switch on' : 'Switch off'}">${sel.off ? '🌑' : '💡'}</button>` : ''}
             <button class="icon-btn" data-act="it-flip" title="Flip">↔</button>
             <button class="icon-btn" data-act="it-fwd" title="Bring forward">⬆</button>
             <button class="icon-btn" data-act="it-back" title="Send back">⬇</button>
             <span class="swatches">${ITEM_COLORS.map(c => `<button class="sw" style="background:${c}" data-act="it-color" data-id="${c}" title="Recolor"></button>`).join('')}<button class="sw reset" data-act="it-color" data-id="" title="Original color">↺</button></span>
             <button class="btn sm" data-act="it-store">📦 Put away</button><button class="btn sm" data-act="it-sell" title="Sell it back for the full price">💰 Sell +${selDef.cost}</button><button class="icon-btn" data-act="it-desel" title="Done">✓</button>`
-          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere (drop ${esc(p.name)} on the bed or sofa and it stays there), or flick to throw. Click an item to turn, flip, recolor, put away or sell it; picking up something knocked over stands it back up. Click a doorway to walk into the next room.</span>`}
+          : `<span class="muted small">Drag furniture and ${esc(p.name)} anywhere; the green patch shows where it lands (orange = overlapping). While carrying, press R, scroll or right-click to turn it. Things on a table move with the table. Flick hard to throw. Click an item for more (or use keys: R turn, F flip, arrows nudge, Delete put away). Drag empty floor to turn the room; click a doorway to walk through.</span>`}
         </div>
         ${roomHTML(room, { interactive: true, sel: selItem })}
         <div class="room-custom">
@@ -410,6 +411,7 @@ function handleHomeAct(act, id, el) {
   switch (act) {
     case 'room-go': if (typeof goToRoom === 'function') { goToRoom(id); return 'modal'; } h.cur = id; selItem = null; save(); return true;
     case 'shop-tab': shopTab = id; if (view !== 'shop') setView('shop'); return true;
+    case 'it-light': { const s = sel(); if (s) { if (s.off) delete s.off; else s.off = true; save(); } return true; }
     case 'it-flip': { const s = sel(); if (s) { s.flip = !s.flip; save(); } return true; }
     case 'it-rot': { const s = sel(); if (s) { s.rot = ((s.rot || 0) + 1) % 4; save(); } return true; }
     case 'it-fwd': { const s = sel(); if (s) { s.zb = Math.min(3, (s.zb || 0) + 1); save(); } return true; }

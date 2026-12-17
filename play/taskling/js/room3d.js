@@ -230,8 +230,16 @@ function bindHabitat() {
     const hit = gl ? t3Pick(t.clientX, t.clientY) : document.elementFromPoint(t.clientX, t.clientY)?.closest('.it, .r-pet');
     if (hit) e.preventDefault();
   }, { passive: false });
-  // show a grab hand over things you can pick up
-  if (gl) roomEl.addEventListener('pointermove', e => { if (e.buttons) return; const p = t3Pick(e.clientX, e.clientY); roomEl.style.cursor = !p ? '' : p.room || p.friend ? 'pointer' : 'grab'; });
+  // show a grab hand over things you can pick up, and outline the piece you'd grab
+  if (gl) {
+    roomEl.addEventListener('pointermove', e => {
+      if (e.buttons) return;
+      const p = t3Pick(e.clientX, e.clientY);
+      roomEl.style.cursor = !p ? '' : p.room || p.friend ? 'pointer' : 'grab';
+      t3Hover(p && p.id && p.id !== selItem ? p.id : null);
+    });
+    roomEl.addEventListener('pointerleave', () => t3Hover(null));
+  }
   roomEl.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     let pick = gl ? t3Pick(e.clientX, e.clientY) : null, el = null;
@@ -241,6 +249,7 @@ function bindHabitat() {
     if (!pick && !gl) { el = e.target.closest('.it, .r-pet'); if (el) pick = el.hasAttribute('data-pet') ? { isPet: true } : { id: el.dataset.item }; }
     if (!pick) { if (gl) return orbitDrag(e); if (selItem) { selItem = null; render(); } return; }
     e.preventDefault();
+    if (gl) t3Hover(null);
     const isPet = !!pick.isPet, rm = curRoom();
     const it = isPet ? null : rm.items.find(i => i.id === pick.id); if (!isPet && !it) return;
     const def = it && ITEMS[it.key], place = isPet ? 'pet' : def.place;
@@ -250,18 +259,41 @@ function bindHabitat() {
     const h = gl ? t3Handle(pick) : domHandle(el, it);
     const pos = caught ? { ...fs.at } : isPet ? { x: (gl && T3.petCur ? T3.petCur.x : pp.x), y: (gl && T3.petCur ? T3.petCur.y : pp.y || 0), z: (gl && T3.petCur ? T3.petCur.z : pp.z) } : { x: it.x, y: def.place === 'wall' ? it.wy || 0 : it.lift || 0, z: it.z };
     const pb = isPet ? petBox() : null;
-    const fp = isPet ? null : footprint(it);
-    const hw = isPet ? pb.w * .28 : place === 'wall' ? def.w / 2 : fp.hx - 2;
-    // keep things inside the four walls (z is the front edge for furniture)
-    const zMin = isPet ? 18 : place === 'floor' ? fp.hz * 2 + 2 : 8;
-    const zMax = isPet ? D3 - 18 : place === 'floor' ? D3 - 2 : D3 - 8;
+    // how far from the walls it has to stay (z is the front edge for furniture); worked out again when you turn it
+    let fp, hw, zMin, zMax;
+    const limits = () => {
+      fp = isPet ? null : footprint(it);
+      hw = isPet ? pb.w * .28 : place === 'wall' ? def.w / 2 : fp.hx - 2;
+      zMin = isPet ? 18 : place === 'floor' ? fp.hz * 2 + 2 : 8;
+      zMax = isPet ? D3 - 18 : place === 'floor' ? D3 - 2 : D3 - 8;
+    };
+    limits();
     let wallSide = it && it.wall || 'back';
-    const throwable = isPet || ['floor', 'rug', 'surface'].includes(def.place);
+    // small things sitting on a table ride along when you move the table
+    const riders = gl && place === 'floor' && TOPS[it.key] ? rm.items.filter(s => s !== it && ITEMS[s.key]?.place === 'surface' && s.lift > 0 && tableUnder(rm, s) === it).map(s => ({ s, dx: s.x - it.x, dz: s.z - it.z, h: t3Handle({ id: s.id }) })) : [];
+    // a quick flick throws it; furniture needs a hard flick, so an ordinary drag never sends the sofa flying
+    const throwable = isPet || (['floor', 'rug', 'surface'].includes(def.place) && !riders.length);
+    const throwSpeed = isPet ? 150 : place === 'surface' ? 320 : 900;
     const wp = place === 'wall' ? WALL_DEF[(gl && it.wall) || 'back'].at(pos.x) : null;
     const s0 = toStage(e.clientX, e.clientY), b0 = wp ? proj(wp[0], pos.y, wp[1]) : proj(pos.x, pos.y, pos.z);
     const off = [s0[0] - b0.u, s0[1] - b0.v];
-    let moved = false, cur = { ...pos };
+    let moved = false, turned = false, cur = { ...pos };
     const samples = [];
+    // would it overlap other furniture if it landed here?
+    const fits = p => {
+      if (place !== 'floor') return true;
+      const a = footprint({ ...it, x: p.x, z: p.z });
+      return !rm.items.some(s => {
+        if (s === it || ITEMS[s.key]?.place !== 'floor') return false;
+        const b = footprint(s);
+        return Math.abs(p.x - s.x) < a.hx + b.hx - 3 && Math.abs(a.cz - b.cz) < a.hz + b.hz - 3;
+      });
+    };
+    const show = (p, held) => {
+      h.draw(p.x, p.y, p.z, held, wallSide);
+      for (const r of riders) r.h.draw(p.x + r.dx, r.s.lift + p.y, p.z + r.dz, held);
+      if (gl && !isPet && held && place !== 'wall' && place !== 'ceiling') t3DropMark(it, p.x, place === 'surface' && p.y > 2 ? supportAt(rm, p.x, p.z, it) : 0, p.z, fits(p));
+    };
     roomEl.setPointerCapture(e.pointerId);
     roomEl.classList.add('dragging'); if (el) { el.classList.add('dragging-it'); el.style.transition = 'none'; el.style.rotate = ''; }
     const move = ev => {
@@ -298,13 +330,26 @@ function bindHabitat() {
         if (!q || outside) { const t = hitFacing(ray, cur); if (!t) return; q = t; y = Math.max(0, t.y); }
         p = { x: clamp(q.x, hw, W3 - hw), y: clamp(y, 0, H3), z: clamp(q.z, zMin, zMax) };
       }
-      cur = p; h.draw(p.x, p.y, p.z, true, wallSide);
+      cur = p; show(p, true);
       samples.push({ t: performance.now(), ...p });
       while (samples.length > 2 && samples[0].t < samples[samples.length - 1].t - 90) samples.shift();
     };
+    // turn it a quarter while you carry it: R (Shift+R the other way), the mouse wheel, or a right-click
+    const canTurn = gl && !isPet && place !== 'wall';
+    const turnHeld = dir => {
+      it.rot = (((it.rot || 0) + dir) % 4 + 4) % 4; turned = true; h.turn && h.turn();
+      limits(); cur = { ...cur, x: clamp(cur.x, hw, W3 - hw), z: place === 'ceiling' ? cur.z : clamp(cur.z, zMin, zMax) };
+      riders.forEach(r => { [r.dx, r.dz] = dir > 0 ? [r.dz, -r.dx] : [-r.dz, r.dx]; });
+      show(cur, true);
+    };
+    const onKey = ev => { if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); turnHeld(ev.shiftKey ? -1 : 1); } };
+    const onWheel = ev => { ev.preventDefault(); turnHeld(ev.deltaY > 0 ? 1 : -1); };
+    const onMenu = ev => { ev.preventDefault(); turnHeld(1); };
     const up = () => {
       roomEl.removeEventListener('pointermove', move); roomEl.removeEventListener('pointerup', up); roomEl.removeEventListener('pointercancel', up);
+      document.removeEventListener('keydown', onKey); roomEl.removeEventListener('wheel', onWheel); roomEl.removeEventListener('contextmenu', onMenu);
       roomEl.classList.remove('dragging'); if (el) el.classList.remove('dragging-it');
+      if (gl) t3DropMark(null);
       let v = [0, 0, 0];
       if (samples.length > 1 && performance.now() - samples[samples.length - 1].t < 70) {
         const a = samples[0], b = samples[samples.length - 1], dt = Math.max(16, b.t - a.t) / 1000;
@@ -314,8 +359,8 @@ function bindHabitat() {
       const speed = Math.hypot(...v);
       const base = place === 'surface' ? supportAt(rm, cur.x, cur.z, it) : 0;
       const inAir = cur.y > base + 2;
-      if (moved && throwable && (speed > 150 || inAir)) {
-        if (cur.y < 2 && speed > 150) v[1] = Math.min(650, speed * .38); // flicked along the floor → toss it in an arc
+      if (moved && throwable && (speed > throwSpeed || inAir)) {
+        if (cur.y < 2 && speed > throwSpeed) v[1] = Math.min(650, speed * .38); // flicked along the floor → toss it in an arc
         return fling3D({ h, fs, it, rm, isPet, x: cur.x, y: cur.y, z: cur.z, v, hw, zMin, zMax, height: isPet ? pb.h * pb.base : def.h, pp });
       }
       h.end();
@@ -334,12 +379,42 @@ function bindHabitat() {
         it.x = Math.round(cur.x);
         if (place === 'wall') { it.wy = Math.round(cur.y); it.wall = wallSide; }
         else { it.z = Math.round(cur.z); if (place === 'surface') it.lift = base; }
+        for (const r of riders) { r.s.x = Math.round(it.x + r.dx); r.s.z = Math.round(it.z + r.dz); }
         save(); selItem = it.id; render();
-      } else { selItem = selItem === it.id ? null : it.id; render(); }
+      } else if (turned) { save(); selItem = it.id; render(); }
+      else { selItem = selItem === it.id ? null : it.id; render(); }
     };
     roomEl.addEventListener('pointermove', move); roomEl.addEventListener('pointerup', up); roomEl.addEventListener('pointercancel', up);
+    if (canTurn) { document.addEventListener('keydown', onKey); roomEl.addEventListener('wheel', onWheel, { passive: false }); roomEl.addEventListener('contextmenu', onMenu); }
   });
 }
+// with something picked: R turns it, F flips it, arrow keys nudge it (Shift = bigger steps), Delete puts it away, Esc lets go
+document.addEventListener('keydown', e => {
+  if (!selItem || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || document.querySelector('.modal') || !document.querySelector('.room.interactive') || document.querySelector('.room.dragging')) return;
+  const rm = curRoom(), it = rm.items.find(i => i.id === selItem); if (!it) return;
+  const def = ITEMS[it.key], k = e.key;
+  if (k === 'r' || k === 'R') { if (def.place !== 'wall') { it.rot = (((it.rot || 0) + (e.shiftKey ? 3 : 1)) % 4); save(); render(); } }
+  else if (k === 'f' || k === 'F') handleAct('it-flip');
+  else if (k === 'Delete' || k === 'Backspace') handleAct('it-store');
+  else if (k === 'Escape') { selItem = null; render(); }
+  else if (k.startsWith('Arrow')) {
+    // arrows move it the way you're looking: up = away from you, left = to your left
+    const n = e.shiftKey ? 20 : 5, yaw = (state.home.view || VIEW0).yaw || 0;
+    const fwd = [Math.sin(yaw), Math.cos(yaw)], right = [Math.cos(yaw), -Math.sin(yaw)];
+    const [a, b] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k] || [0, 0];
+    let dx = a * right[0] + b * fwd[0], dz = a * right[1] + b * fwd[1];
+    if (Math.abs(dx) > Math.abs(dz)) { dx = Math.sign(dx); dz = 0; } else { dz = Math.sign(dz); dx = 0; }
+    if (def.place === 'wall') { it.x += a * n; it.wy = clamp((it.wy || 0) - b * n, 0, H3 - def.h - 8); it.x = clamp(it.x, def.w / 2, WALL_DEF[it.wall || 'back'].len - def.w / 2); }
+    else {
+      const f = footprint(it);
+      it.x = clamp(it.x + dx * n, f.hx - 2, W3 - f.hx + 2);
+      it.z = clamp(it.z + dz * n, def.place === 'floor' ? f.hz * 2 + 2 : 8, def.place === 'floor' ? D3 - 2 : D3 - 8);
+      if (def.place === 'surface') { it.lift = supportAt(rm, it.x, it.z, it); delete it.tip; }
+    }
+    save(); render();
+  } else return;
+  e.preventDefault();
+});
 // position a flat-mode element for the pet (it = null) or an item at (x, y, z)
 function drawThing(el, it, x, y, z, held) {
   if (!it) {
@@ -421,6 +496,7 @@ function goToRoom(id) {
   const from = curRoom(), to = state.home.rooms.find(r => r.id === id);
   if (!to || to === from) return;
   state.home.cur = id; selItem = null; save();
+  setPose(null);
   // the pet comes along and walks in through the doorway you used
   const dx = to.gx - from.gx, dz = to.gz - from.gz;
   if (Math.abs(dx) + Math.abs(dz) === 1) state.home.petPos[id] = { x: dx ? (dx > 0 ? 60 : W3 - 60) : W3 / 2, z: dz ? (dz > 0 ? 60 : D3 - 40) : D3 / 2, flip: dx < 0 };
@@ -484,29 +560,87 @@ function knockOff(s) {
   // said once it has landed (the room redraws then)
   setTimeout(() => petSay(pick(['Oops! 😼', 'It was like that when I got here.', '*innocent face*', 'Gravity still works!', 'Hehehe.']), 3200), 1700);
 }
+// how the pet is sitting ('curl' = curled up asleep, 'read' = reading) and what it holds ('carry' = a book in
+// its mouth, 'open' = a book open in front of it)
+function setPose(pose, prop) {
+  if (typeof T3 === 'undefined') return;
+  T3.petPose = pose || null; T3.petProp = prop || null;
+  if (T3.renderer) t3PetLook();
+}
+// switch a lamp or candle on or off; the room redraws its light
+function toggleLight(s, on) {
+  const rm = curRoom(); if (!rm.items.includes(s)) return;
+  if (on) delete s.off; else s.off = true;
+  save(); if (typeof t3Sync === 'function') t3Sync();
+}
+const COMFY = ['petbed', 'bed', 'sofa', 'armchair', 'beanbag'];
+const READ_SAY = ['📖 *reading*', 'Shh, it’s the good part.', 'This one has a dog in it! 🐕', '*turns a page with a paw*', 'Hmm… I don’t know this word.'];
 // choose what the pet does next (3D view only)
 function petActivity(room, pp) {
   if ((T3.petPath && T3.petPath.length) || Date.now() < petBusyUntil || !T3.petCur) return;
   const cur = { ...T3.petCur }, mood = petMood(), max = climbMax();
   const say = lines => lines && { mode: 'act', fn: () => petSay(pick(lines), 3000) };
-  let dest = null, after = [], busy = 0;
-  if (mood === 'sleepy') { // bedtime: off to its own bed (or yours)
+  const act = fn => ({ mode: 'act', fn }), wait = ms => ({ mode: 'wait', ms });
+  let dest = null, after = [], busy = 0, trip = null;
+  // where to stand to reach something: beside it on the floor, or on the table it sits on
+  const reach = s => {
+    if (ITEMS[s.key].place === 'floor') { const f = frontOf(s, s.x + (cur.x < s.x ? -20 : 20)); return { x: Math.round(f.x), z: Math.round(f.z), y: 0 }; }
+    const t = tableUnder(room, s); if (!t || TOPS[t.key] > max) return null;
+    return spotOn(t, s.x + (s.x > t.x ? -26 : 26), s.z - depthOf(s) / 2);
+  };
+  if (mood === 'sleepy') { // bedtime: off to its own bed (or yours), where it curls up
     const bed = room.items.find(i => i.key === 'petbed') || room.items.find(i => i.key === 'bed');
-    if (!bed || pp.on === bed.id) return;
-    dest = spotOn(bed, bed.x, footprint(bed).cz); after = [say(['Bedtime… 💤', 'Goodnight! 🌙'])]; busy = 10 * 60000;
+    if (!bed) return;
+    if (pp.on === bed.id) { if (T3.petPose !== 'curl' && !(T3.petPath && T3.petPath.length)) setPose('curl'); return; }
+    dest = spotOn(bed, bed.x, footprint(bed).cz); after = [act(() => setPose('curl')), say(['Bedtime… 💤', 'Goodnight! 🌙'])]; busy = 10 * 60000;
   } else {
-    const r = Math.random();
+    const r = Math.random(), night = timeOfDay() !== 'day';
     const tops = room.items.filter(s => TOPS[s.key] && ITEMS[s.key]?.place === 'floor' && TOPS[s.key] <= max && footprint(s).hx > 20);
+    const comfy = tops.filter(s => COMFY.includes(s.key));
     const knockables = state.pet.mischief === false ? [] : room.items.filter(s => ITEMS[s.key]?.place === 'surface' && ITEMS[s.key].w <= 60 && (s.lift || 0) > 0 && s.lift <= max && !s.tip && tableUnder(room, s));
     const sights = room.items.filter(s => VISIT_SAY[s.key]);
-    if (r < .13 && knockables.length) {
+    // lamps it can reach; at night it would rather switch one on, in the day it likes clicking them off
+    const lamps = room.items.filter(s => MODELS[s.key]?.light && !s.tip && reach(s)).sort((a, b) => (night ? !!b.off - !!a.off : !!a.off - !!b.off));
+    const shelf = room.items.find(s => s.key === 'bookshelf'), fire = room.items.find(s => s.key === 'fireplace');
+    if (r < .12 && knockables.length) {
       const s = pick(knockables), t = tableUnder(room, s), side = s.x > t.x ? -1 : 1;
       dest = spotOn(t, s.x + side * 30, s.z - depthOf(s) / 2);
-      after = [{ mode: 'wait', ms: 900 }, { mode: 'act', fn: () => knockOff(s) }, { mode: 'wait', ms: 1800 }]; busy = 12000;
-    } else if (r < .45 && tops.length) {
+      after = [wait(900), act(() => knockOff(s)), wait(1800)]; busy = 12000;
+    } else if (r < .24 && lamps.length) {
+      const s = Math.random() < .7 ? lamps[0] : pick(lamps), on = !!s.off;
+      dest = reach(s);
+      after = [wait(700), act(() => { T3.boingAt = performance.now(); toggleLight(s, on); }),
+        say(on ? (s.key === 'candle' ? ['Ooh, a little fire. 🕯️'] : ['Let there be light! 💡', '*click* Much better.', 'Now I can see!']) : (s.key === 'candle' ? ['*blows it out* 🌬️', 'Pfff! Out it goes.'] : ['*click* Lights out! 🌙', 'Saving power. ⚡', 'Hehe. *click*'])), wait(1500)];
+      busy = 9000;
+    } else if (r < .36 && shelf) {
+      // pull a book off the shelf, take it somewhere comfy, read it, then put it back
+      const at = reach(shelf), seat = comfy.length ? pick(comfy) : null;
+      const spot = seat ? spotOn(seat) : (() => { const f = floorSpot(room, at, petBox()); return f ? { ...f, y: 0 } : { ...at }; })();
+      const back = { ...at };
+      trip = [...planTrip(room, cur, at),
+        wait(500), act(() => { T3.boingAt = performance.now(); setPose(null, 'carry'); petSay(pick(['Ooh, this one. 📕', 'Story time!', '*pulls a book out*']), 2500); }), wait(600),
+        ...planTrip(room, at, spot),
+        act(() => { setPose('read', 'open'); petSay(pick(READ_SAY), 3500); }), wait(9000),
+        act(() => petSay(pick(READ_SAY), 3500)), wait(9000),
+        act(() => setPose(null, 'carry')), ...planTrip(room, spot, back),
+        wait(400), act(() => { setPose(null); T3.boingAt = performance.now(); petSay(pick(['All done. Great book! 📚', 'Back on the shelf.', 'I give it four paws. 🐾']), 2800); })];
+      dest = back; busy = 40000;
+    } else if (r < .5 && (fire || comfy.length)) {
+      // curl up for a nap: by the fire, in its bed, or on the bed or sofa
+      if (fire && (night || Math.random() < .5 || !comfy.length)) {
+        const f = footprint(fire);
+        dest = { x: Math.round(clamp(fire.x + (Math.random() - .5) * f.hx, 30, W3 - 30)), z: Math.round(clamp(f.cz + f.hz + 20, 30, D3 - 18)), y: 0 };
+        after = [act(() => { setPose('curl'); petSay(pick(['Warm and toasty… 🔥', '*curls up by the fire*', 'Perfect napping spot.']), 3000); })];
+      } else {
+        const s = comfy.find(c => c.key === 'petbed') && Math.random() < .6 ? comfy.find(c => c.key === 'petbed') : pick(comfy);
+        dest = s.key === 'petbed' ? spotOn(s, s.x, footprint(s).cz) : spotOn(s);
+        after = [act(() => { setPose('curl'); petSay(pick(['*curls up* 💤', 'Just a little nap…', '*purrs*', 'Comfy… 😌']), 3000); })];
+      }
+      busy = 40000;
+    } else if (r < .66 && tops.length) {
       const s = pick(tops); dest = spotOn(s);
       after = [say(PERCH_SAY[s.key])]; busy = s.key === 'petbed' ? 45000 : s.key === 'bed' ? 25000 : 12000;
-    } else if (r < .6 && sights.length) {
+    } else if (r < .8 && sights.length) {
       const s = pick(sights), f = ITEMS[s.key].place === 'floor' ? frontOf(s, s.x) : { x: s.x, z: Math.min(D3 - 20, s.z + 30) };
       dest = { x: Math.round(clamp(f.x, 30, W3 - 30)), z: Math.round(clamp(f.z, 30, D3 - 18)), y: 0 }; after = [say(VISIT_SAY[s.key])]; busy = 9000;
     } else {
@@ -514,8 +648,10 @@ function petActivity(room, pp) {
       dest = { ...sp, y: 0 };
     }
   }
+  if (!dest) return;
+  setPose(null); // gets up from whatever it was doing
   pp.x = dest.x; pp.z = dest.z; pp.y = dest.y || 0; pp.on = dest.on || null; pp.flip = dest.x < cur.x;
-  T3.petPath = [...planTrip(room, cur, dest), ...after.filter(Boolean)];
+  T3.petPath = trip || [...planTrip(room, cur, dest), ...after.filter(Boolean)];
   if (busy) petBusyUntil = Date.now() + busy;
 }
 // a random free spot on the floor near where the pet is
