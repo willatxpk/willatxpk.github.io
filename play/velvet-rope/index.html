@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Velvet Rope</title>
+<style>
+:root{--ink:#170e20;--plum:#261534;--panel:#33204a;--line:#4b3566;--cream:#f6ead8;--dim:#b9a8c9;--coral:#ff6b5e;--gold:#f2c14e;--mint:#7fe0c3;--rose:#ff9fb8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d0813;color:var(--cream);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:disabled{cursor:default;opacity:.5}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;margin:0;letter-spacing:.01em}
+#app{max-width:470px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--ink);position:relative;overflow:hidden;box-shadow:0 0 60px #000}
+#hud{padding:8px 10px 6px;background:var(--plum);border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}
+.me{display:flex;align-items:center;gap:8px;text-align:left}
+.head{width:40px;height:40px;border-radius:50%;background:var(--panel);overflow:hidden;border:2px solid var(--gold);flex:none}
+.head svg{width:74px;height:auto;margin:-3px 0 0 -19px;display:block}
+.me b{display:block;font-size:13px;line-height:1.1}.me small{color:var(--dim);font-size:11px}
+.tier{justify-self:end;text-align:right;font-size:12px;color:var(--dim)}
+.tier b{font-family:Georgia,serif;font-style:italic;font-size:16px;color:var(--gold)}
+.cur{display:flex;gap:10px;font-weight:700;font-size:13px;justify-self:end}
+.cur .c{color:var(--mint)}.cur .g{color:var(--rose)}
+.en{grid-column:1/3;display:flex;align-items:center;gap:6px;font-size:12px}
+.bar{flex:1;height:12px;border-radius:6px;background:#0006;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--coral));border-radius:6px;transition:width .3s}
+.bar.pink i{background:linear-gradient(90deg,var(--rose),var(--coral))}
+.bar.mint i{background:var(--mint)}
+#banner{background:var(--coral);color:#2a0c0c;font-weight:700;font-size:13px;padding:6px 10px;display:flex;justify-content:space-between;width:100%}
+#main{flex:1;overflow-y:auto;position:relative}
+#nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--plum);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#nav button{padding:8px 0 7px;font-size:11px;color:var(--dim);position:relative}
+#nav button span{display:block;font-size:19px;line-height:1.2}
+#nav button.on{color:var(--gold)}
+.badge{position:absolute;top:3px;left:54%;background:var(--coral);color:#fff;border-radius:9px;min-width:17px;height:17px;font-size:11px;font-weight:700;line-height:17px;padding:0 4px}
+.scene{position:relative;height:min(46vh,340px);min-height:250px;overflow:hidden}
+.scene .bg{position:absolute;inset:0;width:100%;height:100%}
+.scene .ttl{position:absolute;left:10px;top:8px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:2;text-shadow:0 2px 6px #000a}
+.scene .ttl small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-family:system-ui;font-style:normal;font-weight:600;opacity:.85}
+.scene .av{position:absolute;bottom:4%;filter:drop-shadow(0 4px 4px #0008)}
+.node{position:absolute;width:46px;height:46px;border-radius:50%;background:#fff2;border:2px solid #fff6;font-size:23px;display:grid;place-items:center;backdrop-filter:blur(2px);animation:bob 2.4s ease-in-out infinite}
+.node:disabled{animation:none;opacity:1;background:#0006;border-color:#fff2}
+.node:disabled span{filter:grayscale(1);opacity:.45}
+.node em{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);font:600 10px system-ui;color:#fff;white-space:nowrap;text-shadow:0 1px 3px #000}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.pill{flex:none;white-space:nowrap;background:#0008;border:1px solid #fff4;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600}
+.list{padding:10px;display:grid;gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;text-align:left;width:100%}
+.card .ic{font-size:26px;width:38px;text-align:center;flex:none}
+.card .tx{flex:1;min-width:0}.card .tx b{display:block}.card .tx small{color:var(--dim);display:block}
+.btn{background:var(--coral);color:#fff;font-weight:700;border-radius:20px;padding:7px 14px;font-size:13px;white-space:nowrap;flex:none}
+.btn.gold{background:var(--gold);color:#3a2800}.btn.ghost{background:none;border:1px solid var(--line);color:var(--cream)}
+.btn.mint{background:var(--mint);color:#06382b}
+.sec{padding:12px 12px 2px;color:var(--dim);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+#ov{position:absolute;inset:0;background:var(--ink);z-index:20;display:flex;flex-direction:column}
+#ov[hidden],#modal[hidden],#banner[hidden]{display:none}
+#ov header{display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--plum);border-bottom:1px solid var(--line)}
+#ov .body{flex:1;overflow-y:auto}
+#modal{position:absolute;inset:0;background:#000b;z-index:40;display:grid;place-items:center;padding:20px}
+#modal .box{background:var(--panel);border:1px solid var(--gold);border-radius:18px;padding:18px;width:100%;max-width:380px;max-height:86%;overflow:auto;text-align:center}
+#modal .box p{color:var(--cream);margin:10px 0}
+.choices{display:grid;gap:8px;margin-top:12px}
+.choices button{background:var(--plum);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left}
+.choices button:hover{border-color:var(--gold)}
+.stars{font-size:34px;letter-spacing:4px;line-height:1}
+.star{background:linear-gradient(90deg,var(--gold) var(--f),#fff3 var(--f));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hearts .star{background-image:linear-gradient(90deg,var(--rose) var(--f),#fff3 var(--f))}
+.sesbar{position:absolute;left:0;right:0;top:92px;text-align:center;text-shadow:0 2px 6px #000}
+.bubbles{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px}
+.bub{background:var(--panel);border:2px solid var(--gold);border-radius:22px;padding:10px 12px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:600;font-size:13px;animation:pop .25s}
+.bub.date{border-color:var(--rose)}
+.bub i{font-style:normal;background:var(--gold);color:#3a2800;border-radius:12px;padding:2px 8px;font-size:12px;white-space:nowrap}
+.bub.date i{background:var(--rose)}
+.bub:disabled{border-color:var(--line)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.co{position:absolute;bottom:4%;text-align:center}
+.co .av{position:static}.co button{display:block}
+.co small{display:block;font-size:10px;font-weight:700;background:#000a;border-radius:8px;padding:1px 6px;margin-top:-6px;position:relative}
+.fl{position:fixed;z-index:99;pointer-events:none;font-weight:800;font-size:16px;text-shadow:0 2px 4px #000;animation:fl 1.1s ease-out forwards;transform:translate(-50%,-50%)}
+@keyframes fl{to{transform:translate(-50%,-90px);opacity:0}}
+#toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:#000d;border:1px solid var(--gold);border-radius:14px;padding:8px 14px;font-size:13px;z-index:60;max-width:88%;text-align:center;transition:opacity .3s;pointer-events:none}
+.tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto}
+.tabs button{padding:6px 12px;border-radius:16px;background:var(--panel);font-size:12px;font-weight:700;white-space:nowrap}
+.tabs button.on{background:var(--gold);color:#3a2800}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+.it{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;font-size:12px}
+.it.on{border-color:var(--gold)}
+.it .sw{width:38px;height:38px;border-radius:10px;margin:0 auto 4px;border:2px solid #fff3;display:grid;place-items:center;font-size:20px}
+.it small{display:block;color:var(--dim);font-size:11px}
+.it .p{font-weight:700;margin-top:2px}
+.dress{display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:8px;background:linear-gradient(#3a2356,var(--ink))}
+.dress .sty{text-align:left;font-size:13px}
+.sw2{width:34px;height:34px;border-radius:50%;border:3px solid transparent}
+.sw2.on{border-color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;padding:4px 12px 8px;align-items:center}
+.row .opt{padding:6px 12px;border-radius:14px;background:var(--panel);border:2px solid transparent;font-size:12px;font-weight:600}
+.row .opt.on{border-color:var(--gold)}
+.rk{display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:7px 12px;border-bottom:1px solid #ffffff10;font-size:13px}
+.rk.me2{background:var(--gold);color:#2a1c00;font-weight:800;border-radius:10px}
+.rk.rv{color:var(--coral);font-weight:700}
+.rk span:first-child{color:var(--dim);font-variant-numeric:tabular-nums}.rk.me2 span:first-child{color:inherit}
+.th{padding:10px 12px 4px;font-family:Georgia,serif;font-style:italic;color:var(--gold);font-size:17px}
+input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--plum);color:var(--cream);font:inherit}
+.msg{background:var(--plum);border-radius:14px 14px 14px 2px;padding:10px 12px;text-align:left;margin:10px 0}
+.cav{width:54px;height:54px;border-radius:50%;overflow:hidden;background:var(--plum);flex:none}
+.cav svg{width:100px;height:auto;margin:-4px 0 0 -23px;display:block}
+.home-f{position:absolute;bottom:20%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:6px;filter:drop-shadow(0 3px 3px #0008)}
+.note{color:var(--dim);font-size:12px;padding:0 12px 10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"></div>
+  <button id="banner" hidden data-a="toSes"></button>
+  <div id="main"></div>
+  <div id="nav"></div>
+  <div id="ov" hidden></div>
+  <div id="modal" hidden></div>
+  <div id="toast" style="opacity:0"></div>
+</div>
+<script>
+'use strict';
+/* Velvet Rope: an original fame-climbing sim. All names, places and brands are fictional. */
+const Q=new URLSearchParams(location.search),SPEED=Math.max(1,+Q.get('speed')||1),KEY='velvetrope.save.v1';
+const $=s=>document.querySelector(s),MIN=6e4,HOUR=36e5;
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e6?(n/1e6).toFixed(a>=1e8?0:1)+'M':a>=1e4?(n/1e3).toFixed(a>=1e5?0:1)+'K':n.toLocaleString('en-US')};
+const dur=ms=>{const s=Math.ceil(Math.max(0,ms)/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+
+/* ---------- data ---------- */
+const TIERS=[['E',0],['D',25e3],['C',5e5],['B',5e6],['A',5e7]];
+const tierIdx=f=>{let i=0;TIERS.forEach((t,k)=>{if(f>=t[1])i=k});return i};
+const SKIN=['#f6d7bd','#e9b98f','#c98e62','#9a623c','#6b4127'];
+const HAIRC=['#1d1a22','#5a3420','#b5722d','#e8c66a','#c2412f','#8d5bd6','#e6e3ea'];
+const HAIRS=['bob','long','bun','crop','curls','fade'];
+// id, slot, shape, colour, name, price, currency (c cash, g gems, x exclusive), hearts, stars, where sold
+const ITEMS=[
+['t_tee','top','tee','#e9e4dc','Plain tee',0,'c',0,0,''],
+['t_tank','top','tank','#ff6b5e','Coral tank',60,'c',1,1,'alder'],
+['t_hood','top','hood','#6c7bd8','Bus-stop hoodie',90,'c',0,2,'alder'],
+['t_crop','top','crop','#f2c14e','Marigold crop',140,'c',3,1,'tin'],
+['t_blaz','top','blazer','#22202b','Sharp blazer',380,'c',1,5,'tin'],
+['t_silk','top','tank','#c9f0e4','Silk camisole',900,'c',6,3,'crest'],
+['t_gold','top','blazer','#d9a93a','Gilt dinner jacket',30,'g',4,12,'crest'],
+['b_jeans','bottom','jeans','#3f5f8f','Old jeans',0,'c',0,0,''],
+['b_short','bottom','shorts','#d8cbb5','Linen shorts',70,'c',1,1,'alder'],
+['b_skirt','bottom','skirt','#22202b','Black A-line skirt',160,'c',3,2,'tin'],
+['b_wide','bottom','wide','#efe6d6','Wide cream trousers',420,'c',2,5,'tin'],
+['b_leath','bottom','jeans','#191419','Waxed trousers',1100,'c',4,6,'crest'],
+['b_seq','bottom','skirt','#ff9fb8','Sequin skirt',25,'g',10,6,'cove'],
+['d_slip','dress','slip','#ff9fb8','Rose slip dress',300,'c',5,2,'alder'],
+['d_mini','dress','mini','#7fe0c3','Mint mini dress',650,'c',6,4,'tin'],
+['d_jump','dress','jump','#8d5bd6','Violet jumpsuit',1500,'c',4,9,'crest'],
+['d_gown','dress','gown','#b3162c','Opening-night gown',45,'g',12,16,'crest'],
+['d_sea','dress','gown','#2fb7c9','Tidewater gown',5200,'c',14,10,'cove'],
+['d_suit','dress','jump','#f6ead8','Ivory three-piece',60,'g',10,24,'cove'],
+['s_sneak','shoes','sneak','#f1f1f1','Scuffed trainers',0,'c',0,0,''],
+['s_loaf','shoes','loaf','#6b4127','Penny loafers',110,'c',1,2,'alder'],
+['s_boot','shoes','boot','#22202b','Stompy boots',260,'c',2,3,'tin'],
+['s_heel','shoes','heel','#ff6b5e','Coral heels',480,'c',5,3,'tin'],
+['s_gheel','shoes','heel','#d9a93a','Gold stilettos',20,'g',8,8,'crest'],
+['s_wboot','shoes','boot','#f6ead8','White go-go boots',2400,'c',6,7,'cove'],
+['a_neck','acc','neck','#d9a93a','Thin gold chain',150,'c',2,1,'alder'],
+['a_shade','acc','shades','#15121a','Dark shades',240,'c',1,4,'alder'],
+['a_hat','acc','hat','#c2412f','Wide-brim hat',520,'c',3,4,'tin'],
+['a_bag','acc','bag','#7fe0c3','Mint clutch',800,'c',5,4,'crest'],
+['a_ear','acc','ear','#e6e3ea','Drop earrings',15,'g',7,5,'crest'],
+['a_tiara','acc','tiara','#f2c14e','Regatta tiara',40,'g',12,12,'cove'],
+['d_enc1','dress','gown','#f2c14e','Encore gown',0,'x',20,30,'!'],
+['a_enc2','acc','tiara','#7fe0c3','Second-act halo',0,'x',18,28,'!'],
+['t_enc3','top','blazer','#ff6b5e','Third-wind jacket',0,'x',20,34,'!'],
+].map(a=>({id:a[0],slot:a[1],shape:a[2],color:a[3],name:a[4],price:a[5],cur:a[6],h:a[7],s:a[8],hub:a[9]}));
+const IT={};ITEMS.forEach(i=>IT[i.id]=i);
+const ENCORE=['d_enc1','a_enc2','t_enc3'];
+const FURN=[['plant','🪴','Fiddle-leaf fig',80,'c',1,0],['candle','🕯️','Too many candles',150,'c',3,0],['poster','🖼️','Framed festival poster',200,'c',0,2],['sofa','🛋️','Velvet sofa',300,'c',2,2],['mirror','🪞','Gilt mirror',900,'c',3,4],['piano','🎹','Baby grand',4000,'c',6,8],['tub','🛁','Clawfoot tub',15,'g',10,2],['trophy','🏆','Trophy shelf',20,'g',0,14]].map(a=>({id:a[0],e:a[1],name:a[2],price:a[3],cur:a[4],h:a[5],s:a[6]}));
+const PETS=[['gecko','🦎','Gecko',8],['cat','🐈','Cat',12],['dog','🐕','Dog',12],['parrot','🦜','Parrot',20]].map(a=>({id:a[0],e:a[1],name:a[2],price:a[3]}));
+const HUBS=[
+{id:'alder',name:'Alder Row',sub:'Downtown',lvl:1,club:['The Copper Owl',10,0],shop:'Second Chance Thrift',nodes:[['🐦','Pigeon',2],['⏲️','Meter',3],['🚰','Hydrant',3],['🌳','Bush',4],['📰','News box',5]]},
+{id:'tin',name:'The Tin Quarter',sub:'Warehouse district',lvl:3,club:["Riveter's",40,8],shop:'Foundry Supply',nodes:[['🐈‍⬛','Alley cat',2],['📦','Crate',3],['🚲','Bike rack',3],['🪧','Flyer wall',4],['🛢️','Barrel',5]]},
+{id:'crest',name:'Crestline Hills',sub:'Uptown',lvl:6,club:['Maison Halcyon',150,20],shop:'Atelier Vosk',nodes:[['🐩','Poodle',2],['⛲','Fountain',3],['🌿','Hedge',3],['📮','Postbox',4],['🚗','Valet stand',5]]},
+{id:'cove',name:'Saltwater Cove',sub:'The coast',lvl:10,club:['The Driftline',400,35],shop:'Saltline Couture',nodes:[['🕊️','Gull',2],['🐚','Shell',3],['🌴','Palm',3],['🏄','Board rack',4],['⛱️','Umbrella',5]]}];
+const HUB={};HUBS.forEach(h=>HUB[h.id]=h);
+const NPCS=[['mina','Mina Okafor','casting assistant','alder'],['jules','Jules Perrin','DJ, technically','alder'],['renzo','Renzo Vail','indie photographer','alder'],['tamsin','Tamsin Roe','stylist','alder'],
+['kit','Kit Aldana','music producer','tin'],['wren','Wren Halloran','gallery owner','tin'],['bastien','Bastien Cole','stunt coordinator','tin'],['oona','Oona Liddell','podcast host','tin'],
+['marguerite','Marguerite Sol','film director','crest'],['idris','Idris Vance','talent executive','crest'],['calla','Calla Ferro','fashion designer','crest'],
+['rafe','Rafe Dunmore','film star','cove'],['soleil','Soleil Arden','pop singer','cove'],['hugo','Hugo Tran','producer','cove']].map((a,i)=>({id:a[0],name:a[1],job:a[2],hub:a[3],seed:101+i*7}));
+const NP={};NPCS.forEach(n=>NP[n.id]=n);
+const RV={sloane:{n:'Sloane Verity',job:'model and prolific subtweeter'},dax:{n:'Dax Corrigan',job:'actor, allegedly method'}};
+const GIGS={
+shoot:{e:'📸',t:['Photoshoot for Lumen & Rye','Lookbook for Foundry Supply','Cover try-out for Halcyon Monthly','Campaign stills for Kestrel Cola'],a:[['Hit your mark',1],['Find the light',2],['Hold the pose',3],['Change looks fast',4],['Charm the photographer',5]]},
+runway:{e:'👠',t:['Runway for Atelier Vosk','Pop-up show in a car park','Saltline resort collection','Charity catwalk at the Owl'],a:[['Breathe',1],['Walk the line',2],['Steady the heels',3],['Quick change',4],['Own the final turn',5]]},
+screen:{e:'🎬',t:['Cameo in "Harbour Nights"','Day player on "Ward 9"','Music video for Soleil Arden','Screen test: "The Long Thaw"'],a:[['Run your lines',1],['Find your light',2],['Nail the take',3],['Improvise',4],['Win over the director',5]]},
+talk:{e:'🎙️',t:['Guest on Late with Mo Abara','Radio spot on Tin FM','Podcast: The Green Room Hour','Morning show sofa'],a:[['Wave to the crowd',1],['Laugh at the host',2],['Tell the anecdote',3],['Dodge the question',4],['Plug the project',5]]},
+party:{e:'🥂',t:['Launch party for Kestrel Cola','Gallery opening at Halloran','Store opening appearance','Premiere after-party'],a:[['Sip something fizzy',1],['Work the room',2],['Sign autographs',3],['Pose at the backdrop',4],['Toast the host',5]]}};
+const DATEA=[['Listen properly',1],['Pay a compliment',2],['Share dessert',3],['Tell a secret',4],['Dance close',5],['Steal a kiss',5]];
+const DM={1:{c:1,f:1,need:28,thr:5},3:{c:2.2,f:2.4,need:50,thr:10},8:{c:4.5,f:5,need:100,thr:18}};
+const FIRST='Ava,Beck,Cleo,Dario,Esme,Felix,Gia,Hart,Ines,Jonah,Kaia,Leon,Maeve,Nico,Odette,Pax,Quinn,Rhea,Silas,Tova,Uma,Vito,Willa,Xan,Yara,Zeke,Anouk,Bram,Cosima,Dov,Elio,Fern'.split(',');
+const LAST='Ashby,Bellweather,Castellan,Dray,Everhart,Fontaine,Greaves,Hollis,Iverson,Jessup,Kline,Lark,Marlowe,Nakata,Orsini,Prewitt,Quist,Rosales,Sterling,Thackeray,Underhill,Vandermeer,Wolcott,Xu,Yardley,Zamora,Abelard,Bisset,Crane,Delacroix'.split(',');
+const ACH=[['gig1','First booking',s=>s.gigsDone>=1,1],['five','Five stars',s=>s.fiveStars>=1,1],['gig10','Ten bookings',s=>s.gigsDone>=10,2],['gig50','Fifty bookings',s=>s.gigsDone>=50,5],
+['dl','D-List',s=>s.fans>=TIERS[1][1],2],['cl','C-List',s=>s.fans>=TIERS[2][1],3],['bl','B-List',s=>s.fans>=TIERS[3][1],5],['al','A-List',s=>s.fans>=TIERS[4][1],8],
+['net5','Five contacts',s=>Object.keys(s.contacts).length>=5,2],['pet','Pet owner',s=>s.pets.length>=1,1],['ward','Ten pieces owned',s=>s.own.length>=10,2],
+['wed','Married',s=>s.married,3],['fam','Family',s=>s.baby,3],['riv','Rival seen off',s=>Object.keys(s.beaten).length>=1,2],['top','Number one',s=>s.fans>0&&rank()==1,10],['enc','Comeback',s=>s.comebacks>=1,5]];
+// PR dilemmas: choice = [label, fan change (fraction), cash change, reply]
+const PR=[
+["A fan account posted a blurry photo of you buying instant noodles at 2 a.m. It's getting traction. How do we play it?",[["Own it. Post the noodles yourself.",.03,0,"Relatable. The comments are kind for once."],["Say it wasn't you",-.01,0,"Nobody believes it, but it blows over."],["Turn it into a sponsorship",.01,80,"A noodle company wires a small fee. Tasteful it is not."]]],
+["A reporter wants a quote about your 'overnight success.' You have ninety seconds.",[["Thank everyone who helped",.02,0,"Gracious. It gets quoted in full."],["'It was always going to be me.'",.04,0,"Half the internet hates it. All of the internet shares it."],["Decline to comment",0,0,"No story. Also no damage."]]],
+["A photographer caught you mid-sneeze outside the pharmacy. He'll sell it to a tabloid by noon.",[["Let it run and laugh along",.02,0,"You repost it with a caption. People like you more."],["Threaten legal action",-.02,0,"Now the threat is the story."],["Buy the picture ($120)",0,-120,"The photo vanishes. The photographer has your number now."]]],
+["A children's hospital asked if you'd visit. No cameras allowed. Flight's on your own dime.",[["Go quietly ($100)",.03,-100,"A nurse posts about it a week later. You didn't ask her to."],["Go, and bring a camera crew",.01,0,"It reads exactly the way you'd expect."],["Send a signed photo",0,0,"They say thank you. It's fine."]]],
+["Someone found your old blog. There is poetry. A lot of it rhymes 'heart' with 'apart.'",[["Read the worst one aloud on a live stream",.04,0,"Self-mockery works. A band asks to use it as lyrics."],["Delete everything",-.01,0,"Screenshots exist. They always exist."],["Claim it was satire",.01,0,"Plausible enough."]]],
+["A fan waited three hours outside the studio and you walked past on the phone. There's video.",[["Find them and apologise in person",.03,0,"They cry. You nearly do. The follow-up clip does numbers."],["Blame your schedule",-.02,0,"It lands badly."],["Send merchandise ($60)",.01,-60,"A decent patch."]]],
+["An award show wants you to present Best Sound Editing. It's the slot right before the ad break.",[["Take it and be a pro",.02,0,"You read the teleprompter cleanly. People notice competence."],["Hold out for a bigger category",-.01,0,"They give the slot to someone else."],["Take it and ad-lib",.03,0,"The joke lands. Barely. Good enough."]]],
+["A soft-drink brand you've never tried wants one enthusiastic post.",[["Try it first, then post honestly",.01,150,"It's fine. You say it's fine. They pay anyway."],["Post the script as written",-.01,300,"The money clears. The comments are brutal."],["Pass",.01,0,"Somebody notices you passed. It reads as taste."]]]];
+
+/* ---------- state & clock ---------- */
+let S,g0,r0,ov=null,ovD=null,px=innerWidth/2,py=innerHeight/2,tab='look';
+const T=()=>g0+(Date.now()-r0)*SPEED;
+function fresh(){return{v:1,name:'',made:false,av:{skin:1,hair:'bob',hc:1,eyes:0,mouth:0,top:'t_tee',bottom:'b_jeans',dress:null,shoes:'s_sneak',acc:null},
+own:['t_tee','b_jeans','s_sneak'],furn:[],pets:[],cash:120,gems:5,xp:0,lvl:1,fans:0,en:25,enMax:25,enT:0,comebacks:0,hub:'alder',at:'hub',cd:{},npcs:[],npcT:0,
+contacts:{},partner:null,married:false,baby:false,ses:null,offers:[],calls:[],seq:1,gigsDone:0,fiveStars:0,ach:{},rival:{sloane:0,dax:0},beaten:{},ads:{day:'',n:0},nextPR:0,nextAgent:0,nextVip:0,gt:0,rt:0}}
+function load(){try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'null')||{})}catch(e){S=fresh()}
+ r0=Date.now();g0=S.gt?S.gt+(r0-S.rt):r0;if(!S.npcs.length)genNPCs()}
+function save(){S.gt=T();S.rt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function genNPCs(){const r=mulberry(77+S.comebacks*13),used=new Set(),a=[],k=Math.log(1.7e8/300)/299;
+ for(let i=0;i<300;i++){let n;do{n=FIRST[Math.floor(r()*FIRST.length)]+' '+LAST[Math.floor(r()*LAST.length)]}while(used.has(n));used.add(n);a.push({n,f:Math.round(1.7e8*Math.exp(-k*i)*(.9+r()*.2))})}
+ a.push({n:RV.sloane.n,f:900,rv:'sloane'},{n:RV.dax.n,f:1400,rv:'dax'});S.npcs=a;S.npcT=T()}
+function drift(steps){const sd=.004*Math.sqrt(steps);S.npcs.forEach(p=>{p.f=Math.max(100,Math.round(p.f*(1+(Math.random()+Math.random()+Math.random()-1.5)*1.6*sd)))});pinRivals()}
+function pinRivals(){S.npcs.forEach(p=>{if(p.rv&&!S.beaten[p.rv])p.f=Math.max(p.f,Math.round(S.fans*(p.rv=='dax'?1.45:1.25)+(p.rv=='dax'?1400:900)))})}
+const rank=()=>1+S.npcs.reduce((n,p)=>n+(p.f>S.fans?1:0),0);
+function style(){let h=0,s=0;const a=S.av;(a.dress?[a.dress]:[a.top,a.bottom]).concat([a.shoes,a.acc]).forEach(id=>{if(id&&IT[id]){h+=IT[id].h;s+=IT[id].s}});
+ S.furn.forEach(id=>{const f=FURN.find(x=>x.id==id);h+=f.h;s+=f.s});return{h,s}}
+const xpNeed=()=>Math.round(20*Math.pow(S.lvl,1.5));
+
+/* ---------- avatar (layered paper doll) ---------- */
+function avatar(av,w){w=w||90;const sk=SKIN[av.skin],hc=HAIRC[av.hc],M=s=>s+`<g transform="translate(100,0) scale(-1,1)">${s}</g>`,it=id=>id?IT[id]:null;
+ const d=it(av.dress),tp=d?null:it(av.top),bt=d?null:it(av.bottom),sh=it(av.shoes),ac=it(av.acc);
+ let o=`<svg class="av" viewBox="0 0 100 214" width="${w}" height="${Math.round(w*2.14)}" xmlns="http://www.w3.org/2000/svg">`;
+ if(av.hair=='long')o+=`<path d="M29 30Q25 82 33 96L67 96Q75 82 71 30Z" fill="${hc}"/>`;
+ if(av.hair=='bob')o+=`<path d="M29 30Q26 54 32 60L68 60Q74 54 71 30Z" fill="${hc}"/>`;
+ if(av.hair=='curls')o+=`<g fill="${hc}"><circle cx="50" cy="29" r="25"/><circle cx="30" cy="45" r="10"/><circle cx="70" cy="45" r="10"/></g>`;
+ if(av.hair=='bun')o+=`<circle cx="50" cy="9" r="8.5" fill="${hc}"/>`;
+ o+=`<g fill="${sk}">`+M('<path d="M34 120L49.5 120L47 202L38 202Z"/><path d="M33 62Q25 64 24 80L22 114Q25 121 29.5 115L32 84Z"/>')+'<path d="M33 62Q50 56 67 62L64 100Q66 112 67 124L33 124Q34 112 36 100Z"/><rect x="45.5" y="46" width="9" height="16" rx="3"/></g>';
+ o+='<path d="M38 64L62 64L64 100Q66 112 66.5 124L50 131L33.5 124Q34 112 36 100Z" fill="#fff" opacity=".9"/>';
+ if(sh){const SH={sneak:'<rect x="33.5" y="198" width="16" height="10" rx="4"/>',loaf:'<path d="M35 200h13v5q0 3-3 3h-12q-1-5 2-8z"/>',boot:'<path d="M36.5 172h12.5l-1 30q1 6-3 6h-12q-1-6 3-8z"/>',heel:'<path d="M37 199h10l1 9h-3l-2-5l-7 5h-4q1-5 5-9z"/>'};
+  o+=`<g fill="${sh.color}">${M(SH[sh.shape])}</g>`;if(sh.shape=='sneak')o+='<g fill="#0003">'+M('<rect x="33.5" y="205" width="16" height="3" rx="1.5"/>')+'</g>'}
+ const BOT={jeans:'M34 103L66 103L66.5 124L64 199L53 199L50 130L47 199L36 199L33.5 124Z',shorts:'M34 103L66 103L67 142L52 142L50 130L48 142L33 142Z',skirt:'M35 103L65 103L73 152L27 152Z',wide:'M34 103L66 103L71 199L52 199L50 130L48 199L29 199Z'};
+ const SLV=M('<path d="M33 62Q25 63 24 79L32 82Z"/>'),LSLV=M('<path d="M33 62Q25 64 24 80L22.3 110L29.8 111L32 84Z"/>');
+ const TOP={tee:'<path d="M33 62Q50 56 67 62L65 105L35 105Z"/>'+SLV,tank:'<path d="M39 61L61 61L64.5 105L35.5 105Z"/>',crop:'<path d="M33 62Q50 56 67 62L65 88L35 88Z"/>'+SLV,hood:'<path d="M33 62Q50 56 67 62L66 110L34 110Z"/>'+LSLV,blazer:'<path d="M33 62Q50 56 67 62L66 114L34 114Z"/>'+LSLV};
+ const scoop=`<ellipse cx="50" cy="59.5" rx="6" ry="4.5" fill="${sk}"/>`;
+ if(bt)o+=`<path d="${BOT[bt.shape]}" fill="${bt.color}"/>`;
+ if(tp){o+=`<g fill="${tp.color}">${TOP[tp.shape]}</g>`+scoop;
+  if(tp.shape=='blazer')o+='<path d="M44 59L50 86L56 59Z" fill="#fff"/><path d="M43.5 59L50 86L56.5 59" fill="none" stroke="#0006" stroke-width="1.6"/>';
+  if(tp.shape=='hood')o+='<path d="M41 100h18v8h-18z" fill="#0002"/><path d="M47 62v12M53 62v12" stroke="#fff8" stroke-width="1"/>'}
+ if(d){const DR={slip:'<path d="M39 61L61 61L65 104L73 160L27 160L35 104Z"/>',mini:TOP.tee+'<path d="M35 100L65 100L71 144L29 144Z"/>',gown:'<path d="M39 61L61 61L65 104L80 205L20 205L35 104Z"/>',jump:TOP.tee+`<path d="${BOT.wide}"/>`};
+  o+=`<g fill="${d.color}">${DR[d.shape]}</g>`+scoop+'<path d="M35.5 103h29" stroke="#0003" stroke-width="2"/>'}
+ o+=`<g fill="${sk}">`+M('<circle cx="33.5" cy="35" r="3"/>')+'<ellipse cx="50" cy="33" rx="16.5" ry="19"/></g>';
+ o+='<g fill="#ff6b7d" opacity=".25">'+M('<circle cx="39.5" cy="41" r="3.2"/>')+'</g>';
+ o+=[M('<circle cx="43" cy="34" r="2.3" fill="#1b1420"/><circle cx="43.8" cy="33.2" r=".7" fill="#fff"/>'),
+  M('<ellipse cx="43" cy="34" rx="3.2" ry="2" fill="#fff"/><circle cx="43" cy="34" r="1.7" fill="#2b1d16"/><path d="M39.5 33Q43 30 46.5 33" stroke="#1b1420" stroke-width="1.1" fill="none"/>'),
+  M('<path d="M40 34.5Q43 31.5 46 34.5" stroke="#1b1420" stroke-width="1.5" fill="none" stroke-linecap="round"/>')][av.eyes];
+ o+=`<g stroke="${hc}" stroke-width="1.3" fill="none" stroke-linecap="round">`+M('<path d="M39.5 29.5Q43 27.5 46.5 29"/>')+'</g>';
+ o+=['<path d="M45 44Q50 48.5 55 44" stroke="#8a2d3b" stroke-width="1.6" fill="none" stroke-linecap="round"/>','<path d="M45 44Q50 49.5 55 44Q50 46 45 44Z" fill="#d4475c"/>','<path d="M46 45.5L54 44" stroke="#8a2d3b" stroke-width="1.6" stroke-linecap="round"/>'][av.mouth];
+ const cap='M32.5 36Q30 12 50 12Q70 12 67.5 36Q63 23 50 22Q37 23 32.5 36Z',part='M32.5 38Q29 12 50 12Q71 12 67.5 38Q64 22 46 21Q38 26 32.5 38Z';
+ if(av.hair=='fade')o+=`<path d="M34 28Q34 14 50 14Q66 14 66 28Q60 19 50 19Q40 19 34 28Z" fill="${hc}"/>`;
+ else if(av.hair=='curls')o+=`<g fill="${hc}"><circle cx="38" cy="20" r="8"/><circle cx="50" cy="16" r="9"/><circle cx="62" cy="20" r="8"/></g>`;
+ else o+=`<path d="${av.hair=='long'||av.hair=='bob'?part:cap}" fill="${hc}"/>`;
+ if(ac){const c=ac.color,AC={neck:`<path d="M43 60Q50 72 57 60" stroke="${c}" stroke-width="1.4" fill="none"/><circle cx="50" cy="66.5" r="1.8" fill="${c}"/>`,
+  shades:`<g fill="${c}"><rect x="37" y="30.5" width="11" height="7" rx="3"/><rect x="52" y="30.5" width="11" height="7" rx="3"/><rect x="47" y="32.5" width="6" height="1.6"/></g>`,
+  hat:`<ellipse cx="50" cy="20" rx="27" ry="5.5" fill="${c}"/><path d="M36 20Q36 4 50 4Q64 4 64 20Z" fill="${c}"/><path d="M36 17h28v3h-28z" fill="#0004"/>`,
+  bag:`<rect x="13" y="114" width="15" height="10" rx="2" fill="${c}"/><rect x="19" y="113" width="3" height="3" fill="#fff8"/>`,
+  ear:`<g fill="${c}">`+M('<path d="M33 39l1.6 7h-3.2z"/>')+'</g>',
+  tiara:`<path d="M37 17L40 8L45 14L50 5L55 14L60 8L63 17Z" fill="${c}" stroke="#0003" stroke-width=".6"/><circle cx="50" cy="12" r="1.6" fill="#fff"/>`};o+=AC[ac.shape]}
+ return o+'</svg>'}
+function npcAv(seed){const r=mulberry(seed),p=a=>a[Math.floor(r()*a.length)],by=s=>ITEMS.filter(i=>i.slot==s&&i.cur!='x').map(i=>i.id);
+ const a={skin:Math.floor(r()*5),hair:p(HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null};return a}
+
+/* ---------- scenery ---------- */
+function scene(kind){const r=mulberry({alder:3,tin:11,crest:23,cove:31,home:5,stage:7,date:9}[kind]);
+ const P={alder:['#2b1a4a','#ff7d5c','#1c1230','#ffd88a'],tin:['#0e2136','#3f8f9a','#0b1520','#9ff0d8'],crest:['#3a1d4d','#ff9fb8','#24122f','#ffe2a8'],cove:['#15406a','#ffb36b','#0d2438','#fff0c0'],home:['#3b2553','#4a2f66','#241433','#ffd88a'],stage:['#12081c','#3a1030','#0a0510','#ffd88a'],date:['#2a0f2c','#7a2748','#1a0a1c','#ffc9a8']}[kind];
+ let o=`<svg class="bg" viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g${kind}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset="1" stop-color="${P[1]}"/></linearGradient></defs><rect width="400" height="250" fill="url(#g${kind})"/>`;
+ if(kind=='home'){o+=`<rect x="250" y="40" width="110" height="90" rx="4" fill="#1c1230" stroke="${P[3]}" stroke-width="4"/><circle cx="330" cy="66" r="12" fill="${P[3]}" opacity=".8"/>`;for(let x=256;x<350;x+=18)o+=`<rect x="${x}" y="${96+r()*20}" width="12" height="40" fill="#0d0813"/>`;
+  o+=`<rect x="250" y="40" width="110" height="90" rx="4" fill="none" stroke="${P[3]}" stroke-width="4"/><path d="M305 40v90" stroke="${P[3]}" stroke-width="3"/><rect y="195" width="400" height="55" fill="#5b3a2a"/><path d="M0 195h400" stroke="#0006" stroke-width="3"/>`;return o+'</svg>'}
+ if(kind=='stage'||kind=='date'){if(kind=='stage'){o+='<g fill="#fff" opacity=".1"><path d="M90 0L30 250h130z"/><path d="M200 0L140 250h130z"/><path d="M310 0L250 250h130z"/></g><path d="M0 0h60q-10 120 0 205h-60z" fill="#8f1a2e"/><path d="M400 0h-60q10 120 0 205h60z" fill="#8f1a2e"/>'}
+  else{for(let i=0;i<14;i++)o+=`<circle cx="${r()*400}" cy="${r()*110}" r="${2+r()*3}" fill="${P[3]}" opacity="${.3+r()*.5}"/>`;o+='<ellipse cx="200" cy="205" rx="70" ry="10" fill="#fff" opacity=".85"/><rect x="196" y="205" width="8" height="40" fill="#ddd"/><rect x="197" y="182" width="3" height="20" fill="#f6ead8"/><ellipse cx="198.5" cy="180" rx="2.5" ry="5" fill="#ffb347"/>'}
+  o+=`<rect y="205" width="400" height="45" fill="${P[2]}"/><path d="M0 205h400" stroke="${P[3]}" stroke-width="2" opacity=".5"/>`;return o+'</svg>'}
+ o+=`<circle cx="${kind=='tin'?80:310}" cy="${kind=='cove'?150:70}" r="${kind=='cove'?38:22}" fill="${P[3]}" opacity=".9"/>`;
+ if(kind=='cove'){o+='<rect y="150" width="400" height="60" fill="#1d6f96"/><g stroke="#fff" opacity=".35" stroke-width="2">';for(let i=0;i<9;i++){const x=r()*380,y=158+r()*40;o+=`<path d="M${x} ${y}h${10+r()*20}"/>`}o+='</g>';
+  [50,340].forEach(x=>{o+=`<path d="M${x} 205Q${x+6} 150 ${x-4} 110" stroke="#3a2416" stroke-width="6" fill="none"/><g fill="#1f6b4a"><ellipse cx="${x-22}" cy="108" rx="22" ry="6" transform="rotate(-20 ${x-22} 108)"/><ellipse cx="${x+16}" cy="106" rx="22" ry="6" transform="rotate(18 ${x+16} 106)"/><ellipse cx="${x-4}" cy="96" rx="20" ry="6" transform="rotate(-70 ${x-4} 96)"/></g>`});
+  o+='<rect y="205" width="400" height="45" fill="#e6c98f"/>'}
+ else{const hills=kind=='crest';if(hills)o+=`<path d="M0 160Q100 90 200 150T400 120V210H0Z" fill="${P[2]}" opacity=".7"/>`;
+  for(let x=-10;x<400;){const w=30+r()*34,h=hills?40+r()*45:70+r()*110;o+=`<rect x="${x}" y="${205-h}" width="${w}" height="${h}" fill="${P[2]}"/>`;
+   for(let wy=205-h+8;wy<195;wy+=13)for(let wx=x+6;wx<x+w-8;wx+=11)if(r()<.45)o+=`<rect x="${wx}" y="${wy}" width="5" height="7" fill="${P[3]}" opacity="${.5+r()*.5}"/>`;
+   if(kind=='tin'&&r()<.4)o+=`<rect x="${x+w/2-4}" y="${205-h-22}" width="8" height="22" fill="${P[2]}"/>`;x+=w+(hills?18+r()*20:2)}
+  o+='<rect y="205" width="400" height="45" fill="#15101c"/><path d="M0 228h400" stroke="#fff3" stroke-width="2" stroke-dasharray="18 14"/>'}
+ return o+'</svg>'}
+
+/* ---------- feedback ---------- */
+function fl(t,col){const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText=`left:${px+rnd(-14,14)}px;top:${py-10}px;color:${col||'#fff'}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2600)}
+function modal(html){const m=$('#modal');m.innerHTML=`<div class="box">${html}</div>`;m.hidden=false}
+function closeModal(){$('#modal').hidden=true}
+const okBtn=(l)=>`<div class="choices"><button data-a="closeModal" style="text-align:center;background:var(--coral);border:0;font-weight:700">${l||'OK'}</button></div>`;
+
+/* ---------- gains ---------- */
+function addXP(n){S.xp+=n;while(S.xp>=xpNeed()){S.xp-=xpNeed();S.lvl++;S.gems++;S.en=Math.max(S.en,S.enMax);const c=50*S.lvl;S.cash+=c;
+  const nh=HUBS.find(h=>h.lvl==S.lvl);toast(`Level ${S.lvl}. Energy refilled, +1 gem, +$${c}.${nh?' '+nh.name+' is now open.':''}`)}}
+function fansPct(p){const d=Math.round(p*Math.max(S.fans,400));S.fans=Math.max(0,S.fans+d);pinRivals();return d}
+const sgn=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
+function spend(n,cur){if(cur=='g'){if(S.gems<n){toast('Not enough gems. Level up, earn achievements, or take a sponsor break.');return false}S.gems-=n}else{if(S.cash<n){toast('Not enough cash.');return false}S.cash-=n}return true}
+function regen(){if(S.en>=S.enMax){S.enT=T();return}if(!S.enT)S.enT=T();while(S.en<S.enMax&&T()-S.enT>=5*MIN){S.en++;S.enT+=5*MIN}if(S.en>=S.enMax)S.enT=T()}
+
+/* ---------- phone: calls ---------- */
+function pushCall(tpl,d,ttl){S.calls.push({id:S.seq++,tpl,d:d||{},exp:T()+ttl*HOUR})}
+const hasCall=p=>S.calls.some(c=>c.tpl.startsWith(p));
+function mkOffer(force){const hubs=HUBS.filter(h=>h.lvl<=S.lvl),type=pick(Object.keys(GIGS));
+ const d=force||(S.gigsDone<2?1:pick(S.lvl<3?[1,1,3]:[1,3,3,8]));return{id:S.seq++,type,dur:d,hub:pick(hubs).id,title:pick(GIGS[type].t),pm:1}}
+const pay=o=>Math.round((60+25*S.lvl)*DM[o.dur].c*o.pm);
+const CALLS={
+intro:{from:'Odile Brandt, agent',text:()=>"You don't know me. I'm Odile Brandt, I represent people. I watched you fold shirts at Second Chance Thrift for ten minutes and you never once looked bored. That's rarer than talent. I have a small shoot in Alder Row this afternoon and the model has food poisoning. One hour. Interested?",
+ ch:[["I'll be there.",d=>{S.offers.push({id:S.seq++,type:'shoot',dur:1,hub:'alder',title:'Catalogue fill-in for Lumen & Rye',pm:1,easy:1});return"Good. It's in your offers. Go to Alder Row, open the booking, and tap the actions until the stars fill. Each one costs energy."}],
+  ["Is this a scam?",d=>{S.offers.push({id:S.seq++,type:'shoot',dur:1,hub:'alder',title:'Catalogue fill-in for Lumen & Rye',pm:1,easy:1});return"Healthy instinct. Keep it. The booking's in your offers anyway; nobody's asking you for money."}]]},
+agent:{from:'Odile Brandt, agent',text:d=>`I have ${d.o.title} in ${HUB[d.o.hub].name}. ${d.o.dur} hour${d.o.dur>1?'s':''} on the clock, pays about $${pay(d.o)} if you fill all five stars.`,
+ ch:[["Take it.",d=>{S.offers.push(d.o);return"Booked. It's waiting for you in "+HUB[d.o.hub].name+"."}],
+  ["Push for more money.",d=>{if(Math.random()<.45+S.lvl*.02){d.o.pm=1.3;S.offers.push(d.o);return"They blinked. Thirty percent more. Don't make a habit of it."}return"They went with someone cheaper. That's how that goes sometimes."}],
+  ["Pass.",d=>"Your call. I'll ring when there's something else."]]},
+pr:{from:'Teo Marsh, publicist',text:d=>PR[d.i][0],ch:d=>PR[d.i][1].map(c=>[c[0]+(c[2]<0?'':''),()=>{if(c[2]<0&&S.cash<-c[2]){const f=fansPct(-.02);return`You can't cover that. The story runs. ${sgn(f)} fans.`}S.cash+=c[2];const f=fansPct(c[1]);return c[3]+` ${f?sgn(f)+' fans.':''}${c[2]>0?' +$'+c[2]+'.':''}`}]),
+ miss:()=>{const f=fansPct(-.02);toast(`You ignored your publicist. The story ran without you. ${sgn(f)} fans.`)}},
+vip:{from:'Teo Marsh, publicist',text:d=>`You're on the list for a private party at ${d.venue}. The door is strict: they want a career style of ${d.need}★ or better. You're at ${style().s}★. Going?`,
+ ch:[["Go.",d=>{if(style().s>=d.need){const f=fansPct(.06);S.gems++;const ids=Object.keys(S.contacts);if(ids.length)S.contacts[pick(ids)].pro++;return`You look the part. The host walks you round the room personally and introduces you as "the one I was telling you about." ${sgn(f)} fans, +1 gem.`}
+   const f=fansPct(-.03);return`You get in. Then you get photographed. A style column runs you under "Who let this happen?" ${sgn(f)} fans.`}],
+  ["Send regrets.",d=>"Sensible. Nobody remembers who didn't come."]],miss:()=>{const f=fansPct(-.01);toast(`You never answered the party invitation. ${sgn(f)} fans.`)}},
+rv1:{from:'Odile Brandt, agent',text:d=>`Bad news. ${RV[d.k].n} told a client you were "between identities" and walked off with ${d.title?d.title:'a booking that was meant for you'}.`,
+ ch:[["Call the client and win it back (4 energy)",d=>{if(S.en<4)return"You're too tired to be charming. It's gone.";S.en-=4;if(d.o){S.offers.push(d.o);return"You were honest and a bit funny. They rebooked you. It's back in your offers."}const f=fansPct(.02);return`The client was impressed you called. ${sgn(f)} fans.`}],
+  ["Wish them luck, publicly",d=>{const f=fansPct(.02);return`It reads as class. ${sgn(f)} fans.`}],
+  ["Post a pointed caption",d=>{const f=fansPct(Math.random()<.5?.04:-.02);return f>0?`People love a feud. ${sgn(f)} fans.`:`It comes off as petty. ${sgn(f)} fans.`}]],miss:d=>{const f=fansPct(-.02);toast(`${RV[d.k].n} had the last word. ${sgn(f)} fans.`)}},
+rv2:{from:'Teo Marsh, publicist',text:d=>`A gossip site says you lip-synced your own voicemail greeting. Their source is "a close friend," which is ${RV[d.k].n}.`,
+ ch:[["Deny it calmly",d=>{const f=fansPct(.01);return`Boring, effective. ${sgn(f)} fans.`}],
+  ["Clap back with receipts",d=>{const f=fansPct(Math.random()<.6?.05:-.03);return f>0?`Your receipts were better. ${sgn(f)} fans.`:`Your receipts were a screenshot of the wrong chat. ${sgn(f)} fans.`}],
+  ["Pay the site to pull it ($200)",d=>{if(S.cash<200){const f=fansPct(-.02);return`You can't afford it. It stays up. ${sgn(f)} fans.`}S.cash-=200;return"Gone by lunchtime. Expensive lunch."}]],miss:d=>{const f=fansPct(-.03);toast(`The rumour ran unanswered. ${sgn(f)} fans.`)}},
+rv3:{from:'Teo Marsh, publicist',text:d=>`${RV[d.k].n} turned up at your event in the same look and told every photographer you copied it.`,
+ ch:[["Laugh it off together for the cameras",d=>{const f=fansPct(.03);return`The picture of you two is the best one of the night. ${sgn(f)} fans.`}],
+  ["Change in the car and re-enter",d=>{const f=fansPct(style().s>=10?.05:-.01);return f>0?`Your second look is better than their first. ${sgn(f)} fans.`:`You didn't have anything good enough to change into. ${sgn(f)} fans.`}],
+  ["Leave early",d=>{const f=fansPct(-.02);return`It reads as a retreat. ${sgn(f)} fans.`}]],miss:d=>{const f=fansPct(-.02);toast(`${RV[d.k].n} owned the night. ${sgn(f)} fans.`)}},
+rv4:{from:'Odile Brandt, agent',text:d=>`Head-to-head. A brand will choose between you and ${RV[d.k].n} on the day. Three hours, Alder Row. Four stars or better and it's yours. This is the one that settles it.`,
+ ch:[["I'm in.",d=>{S.offers.push({id:S.seq++,type:d.k=='dax'?'screen':'runway',dur:3,hub:'alder',title:'Showdown vs '+RV[d.k].n,pm:1.5,rv:d.k});return"It's in your offers. Bring co-stars. Wear something."}],
+  ["Not yet.",d=>{S.rival[d.k]=3;return"Fine. They'll wait. People like that always do."}]],miss:d=>{S.rival[d.k]=3}},
+breakup:{from:d=>NP[d.who].name,text:d=>`"It's been more than a day. I had to find out what you're doing from a stranger's post. Are we still doing this?"`,
+ ch:[["Send something extravagant (5 gems)",d=>{if(S.gems<5)return brk(d.who,"You can't afford the gesture, and they can tell. ");S.gems-=5;S.contacts[d.who].last=T();return"It arrives within the hour. You are forgiven, for now."}],
+  ["Apologise publicly (lose fans)",d=>{const f=fansPct(-.05);S.contacts[d.who].last=T();return`Grovelling in public costs you. ${sgn(f)} fans. But they stay.`}],
+  ["Let it end.",d=>brk(d.who,'')]],miss:d=>{brk(d.who,'');toast(NP[d.who].name+' stopped waiting for your call. You are single.')}}};
+function brk(who,pre){const c=S.contacts[who];c.love=0;c.rom=false;if(S.partner==who){S.partner=null;S.married=false}return pre+"It's over. They keep the good headphones."}
+function rivalNext(){if(hasCall('rv'))return;const ks=Object.keys(RV).filter(k=>!S.beaten[k]&&!S.offers.some(o=>o.rv==k)).sort((a,b)=>S.rival[a]-S.rival[b]);if(!ks.length)return;const k=ks[0],st=S.rival[k]=Math.min(4,S.rival[k]+1),d={k};
+ if(st==1){const i=S.offers.findIndex(o=>!o.rv&&!o.easy);if(i>=0){d.o=S.offers.splice(i,1)[0];d.title=d.o.title}}pushCall('rv'+st,d,6)}
+
+/* ---------- director: runs every second ---------- */
+function director(){regen();const t=T();
+ if(S.ses&&t>=S.ses.end)finish();
+ for(let i=S.calls.length-1;i>=0;i--){const c=S.calls[i];if(t>c.exp&&!(ov=='call'&&ovD==c.id)){S.calls.splice(i,1);const m=CALLS[c.tpl].miss;m&&m(c.d)}}
+ if(!S.made)return;
+ if(!S.nextPR){S.nextPR=t+20*MIN;S.nextAgent=t;S.nextVip=t+3*HOUR;pushCall('intro',{},240)}
+ if(t>=S.nextAgent&&S.offers.filter(o=>!o.rv).length+S.calls.filter(c=>c.tpl=='agent'||c.tpl=='intro').length<2){pushCall('agent',{o:mkOffer()},12);S.nextAgent=t+8*MIN}
+ if(t>=S.nextPR&&!hasCall('pr')){pushCall('pr',{i:rnd(0,PR.length-1)},6);S.nextPR=t+rnd(45,100)*MIN}
+ if(t>=S.nextVip&&!hasCall('vip')){const h=pick(HUBS.filter(h=>h.lvl<=S.lvl));pushCall('vip',{venue:h.club[0],need:Math.round(6+tierIdx(S.fans)*9+S.lvl)},8);S.nextVip=t+rnd(5,9)*HOUR}
+ if(S.partner&&!hasCall('breakup')&&t-(S.contacts[S.partner].last||0)>24*HOUR)pushCall('breakup',{who:S.partner},12);
+ if(t-S.npcT>=MIN){const n=Math.min(600,Math.floor((t-S.npcT)/MIN));drift(n);S.npcT=t}
+ ACH.forEach(a=>{if(!S.ach[a[0]]&&a[2](S)){S.ach[a[0]]=1;S.gems+=a[3];toast(`Achievement: ${a[1]}. +${a[3]} gem${a[3]>1?'s':''}.`)}})}
+
+/* ---------- sessions (gigs and dates share the mechanic) ---------- */
+function newBub(list,cur){const used=(cur||[]).map(b=>b&&b.l),a=pick(list.filter(x=>!used.includes(x[0])));return{l:a[0],c:a[1]}}
+function fourBub(list){const b=[];for(let i=0;i<4;i++)b.push(newBub(list,b));return b}
+function startGig(o,co){const m=DM[o.dur],thr=Math.round(m.thr*(1+tierIdx(S.fans)*.6)),bonus=style().s>=thr,need=o.easy?18:m.need;
+ S.offers=S.offers.filter(x=>x.id!=o.id);S.ses={kind:'gig',o,start:T(),end:T()+o.dur*HOUR,need,prog:bonus?need/5:0,bonus,thr,co:co||[],coT:{},bub:fourBub(GIGS[o.type].a)};S.at='session';ov=null;render();
+ toast(bonus?`Your style (${style().s}★) impressed them: you start with one star.`:`Reach ${thr}★ career style to start bookings like this with a bonus star.`)}
+function startDate(who){const h=HUB[S.hub],fee=h.club[1]*2+20;if(S.ses)return toast('Finish what you are doing first.');if(!spend(fee,'c'))return;const ok=style().h>=h.club[2];
+ S.ses={kind:'date',who,hub:S.hub,start:T(),end:T()+HOUR,need:24,prog:0,ok,bub:fourBub(DATEA)};S.at='session';ov=null;render();
+ toast(ok?`${NP[who].name} likes how you look tonight.`:`${h.club[0]} expects ${h.club[2]}♥ romance style. You have ${style().h}♥, so tonight counts for half.`)}
+function finish(){const s=S.ses;S.ses=null;if(S.at=='session')S.at='hub';const st=Math.min(5,Math.floor(s.prog/s.need*5+1e-9));const stars='★'.repeat(st)+'☆'.repeat(5-st);let h;
+ if(s.kind=='gig'){const m=DM[s.o.dur],o=s.o;S.gigsDone++;if(st==5)S.fiveStars++;let extra='';
+  s.co.forEach(id=>{S.contacts[id].pro=Math.min(10,S.contacts[id].pro+1)});
+  if(o.rv){if(st>=4){S.beaten[o.rv]=1;S.gems+=3;const p=S.npcs.find(p=>p.rv==o.rv);p.f=Math.round(p.f*.6);extra=`<p>${RV[o.rv].n} left before the decision was announced. The feud is over, and you won it. +3 gems.</p>`}
+   else{S.rival[o.rv]=3;extra=`<p>The brand chose ${RV[o.rv].n}. There will be a rematch.</p>`}}
+  if(st<2){const f=fansPct(-.04),c=Math.round(pay(o)*.1);S.cash+=c;h=`<h2>${esc(o.title)}</h2><div class="stars" style="color:var(--gold)">${stars}</div><p>That went badly, and people talked. ${sgn(f)} fans. They paid a $${c} kill fee.</p>${extra}`}
+  else{const k=st/5,c=Math.round(pay(o)*k),x=Math.round(12*m.c*k),f=Math.round((150+S.fans*.12)*m.f*k*(o.rv&&st>=4?1.5:1));S.cash+=c;S.fans+=f;pinRivals();addXP(x);
+   h=`<h2>${esc(o.title)}</h2><div class="stars" style="color:var(--gold)">${stars}</div><p>${st==5?'Flawless. Full pay.':st>=3?'Solid work.':'You got through it.'}</p><p><b style="color:var(--mint)">+$${fmt(c)}</b> &nbsp; <b>+${x} XP</b> &nbsp; <b style="color:var(--gold)">+${fmt(f)} fans</b></p>${extra}`}
+  if(S.gigsDone%2==0)rivalNext()}
+ else{const c=S.contacts[s.who],n=NP[s.who],g=Math.round(st*6*(s.ok?1:.5));c.love+=g;c.last=T();addXP(st*2);let extra='';
+  if(!S.partner&&c.love>=60){S.partner=s.who;extra=`<p>${n.name} wants to make it official. You're a couple.</p>`}
+  h=`<h2>Date with ${n.name}</h2><div class="stars" style="color:var(--rose)">${'♥'.repeat(st)+'♡'.repeat(5-st)}</div><p>${st>=4?'A very good night.':st>=2?'Pleasant enough.':'Mostly silence and bread.'}${s.ok?'':' A diner posted that you looked underdressed.'}</p><p><b style="color:var(--rose)">+${g} ♥</b> (now ${c.love})</p>${extra}`}
+ save();render();modal(h+okBtn('Collect'))}
+
+/* ---------- rendering ---------- */
+function hud(){const t=tierIdx(S.fans),rem=S.en<S.enMax?5*MIN-(T()-S.enT):0;
+ $('#hud').innerHTML=`<button class="me" data-a="open" data-v="profile"><span class="head">${avatar(S.av,74)}</span><span><b>${esc(S.name||'New face')}</b><small>Lv ${S.lvl} · ${fmt(S.fans)} fans</small></span></button>
+ <div class="tier"><b>${TIERS[t][0]}-List</b> #${rank()}</div><div class="cur"><span class="c">$${fmt(S.cash)}</span><span class="g">◆${S.gems}</span></div>
+ <div class="en">⚡<div class="bar"><i style="width:${Math.min(100,S.en/S.enMax*100)}%"></i></div><b>${S.en}/${S.enMax}</b><span style="color:var(--dim);min-width:52px;text-align:right">${rem?'+1 in '+dur(rem/SPEED):'full'}</span></div><div class="en" style="grid-column:3"><div class="bar mint" style="width:70px"><i style="width:${S.xp/xpNeed()*100}%"></i></div></div>`;
+ const b=$('#banner');if(S.ses&&S.at!='session'){b.hidden=false;b.innerHTML=`<span>${S.ses.kind=='gig'?'Booking':'Date'} in progress</span><span>${dur((S.ses.end-T())/SPEED)} left · return ›</span>`}else b.hidden=true;
+ const n=S.calls.length;$('#nav').innerHTML=[['city','🏙️','City'],['phone','📱','Phone'],['wardrobe','👗','Wardrobe'],['contacts','💬','Contacts'],['ranks','🏆','Ranks']].map(x=>`<button data-a="open" data-v="${x[0]}" class="${ov==x[0]?'on':''}"><span>${x[1]}</span>${x[2]}${x[0]=='phone'&&n?`<i class="badge">${n}</i>`:''}</button>`).join('')}
+const cdBtn=(key,e,label,x,y,act,v)=>{const left=(S.cd[key]||0)-T();return`<button class="node" style="left:${x}%;bottom:${y}%" data-a="${act}" data-v="${v}" ${left>0?'disabled':''}><span>${e}</span><em ${left>0?`data-until="${S.cd[key]}"`:''}>${left>0?dur(left/SPEED):label}</em></button>`};
+function viewHub(){const h=HUB[S.hub],X=[4,22,60,76,88],Y=[9,20,8,22,10];let o=`<div class="scene">${scene(h.id)}<div class="ttl"><h2><small>${h.sub}</small>${h.name}</h2><button class="pill" data-a="open" data-v="city">Travel</button></div>
+ <div style="position:absolute;left:38%;bottom:0">${avatar(S.av,84)}</div>${h.nodes.map((n,i)=>cdBtn(h.id+i,n[0],n[1],X[i],Y[i],'node',i)).join('')}</div><div class="list">`;
+ S.offers.filter(x=>x.hub==h.id).forEach(x=>{o+=`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${x.dur} h limit · about $${fmt(pay(x))} · ${DM[x.dur].need} effort</small></span><button class="btn gold" data-a="gig" data-v="${x.id}">Start</button></div>`});
+ const el=S.offers.filter(x=>x.hub!=h.id);if(el.length)o+=`<div class="note" style="padding:0 4px">${el.length} booking${el.length>1?'s':''} waiting elsewhere: ${el.map(x=>HUB[x.hub].name).join(', ')}.</div>`;
+ if(!S.offers.length)o+=`<div class="note" style="padding:0 4px">No bookings yet. Check your phone: your agent calls with work.</div>`;
+ o+=`<button class="card" data-a="open" data-v="club"><span class="ic">🍸</span><span class="tx"><b>${h.club[0]}</b><small>Meet people, go on dates · $${h.club[1]} cover</small></span><span class="btn ghost">Enter</span></button>
+ <button class="card" data-a="open" data-v="shop"><span class="ic">🛍️</span><span class="tx"><b>${h.shop}</b><small>Clothes that raise your style</small></span><span class="btn ghost">Browse</span></button>`;
+ if(h.id=='alder')o+=`<button class="card" data-a="goHome"><span class="ic">🏠</span><span class="tx"><b>Your flat</b><small>Furniture, pets, family</small></span><span class="btn ghost">Go in</span></button>`;
+ return o+'</div>'}
+function viewHome(){let o=`<div class="scene">${scene('home')}<div class="ttl"><h2><small>Alder Row, fourth floor</small>Your flat</h2><button class="pill" data-a="leaveHome">Go out</button></div>
+ <div class="home-f">${S.furn.map(id=>FURN.find(f=>f.id==id).e).join('')}</div><div style="position:absolute;left:40%;bottom:0">${avatar(S.av,84)}</div>`;
+ const xs=[4,20,62,78,90];let i=0;S.pets.forEach(id=>{const p=PETS.find(p=>p.id==id);o+=cdBtn('pet'+id,p.e,p.name,xs[i%5],8+(i%2)*12,'pet',id);i++});
+ if(S.baby)o+=cdBtn('baby','👶','Baby',xs[i%5],12,'pet','baby');
+ o+=`</div><div class="sec">Home store</div><div class="list">`;
+ FURN.forEach(f=>{const own=S.furn.includes(f.id);o+=`<div class="card"><span class="ic">${f.e}</span><span class="tx"><b>${f.name}</b><small>${f.h?'+'+f.h+'♥ ':''}${f.s?'+'+f.s+'★':''}</small></span>${own?'<span class="note" style="padding:0">Owned</span>':`<button class="btn ${f.cur=='g'?'':'mint'}" data-a="buyF" data-v="${f.id}">${f.cur=='g'?'◆'+f.price:'$'+fmt(f.price)}</button>`}</div>`});
+ o+=`</div><div class="sec">Pets</div><div class="note">Pets live here and can be tapped every 20 minutes for energy or cash.</div><div class="list">`;
+ PETS.forEach(p=>{const own=S.pets.includes(p.id);o+=`<div class="card"><span class="ic">${p.e}</span><span class="tx"><b>${p.name}</b></span>${own?'<span class="note" style="padding:0">Yours</span>':`<button class="btn" data-a="buyP" data-v="${p.id}">◆${p.price}</button>`}</div>`});
+ return o+'</div>'}
+function starRow(p,need){let o='';for(let i=0;i<5;i++){const f=Math.max(0,Math.min(1,p/need*5-i));o+=`<span class="star" style="--f:${f*100}%">★</span>`}return o}
+function viewSes(){const s=S.ses,g=s.kind=='gig',n=g?null:NP[s.who];
+ let o=`<div class="scene">${scene(g?'stage':'date')}<div class="ttl"><h2><small>${g?GIGS[s.o.type].e+' Booking':'Date at '+HUB[s.hub].club[0]}</small>${g?esc(s.o.title):n.name}</h2><button class="pill" data-a="stepOut">Step out</button></div>
+ <div class="sesbar ${g?'':'hearts'}"><div class="stars">${starRow(s.prog,s.need)}</div><div><b data-until="${s.end}" data-k="1">${dur((s.end-T())/SPEED)}</b> left · ${Math.floor(s.prog)}/${s.need}</div></div>
+ <div style="position:absolute;left:${g?40:26}%;bottom:0">${avatar(S.av,84)}</div>`;
+ if(g)s.co.forEach((id,i)=>{const left=(s.coT[id]||0)-T();o+=`<div class="co" style="left:${i?72:8}%"><button data-a="co" data-v="${id}" ${left>0?'disabled':''}>${avatar(npcAv(NP[id].seed),64)}<small ${left>0?`data-until="${s.coT[id]}"`:''}>${left>0?dur(left/SPEED):'Tap: '+NP[id].name.split(' ')[0]}</small></button></div>`});
+ else o+=`<div style="position:absolute;left:56%;bottom:0">${avatar(npcAv(n.seed),84)}</div>`;
+ o+=`</div><div class="bubbles">${s.bub.map((b,i)=>`<button class="bub ${g?'':'date'}" data-a="bub" data-v="${i}" ${S.en<b.c?'disabled':''}><span>${b.l}</span><i>⚡${b.c}</i></button>`).join('')}</div>
+ <div class="note">${S.en<1?'Out of energy. It comes back at 1 per 5 minutes; city objects sometimes drop some. The clock keeps running while you are away.':g?'Each action costs energy and fills the stars. Five stars before the clock runs out pays in full. Under two stars costs you fans.':'Same idea as a booking, but you earn hearts.'}</div>`;
+ return o}
+function render(){hud();const m=$('#main');if(!S.made){m.innerHTML='';return openOv('create')}
+ if(S.at=='session'&&!S.ses)S.at='hub';m.innerHTML=S.at=='session'?viewSes():S.at=='home'?viewHome():viewHub();if(ov)drawOv();else $('#ov').hidden=true}
+
+/* ---------- overlays ---------- */
+function openOv(k,d){ov=k;ovD=d;drawOv();hud()}
+function closeOv(){ov=null;$('#ov').hidden=true;hud()}
+function head(t,noClose){return`<header><h2>${t}</h2>${noClose?'':'<button class="pill" data-a="close">Close</button>'}</header>`}
+function drawOv(){const e=$('#ov');e.hidden=false;const sc=e.querySelector('.body')?e.querySelector('.body').scrollTop:0;e.innerHTML=OV[ov]();const b=e.querySelector('.body');if(b)b.scrollTop=sc}
+function lookUI(){const a=S.av;return`<div class="sec">Skin</div><div class="row">${SKIN.map((c,i)=>`<button class="sw2 ${a.skin==i?'on':''}" style="background:${c}" data-a="look" data-v="skin:${i}"></button>`).join('')}</div>
+ <div class="sec">Hair</div><div class="row">${HAIRS.map(h=>`<button class="opt ${a.hair==h?'on':''}" data-a="look" data-v="hair:${h}">${h}</button>`).join('')}</div>
+ <div class="row">${HAIRC.map((c,i)=>`<button class="sw2 ${a.hc==i?'on':''}" style="background:${c}" data-a="look" data-v="hc:${i}"></button>`).join('')}</div>
+ <div class="sec">Face</div><div class="row">${['Round eyes','Lashes','Sleepy'].map((n,i)=>`<button class="opt ${a.eyes==i?'on':''}" data-a="look" data-v="eyes:${i}">${n}</button>`).join('')}</div>
+ <div class="row">${['Smile','Lipstick','Smirk'].map((n,i)=>`<button class="opt ${a.mouth==i?'on':''}" data-a="look" data-v="mouth:${i}">${n}</button>`).join('')}</div>`}
+const dressTop=()=>{const s=style();return`<div class="dress">${avatar(S.av,96)}<div class="sty"><b style="color:var(--gold)">${s.s}★</b> career style<br><b style="color:var(--rose)">${s.h}♥</b> romance style<br><small style="color:var(--dim)">Worn clothes and owned<br>furniture both count.</small></div></div>`};
+const itemCard=(i,mode)=>{const own=S.own.includes(i.id),on=S.av[i.slot]==i.id;return`<button class="it ${on?'on':''}" data-a="${own?'wear':'buy'}" data-v="${i.id}"><div class="sw" style="background:${i.color}"></div>${i.name}<small>${i.h}♥ ${i.s}★</small><div class="p">${own?(on?'Wearing':'Wear'):i.cur=='g'?'◆'+i.price:'$'+fmt(i.price)}</div></button>`};
+const OV={
+create:()=>head('Velvet Rope',1)+`<div class="body"><div class="dress">${avatar(S.av,110)}<div class="sty" style="max-width:190px">You fold shirts at a thrift shop in Alder Row. Nobody knows your name. Start by choosing one.</div></div>
+ <div class="row"><input type="text" id="nm" maxlength="18" placeholder="Stage name" value="${esc(S.name)}"></div>${lookUI()}<div class="row"><button class="btn gold" data-a="begin" style="width:100%;padding:12px">Start at the bottom of the E-List</button></div></div>`,
+city:()=>head('Port Solace')+`<div class="body"><div class="list">${HUBS.map(h=>{const open=S.lvl>=h.lvl;return`<button class="card" data-a="travel" data-v="${h.id}" ${open?'':'disabled'}><span class="ic">${h.nodes[0][0]}</span><span class="tx"><b>${h.name}</b><small>${h.sub} · ${open?h.club[0]+', '+h.shop:'opens at level '+h.lvl}</small></span>${S.hub==h.id&&S.at=='hub'?'<span class="note" style="padding:0">Here</span>':open?'<span class="btn ghost">Go</span>':'🔒'}</button>`}).join('')}
+ <button class="card" data-a="goHome"><span class="ic">🏠</span><span class="tx"><b>Your flat</b><small>Furniture, pets, family</small></span><span class="btn ghost">Go</span></button></div></div>`,
+phone:()=>{let o=head('Phone')+'<div class="body"><div class="sec">Calls waiting</div><div class="list">';
+ if(!S.calls.length)o+='<div class="note" style="padding:0 4px">Nothing right now. Your agent rings with bookings; your publicist rings when there is a story to manage. Unanswered publicity calls cost fans.</div>';
+ S.calls.forEach(c=>{const t=CALLS[c.tpl],f=typeof t.from=='function'?t.from(c.d):t.from;o+=`<button class="card" data-a="call" data-v="${c.id}"><span class="ic">📞</span><span class="tx"><b>${f}</b><small>Expires in <span data-until="${c.exp}">${dur((c.exp-T())/SPEED)}</span></small></span><span class="btn">Answer</span></button>`});
+ o+='</div><div class="sec">Accepted bookings</div><div class="list">'+(S.offers.map(x=>`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${HUB[x.hub].name} · ${x.dur} h · $${fmt(pay(x))}</small></span></div>`).join('')||'<div class="note" style="padding:0 4px">None.</div>')+'</div></div>';return o},
+call:()=>{const c=S.calls.find(x=>x.id==ovD);if(!c)return OV.phone();const t=CALLS[c.tpl],f=typeof t.from=='function'?t.from(c.d):t.from,ch=typeof t.ch=='function'?t.ch(c.d):t.ch;
+ return head(f)+`<div class="body" style="padding:12px"><div class="msg">${t.text(c.d)}</div><div class="choices">${ch.map((x,i)=>`<button data-a="answer" data-v="${i}">${x[0]}</button>`).join('')}</div></div>`},
+wardrobe:()=>{const tabs=[['look','Look'],['top','Tops'],['bottom','Bottoms'],['dress','Dresses & suits'],['shoes','Shoes'],['acc','Extras']];
+ let o=head('Wardrobe')+dressTop()+`<div class="tabs">${tabs.map(t=>`<button class="${tab==t[0]?'on':''}" data-a="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div><div class="body">`;
+ if(tab=='look')return o+lookUI()+'</div>';const its=ITEMS.filter(i=>i.slot==tab&&S.own.includes(i.id));
+ o+=`<div class="grid">${its.map(i=>itemCard(i)).join('')}${tab=='dress'||tab=='acc'?`<button class="it" data-a="unwear" data-v="${tab}"><div class="sw">✕</div>None<small>&nbsp;</small><div class="p">Take off</div></button>`:''}</div><div class="note">Boutiques in each district sell more. A dress or suit replaces top and bottom.</div></div>`;return o},
+shop:()=>{const h=HUB[S.hub];return head(h.shop)+dressTop()+`<div class="body"><div class="grid">${ITEMS.filter(i=>i.hub==h.id).map(i=>itemCard(i)).join('')}</div><div class="note">◆ pieces cost gems. Tap an owned piece to wear it.</div></div>`},
+club:()=>{const h=HUB[S.hub],paid=S.cd['club'+h.id]>T();let o=head(h.club[0])+'<div class="body">';
+ if(!paid)return o+`<div class="list"><div class="card"><span class="ic">🚪</span><span class="tx"><b>$${h.club[1]} cover</b><small>Good for one hour inside.</small></span><button class="btn mint" data-a="cover">Pay</button></div></div></div>`;
+ o+='<div class="sec">In the room tonight</div><div class="list">';NPCS.filter(n=>n.hub==h.id).forEach(n=>{const c=S.contacts[n.id],fee=h.club[1]*3+20;
+  o+=`<div class="card"><span class="cav">${avatar(npcAv(n.seed),100)}</span><span class="tx"><b>${n.name}</b><small>${n.job}${c?' · in your contacts':''}</small></span>${c?(c.rom?`<button class="btn" data-a="date" data-v="${n.id}">Date · $${h.club[1]*2+20}</button>`:'<span class="note" style="padding:0">Say hi ✓</span>'):`<button class="btn mint" data-a="network" data-v="${n.id}">Network · $${fee}</button>`}</div>`});
+ const far=Object.keys(S.contacts).filter(id=>S.contacts[id].rom&&NP[id].hub!=h.id);if(far.length){o+='</div><div class="sec">Invite someone here</div><div class="list">'+far.map(id=>`<div class="card"><span class="cav">${avatar(npcAv(NP[id].seed),100)}</span><span class="tx"><b>${NP[id].name}</b><small>${S.contacts[id].love}♥</small></span><button class="btn" data-a="date" data-v="${id}">Date · $${h.club[1]*2+20}</button></div>`).join('')}
+ return o+`</div><div class="note">Dates here expect ${h.club[2]}♥ romance style; below that the evening only counts for half.</div></div>`},
+contacts:()=>{let o=head('Contacts')+'<div class="body"><div class="list">';const ids=Object.keys(S.contacts);
+ if(!ids.length)o+='<div class="note" style="padding:0 4px">Nobody yet. Pay the cover at a club and network. Contacts can co-star in bookings, and you can flirt with them.</div>';
+ ids.forEach(id=>{const n=NP[id],c=S.contacts[id],isP=S.partner==id;let act='';
+  if(!c.rom)act=`<button class="btn ghost" data-a="flirt" data-v="${id}">Flirt · $40</button>`;
+  else if(isP&&!S.married&&c.love>=200)act=`<button class="btn gold" data-a="propose">Propose · $2,000</button>`;
+  else if(isP&&S.married&&!S.baby&&c.love>=400)act=`<button class="btn gold" data-a="family">Start a family · $5,000</button>`;
+  else act=`<span class="note" style="padding:0">${isP?(S.married?'Spouse':'Partner'):'Dating'}</span>`;
+  o+=`<div class="card"><span class="cav">${avatar(npcAv(n.seed),100)}</span><span class="tx"><b>${n.name}</b><small>${n.job} · ${HUB[n.hub].name}</small><div class="bar" style="margin-top:4px"><i style="width:${c.pro*10}%"></i></div>${c.rom?`<div class="bar pink" style="margin-top:3px"><i style="width:${Math.min(100,c.love/4)}%"></i></div><small>${c.love}♥ · ${!S.partner?'official at 60':!S.married?'propose at 200':'family at 400'}</small>`:''}</span>${act}</div>`});
+ return o+'</div><div class="note">Gold bar: working relationship (stronger co-star bursts). Pink bar: romance. Go to a club to take someone on a date. A partner left alone for a day will call.</div></div>'},
+pickco:()=>{const o=S.offers.find(x=>x.id==ovD.id);return head('Bring co-stars?')+`<div class="body"><div class="note" style="padding-top:10px">Pick up to two. Tapping a co-star during the booking gives a burst of progress.</div><div class="list">${Object.keys(S.contacts).map(id=>`<button class="card" data-a="pickco" data-v="${id}" style="${ovD.co.includes(id)?'border-color:var(--gold)':''}"><span class="cav">${avatar(npcAv(NP[id].seed),100)}</span><span class="tx"><b>${NP[id].name}</b><small>Working relationship ${S.contacts[id].pro}/10</small></span>${ovD.co.includes(id)?'✓':''}</button>`).join('')}
+ <button class="btn gold" data-a="gigGo" style="padding:12px">Start: ${esc(o.title)}</button></div></div>`},
+ranks:()=>{const all=S.npcs.map(p=>({n:p.n,f:p.f,rv:p.rv})).concat([{n:S.name,f:S.fans,me:1}]).sort((a,b)=>b.f-a.f||(a.me?1:-1)),mi=all.findIndex(p=>p.me);
+ let o=head('The List')+'<div class="body">';if(mi==0)o+=`<div class="list"><div class="card"><span class="ic">👑</span><span class="tx"><b>You are number one.</b><small>Stage a comeback: return to the E-List with 0 fans, keep everything else, gain +3 maximum energy for good and an exclusive piece.</small></span><button class="btn gold" data-a="comeback">Comeback</button></div></div>`;
+ let last=-1,lt='';all.forEach((p,i)=>{const show=i<5||Math.abs(i-mi)<=6||i==all.length-1;if(!show){if(last==i-1)o+='<div class="rk"><span>…</span><span></span><span></span></div>';return}last=i;const t=TIERS[tierIdx(p.f)][0];if(t!=lt){o+=`<div class="th">${t}-List</div>`;lt=t}
+  o+=`<div class="rk ${p.me?'me2':p.rv?'rv':''}"><span>#${i+1}</span><span>${esc(p.n)}${p.rv?' (rival)':''}</span><span>${fmt(p.f)}</span></div>`});
+ return o+`<div class="note" style="padding-top:10px">Tiers: ${TIERS.map(t=>t[0]+' '+fmt(t[1])).join(' · ')}. Everyone else's numbers move too.</div></div>`},
+profile:()=>{const s=style(),today=new Date().toDateString(),ads=S.ads.day==today?S.ads.n:0;
+ return head(esc(S.name))+`<div class="body">${dressTop()}<div class="list">
+ <div class="card"><span class="ic">⚡</span><span class="tx"><b>Refill energy</b><small>Back to ${S.enMax} at once</small></span><button class="btn" data-a="refill">◆5</button></div>
+ <div class="card"><span class="ic">📺</span><span class="tx"><b>Sponsor break</b><small>Sit through 15 seconds for a gem · ${5-ads} left today</small></span><button class="btn mint" data-a="ad" ${ads>=5?'disabled':''}>Watch</button></div></div>
+ <div class="sec">Record</div><div class="note">${S.gigsDone} bookings, ${S.fiveStars} with five stars · ${S.comebacks} comeback${S.comebacks==1?'':'s'} · energy cap ${S.enMax}${SPEED>1?' · clock ×'+SPEED:''}</div>
+ <div class="sec">Achievements</div><div class="list">${ACH.map(a=>`<div class="card" style="${S.ach[a[0]]?'':'opacity:.5'}"><span class="ic">${S.ach[a[0]]?'🏅':'▫️'}</span><span class="tx"><b>${a[1]}</b></span><span style="color:var(--rose);font-weight:700">◆${a[3]}</span></div>`).join('')}</div>
+ <div class="sec">How it works</div><div class="note">Answer your agent's calls for bookings. In a booking, spend energy on actions to fill five stars before the clock ends. Energy returns at 1 per 5 minutes; tap street objects for small drops. Clothes and furniture raise style: enough ★ starts a booking with a free star, enough ♥ makes dates count fully. Reach #1 and you can stage a comeback.</div>
+ <div class="row"><button class="btn ghost" data-a="wipe">Erase save</button></div></div>`}};
+
+/* ---------- actions ---------- */
+const A={
+open(v){if(v=='shop'||v=='club'){if(S.at!='hub')return}openOv(v)},close(){closeOv()},closeModal(){closeModal()},
+tab(v){tab=v;drawOv()},
+look(v){const[k,x]=v.split(':');S.av[k]=k=='hair'?x:+x;const n=$('#nm');if(n)S.name=n.value;drawOv();hud()},
+begin(){const n=$('#nm').value.trim();if(!n)return toast('Pick a stage name first.');S.name=n;S.made=true;S.enT=T();closeOv();director();render();save();toast('Your phone is ringing.')},
+travel(v){if(S.lvl<HUB[v].lvl)return;S.hub=v;S.at='hub';closeOv();render()},
+goHome(){S.at='home';closeOv();render()},leaveHome(){S.at='hub';render()},
+toSes(){if(S.ses){S.at='session';closeOv();render()}},stepOut(){S.at='hub';render()},
+node(i){const h=HUB[S.hub],k=h.id+i;if((S.cd[k]||0)>T())return;S.cd[k]=T()+h.nodes[i][2]*MIN;drop();render()},
+pet(id){const k=id=='baby'?'baby':'pet'+id;if((S.cd[k]||0)>T())return;S.cd[k]=T()+(id=='baby'?30:20)*MIN;if(Math.random()<.5){const n=id=='baby'?2:1;S.en+=n;fl('+'+n+' ⚡','#f2c14e')}else{const c=rnd(10,25);S.cash+=c;fl('+$'+c,'#7fe0c3')}render()},
+gig(v){if(S.ses)return toast('You are already committed elsewhere. Finish that first.');const o=S.offers.find(x=>x.id==v);if(!o)return;if(Object.keys(S.contacts).length)openOv('pickco',{id:o.id,co:[]});else startGig(o,[])},
+pickco(id){const c=ovD.co,i=c.indexOf(id);if(i>=0)c.splice(i,1);else if(c.length<2)c.push(id);else return toast('Two at most.');drawOv()},
+gigGo(){const o=S.offers.find(x=>x.id==ovD.id);if(o)startGig(o,ovD.co)},
+bub(i){const s=S.ses;if(!s)return;const b=s.bub[i];if(S.en<b.c)return toast('Not enough energy.');S.en-=b.c;if(S.en<S.enMax&&S.en+b.c>=S.enMax)S.enT=T();
+ const crit=Math.random()<.12,g=b.c+(crit?1:0);s.prog+=g;fl((crit?'Great! ':'')+'+'+g+(s.kind=='gig'?' ★':' ♥'),s.kind=='gig'?'#f2c14e':'#ff9fb8');
+ if(Math.random()<.35){if(s.kind=='gig'&&Math.random()<.5){const c=rnd(2,6)*b.c;S.cash+=c;setTimeout(()=>fl('+$'+c,'#7fe0c3'),150)}else addXP(1)}
+ s.bub[i]=newBub(s.kind=='gig'?GIGS[s.o.type].a:DATEA,s.bub);if(s.prog>=s.need)finish();else render()},
+co(id){const s=S.ses;if(!s||(s.coT[id]||0)>T())return;const c=S.contacts[id],g=3+Math.min(5,c.pro);s.prog+=g;s.coT[id]=T()+8*MIN;fl(`${NP[id].name.split(' ')[0]}: +${g} ★`,'#f2c14e');if(s.prog>=s.need)finish();else render()},
+call(v){openOv('call',+v)},
+answer(i){const c=S.calls.find(x=>x.id==ovD);if(!c)return;const t=CALLS[c.tpl],ch=typeof t.ch=='function'?t.ch(c.d):t.ch,reply=ch[i][1](c.d);S.calls=S.calls.filter(x=>x.id!=c.id);
+ const f=typeof t.from=='function'?t.from(c.d):t.from;save();render();openOv('phone');modal(`<h3>${f}</h3><div class="msg">${reply}</div>`+okBtn('Hang up'))},
+buy(v){const i=IT[v];if(!spend(i.price,i.cur))return;S.own.push(v);fl('Bought','#7fe0c3');A.wear(v)},
+wear(v){const i=IT[v];if(i.slot=='dress'){S.av.dress=v}else if(i.slot=='top'||i.slot=='bottom'){S.av.dress=null;S.av[i.slot]=v}else S.av[i.slot]=v;render()},
+unwear(v){S.av[v]=null;render()},
+buyF(v){const f=FURN.find(x=>x.id==v);if(!spend(f.price,f.cur))return;S.furn.push(v);render()},
+buyP(v){const p=PETS.find(x=>x.id==v);if(!spend(p.price,'g'))return;S.pets.push(v);render()},
+cover(){const h=HUB[S.hub];if(!spend(h.club[1],'c'))return;S.cd['club'+h.id]=T()+HOUR;drawOv();hud()},
+network(v){const h=HUB[S.hub];if(!spend(h.club[1]*3+20,'c'))return;S.contacts[v]={pro:1,love:0,rom:false,last:0};addXP(3);toast(NP[v].name+' saved your number.');render()},
+flirt(v){if(!spend(40,'c'))return;const c=S.contacts[v];c.rom=true;c.love+=5;toast(NP[v].name+' is interested. Take them on a date at a club.');render()},
+date(v){startDate(v)},
+propose(){if(!spend(2000,'c'))return;S.married=true;const f=fansPct(.08);render();modal(`<h2>Married</h2><p>${NP[S.partner].name} said yes before you finished the sentence. The photos sold for more than the ring. ${sgn(f)} fans.</p>`+okBtn())},
+family(){if(!spend(5000,'c'))return;S.baby=true;const f=fansPct(.1);render();modal(`<h2>A new arrival</h2><p>Your family has grown by one. They live at the flat and can be tapped for energy every 30 minutes, which is not how babies work, but here we are. ${sgn(f)} fans.</p>`+okBtn())},
+refill(){if(S.en>=S.enMax)return toast('Already full.');if(!spend(5,'g'))return;S.en=S.enMax;render()},
+ad(){const today=new Date().toDateString();if(S.ads.day!=today)S.ads={day:today,n:0};if(S.ads.n>=5)return;let n=15;const tick=()=>{if(n<=0){S.ads.n++;S.gems++;save();render();return modal('<h2>+1 gem</h2><p>Thank you for your attention.</p>'+okBtn())}
+  modal(`<h3>A word from Kestrel Cola</h3><p style="font-size:40px;margin:6px">🥤</p><p>"It's a drink." (This is a pretend advert. Nothing is being shown or tracked.)</p><p style="color:var(--dim)">${n}s</p>`);n--;setTimeout(tick,1000)};tick()},
+comeback(){if(rank()!=1)return;modal(`<h2>Stage a comeback?</h2><p>Your fans return to 0 and you rejoin the E-List. You keep cash, gems, wardrobe, home, level and contacts. Maximum energy rises by 3 for good, and you receive an exclusive piece.</p><div class="choices"><button data-a="comebackGo" style="text-align:center;background:var(--gold);color:#3a2800;font-weight:700">Disappear, then return</button><button data-a="closeModal" style="text-align:center">Stay on top</button></div>`)},
+comebackGo(){const piece=ENCORE[S.comebacks%ENCORE.length];S.comebacks++;S.enMax+=3;S.en=S.enMax;S.fans=0;if(!S.own.includes(piece))S.own.push(piece);S.rival={sloane:0,dax:0};S.beaten={};S.offers=S.offers.filter(o=>!o.rv);S.calls=S.calls.filter(c=>!c.tpl.startsWith('rv'));genNPCs();save();render();
+ modal(`<h2>Second act</h2><p>You vanished for a season and came back unrecognisable. Energy cap is now ${S.enMax}. "${IT[piece].name}" is in your wardrobe.</p>`+okBtn())},
+wipe(){modal(`<h2>Erase everything?</h2><p>This deletes your save on this device.</p><div class="choices"><button data-a="wipeGo" style="text-align:center;background:var(--coral);font-weight:700">Erase</button><button data-a="closeModal" style="text-align:center">Cancel</button></div>`)},
+wipeGo(){localStorage.removeItem(KEY);location.reload()}};
+function drop(){const r=Math.random();if(r<.3){S.en++;fl('+1 ⚡','#f2c14e')}else if(r<.75){const c=rnd(5,15);S.cash+=c;fl('+$'+c,'#7fe0c3')}else{addXP(1);fl('+1 XP','#fff')}}
+
+/* ---------- boot ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;px=e.clientX||px;py=e.clientY||py;const f=A[b.dataset.a];if(f)f(b.dataset.v,b)});
+let saveN=0;
+function tick(){director();hud();let need=false;document.querySelectorAll('[data-until]').forEach(el=>{const left=(+el.dataset.until-T())/SPEED;el.textContent=dur(left);if(left<=0&&!el.dataset.k)need=true});
+ if(S.at=='session'&&S.ses){const en=S.en;document.querySelectorAll('.bub').forEach((b,i)=>{b.disabled=en<S.ses.bub[i].c})}
+ if(need){if(ov=='create')return;render()}if(++saveN%10==0)save()}
+load();director();render();setInterval(tick,1000);
+addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);
+window.__vr={get S(){return S},T,finish,save,rank};
+</script>
+</body>
+</html>
