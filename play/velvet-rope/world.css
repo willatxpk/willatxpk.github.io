@@ -54,59 +54,28 @@
 .post{background:var(--panel);border-radius:12px;padding:8px 12px;font-size:13px}.post b{color:var(--gold)}.post small{color:var(--dim)}
 #nav button svg{width:23px;height:23px;display:block;margin:0 auto 1px}
 
-/* ---- rig poses ---- */
-.actor .j{transform-origin:0 0}
-.av .open{opacity:0}.av .face{transform:translateX(2.2px)}
-.actor .hip0,.actor .hip1,.actor .kn0,.actor .kn1,.actor .sho0,.actor .sho1,.actor .elb0,.actor .elb1,.actor .torso,.actor .head,.actor .face,.actor .all{transition:transform .22s ease-out}
-.actor .sho0{transform:rotate(9deg)}.actor .sho1{transform:rotate(-4deg)}.actor .elb0{transform:rotate(-15deg)}.actor .elb1{transform:rotate(-10deg)}.actor .wri0{transform:rotate(-6deg)}.actor .wri1{transform:rotate(8deg)}
-.actor .wri0,.actor .wri1{transition:transform .22s ease-out}
-/* weight on the near leg, far knee loose */
-.actor .hip0{transform:rotate(3deg)}.actor .hip1{transform:rotate(-8deg)}.actor .kn1{transform:rotate(5deg)}
-/* resting variants, overridden by any pose below */
-.actor.r1 .sho0{transform:rotate(42deg)}.actor.r1 .elb0{transform:rotate(-88deg)}.actor.r1 .wri0{transform:rotate(38deg)}
-.actor.r2 .sho0{transform:rotate(14deg)}.actor.r2 .elb0{transform:rotate(-112deg)}.actor.r2 .wri0{transform:rotate(16deg)}
-.actor.r3 .hip0{transform:rotate(8deg)}.actor.r3 .hip1{transform:rotate(-3deg)}.actor.r3 .kn1{transform:rotate(4deg)}.actor.r3 .sho1{transform:rotate(-14deg)}.actor.r3 .elb1{transform:rotate(-26deg)}
-.actor .torso{animation:breathe 3.4s ease-in-out var(--d,0s) infinite}
-.actor .eyes{animation:blink 4.3s linear var(--d,0s) infinite}
-.actor .head{animation:look 6.5s ease-in-out var(--d,0s) infinite}
-.actor .hair{animation:sway 3.4s ease-in-out var(--d,0s) infinite}
-.actor .hem{animation:sway 4s ease-in-out var(--d,0s) infinite}
-@keyframes breathe{0%,100%{transform:translateX(-1px) rotate(-2.2deg)}50%{transform:translate(-1px,-1px) rotate(-1.6deg)}}
-@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
-@keyframes look{0%,40%,100%{transform:rotate(3.5deg)}55%,80%{transform:rotate(6deg)}}
-@keyframes sway{0%,100%{transform:skewX(-.8deg)}50%{transform:skewX(1deg)}}
-.actor.walk .hip0{animation:lg .74s linear infinite}.actor.walk .hip1{animation:lg .74s linear -.37s infinite}
-.actor.walk .kn0{animation:kn .74s linear infinite}.actor.walk .kn1{animation:kn .74s linear -.37s infinite}
-.actor.walk .sho0{animation:am .74s ease-in-out -.37s infinite}.actor.walk .sho1{animation:am .74s ease-in-out infinite}
-.actor.walk .elb0,.actor.walk .elb1{transform:rotate(-16deg)}
-.actor.walk .all{animation:bobw .37s ease-in-out infinite}
-.actor.walk .wri0,.actor.walk .wri1{transform:rotate(-8deg)}.actor.walk .face{transform:translateX(3px)}.actor.walk .head{animation:none;transform:rotate(1.5deg)}
-.actor.walk .torso{animation:none;transform:rotate(1.5deg)}
-.actor.walk .hair{animation:hw .37s ease-in-out infinite alternate}.actor.walk .hem{animation:hmw .37s ease-in-out infinite alternate}
-@keyframes lg{0%{transform:rotate(-19deg)}50%{transform:rotate(17deg)}100%{transform:rotate(-19deg)}}
-@keyframes kn{0%,45%{transform:rotate(2deg)}72%{transform:rotate(36deg)}100%{transform:rotate(2deg)}}
-@keyframes am{0%,100%{transform:rotate(-17deg)}50%{transform:rotate(19deg)}}
-@keyframes bobw{0%,100%{transform:translateY(1px)}50%{transform:translateY(-1.6px)}}
-@keyframes hw{from{transform:skewX(2deg)}to{transform:skewX(5deg)}}
-@keyframes hmw{from{transform:skewX(-4deg)}to{transform:skewX(4deg)}}
-.actor.talk .shut,.actor.laugh .shut{opacity:0}.actor.talk .open,.actor.laugh .open{opacity:1}
-.actor.talk .mouth{animation:tk .26s ease-in-out infinite alternate}.actor.talk .elb1{animation:gest 1.1s ease-in-out infinite alternate}.actor.talk .sho1{transform:rotate(-14deg)}
-@keyframes tk{from{transform:scale(.8,.3)}to{transform:scale(1,1.15)}}@keyframes gest{from{transform:rotate(-112deg)}to{transform:rotate(-140deg)}}
-.actor.wave .sho1{transform:rotate(-138deg)}.actor.wave .elb1{animation:wv .3s ease-in-out infinite alternate}
-@keyframes wv{from{transform:rotate(-38deg)}to{transform:rotate(12deg)}}
-.actor.pose .sho0{transform:rotate(44deg)}.actor.pose .elb0{transform:rotate(-92deg)}.actor.pose .wri0,.actor.pose2 .wri0{transform:rotate(40deg)}.actor.pose2 .wri1{transform:rotate(-30deg)}.actor.wave .wri1{transform:rotate(-14deg)}.actor.reach .wri1{transform:rotate(-18deg)}.actor.pose .sho1{transform:rotate(-12deg)}.actor.pose .hip1{transform:rotate(-9deg)}.actor.pose .torso{animation:none;transform:rotate(-4deg)}.actor.pose .head{animation:none;transform:rotate(7deg)}
-.actor.pose2 .sho1{transform:rotate(-152deg)}.actor.pose2 .elb1{transform:rotate(-62deg)}.actor.pose2 .sho0{transform:rotate(40deg)}.actor.pose2 .elb0{transform:rotate(-88deg)}.actor.pose2 .hip0{transform:rotate(10deg)}.actor.pose2 .torso{animation:none;transform:rotate(5deg)}.actor.pose2 .head{animation:none;transform:rotate(-8deg)}
-.actor.laugh .torso{animation:lf .22s ease-in-out infinite alternate}.actor.laugh .head{animation:none;transform:rotate(-7deg)}.actor.laugh .eyes{animation:none;transform:scaleY(.25)}.actor.laugh .elb0{transform:rotate(-105deg)}
-@keyframes lf{from{transform:translateY(0)}to{transform:translateY(-2px) rotate(-1.5deg)}}
-.actor.toast .sho1{transform:rotate(-58deg)}.actor.toast .elb1{animation:ts .5s ease-in-out infinite alternate}@keyframes ts{from{transform:rotate(-82deg)}to{transform:rotate(-104deg)}}
-.actor.reach .sho1{transform:rotate(-78deg)}.actor.reach .elb1{animation:rc .2s ease-in-out infinite alternate}.actor.reach .torso{animation:none;transform:rotate(7deg)}@keyframes rc{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
-.actor.dance .all{animation:dn .42s ease-in-out infinite alternate}.actor.dance .sho0{animation:da0 .84s ease-in-out infinite alternate}.actor.dance .sho1{animation:da1 .84s ease-in-out infinite alternate}.actor.dance .elb0{transform:rotate(40deg)}.actor.dance .elb1{transform:rotate(-40deg)}.actor.dance .torso{animation:dt .42s ease-in-out infinite alternate}.actor.dance .kn0{transform:rotate(8deg)}
-@keyframes dn{from{transform:translateY(0)}to{transform:translateY(-4px)}}@keyframes da0{from{transform:rotate(30deg)}to{transform:rotate(125deg)}}@keyframes da1{from{transform:rotate(-125deg)}to{transform:rotate(-30deg)}}@keyframes dt{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
-.actor.clap .sho0{transform:rotate(18deg)}.actor.clap .sho1{transform:rotate(-18deg)}.actor.clap .elb0{animation:c0 .16s linear infinite alternate}.actor.clap .elb1{animation:c1 .16s linear infinite alternate}
-@keyframes c0{from{transform:rotate(-128deg)}to{transform:rotate(-105deg)}}@keyframes c1{from{transform:rotate(128deg)}to{transform:rotate(105deg)}}
-.actor.phone .sho1{transform:rotate(-34deg)}.actor.phone .elb1{transform:rotate(-168deg)}
-.actor.cross .sho0{transform:rotate(16deg)}.actor.cross .elb0{transform:rotate(-104deg)}.actor.cross .sho1{transform:rotate(-16deg)}.actor.cross .elb1{transform:rotate(104deg)}.actor.cross .brow{transform:translateY(1px)}
-.actor.sad .head{animation:none;transform:rotate(9deg) translateY(1.5px)}.actor.sad .brow{transform:scaleY(-.8)}
-.actor.lean .torso{animation:none;transform:rotate(9deg)}.actor.lean .eyes{animation:none;transform:scaleY(.12)}.actor.lean .sho1{transform:rotate(-55deg)}.actor.lean .elb1{transform:rotate(-20deg)}
-.actor.spin .flip>div{animation:sp .7s ease-in-out 1}@keyframes sp{50%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
-@media (prefers-reduced-motion:reduce){.actor .torso,.actor .head,.actor .hair,.actor .hem,.glint,.door.hot b,.flash{animation:none!important}}
+/* joints are driven by js/anim.js */
+.actor .flip{transition:transform .17s ease-in-out}
+.actor.spin .flip>div{animation:sp .8s cubic-bezier(.45,0,.3,1) 1}@keyframes sp{35%{transform:scaleX(-1)}70%{transform:scaleX(.9)}100%{transform:scaleX(1)}}
+.prop.shake svg,.prop.fly svg{transform-origin:50% 100%}
+.dropx{animation:tok .3s ease-out}@keyframes tok{from{scale:.2}60%{scale:1.25}to{scale:1}}
+.prm{animation:prm .35s cubic-bezier(.2,1.6,.4,1)}@keyframes prm{from{scale:.4;opacity:0}to{scale:1;opacity:1}}
+.prm:not(:disabled){transition:translate .15s}.prm:active{translate:0 3px}
+.sb .star{transition:none}
+.amb{position:absolute;pointer-events:none}
+.amb.cloud{animation:cloud linear infinite alternate}@keyframes cloud{from{transform:translateX(-90px)}to{transform:translateX(160px)}}
+.amb.bird{left:-60px;animation:bird linear infinite}@keyframes bird{0%{transform:translate(0,0)}25%{transform:translate(300px,-26px)}50%{transform:translate(600px,14px)}75%{transform:translate(900px,-18px)}100%{transform:translate(1220px,6px)}}
+.amb .wing{transform-origin:13px 8px;animation:wing .38s ease-in-out infinite alternate}@keyframes wing{to{transform:scaleY(-.45)}}
+.amb.car{left:0;transform:translateX(-240px);animation:car linear infinite}.amb.car.back{animation-name:carb}.amb.car.back svg{transform:scaleX(-1)}
+@keyframes car{0%{transform:translateX(-240px)}45%,100%{transform:translateX(calc(var(--w) + 60px))}}@keyframes carb{0%{transform:translateX(calc(var(--w) + 60px))}50%,100%{transform:translateX(-240px)}}
+.amb .wh{animation:wh .5s linear infinite}@keyframes wh{to{transform:rotate(360deg)}}
+.amb.steam{width:26px;height:26px;border-radius:50%;background:radial-gradient(#fff9,#fff0 70%);animation:steam 6s ease-out infinite;z-index:435}@keyframes steam{from{transform:translateY(40px) scale(.5);opacity:0}25%{opacity:.8}to{transform:translate(36px,-170px) scale(3.6);opacity:0}}
+.amb.glint{height:2.5px;border-radius:2px;background:#fff;animation:glint 3.4s ease-in-out infinite}@keyframes glint{0%,100%{opacity:0;transform:scaleX(.3)}50%{opacity:.85;transform:translateX(10px)}}
+.amb.leaf{top:0;width:9px;height:6px;border-radius:80% 0;animation:leaf linear infinite}@keyframes leaf{0%{transform:translate(0,-20px) rotate(0)}30%{transform:translate(46px,150px) rotate(200deg) scaleY(.4)}60%{transform:translate(-4px,330px) rotate(330deg)}90%{opacity:1}100%{transform:translate(64px,505px) rotate(560deg);opacity:0}}
+.amb.beam{top:-40px;width:140px;height:560px;z-index:5;opacity:.24;background:linear-gradient(var(--c),transparent 92%);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);transform-origin:50% 0;animation:beam ease-in-out infinite alternate}@keyframes beam{from{transform:rotate(-17deg)}to{transform:rotate(17deg)}}
+.amb.spark{width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;animation:spark 2.6s ease-in-out infinite}@keyframes spark{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:.9;transform:scale(1)}}
+.amb.mote{width:5px;height:5px;border-radius:50%;background:#fff;opacity:.4;z-index:640;animation:mote ease-in-out infinite alternate}.amb.fire{width:6px;height:6px;border-radius:50%;background:#ffe88a;box-shadow:0 0 10px #ffd34d;z-index:640;animation:mote ease-in-out infinite alternate,spark 3s ease-in-out infinite}
+@keyframes mote{0%{translate:0 0}35%{translate:26px -34px}70%{translate:-14px -58px}100%{translate:30px -96px}}
+.amb.lightwash{left:0;top:0;height:560px;z-index:660}.amb.lightwash.out{background:linear-gradient(100deg,#ffb35a2e,#ffb35a00 45%,#5a2f8a24)}.amb.lightwash.in{background:linear-gradient(#ffe9bd12,#fff0 40%,#2a10502e)}
+.puff i{position:absolute;width:12px;height:8px;border-radius:50%;background:#fff8;animation:pf .55s ease-out forwards}.puff i:nth-child(1){--x:-26px}.puff i:nth-child(2){--x:24px}.puff i:nth-child(3){--x:4px}@keyframes pf{to{transform:translate(var(--x),-9px) scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.amb:not(.lightwash){display:none}.glint,.door.hot b,.flash,.prm,.dropx{animation:none!important}.actor .flip{transition:none}}

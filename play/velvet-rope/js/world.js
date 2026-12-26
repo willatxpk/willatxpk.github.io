@@ -31,17 +31,21 @@ function buildWorld(){const m=$('#main'),keep=Wd.me&&Wd.base==S.at+S.hub?Wd.me.x
   if(ty=='date')Wd.ex=[mkActor(npcAv(NP[s.who].seed),start-75,486,{sp:150,tag:NP[s.who].name.split(' ')[0]})];else sp.ex.forEach(e=>Wd.ex.push(mkActor(npcAv(900+e[1]),e[0],470,{dir:-1})));
   if(s.o&&s.o.rv)mkActor(RVAV[s.o.rv],680,466,{pose:'cross',tag:RV[s.o.rv].n.split(' ')[0],dir:-1});
   (s.co||[]).forEach((id,i)=>{const a=mkActor(npcAv(NP[id].seed),[385,515][i],458,{tap:'co',v:id,tag:NP[id].name.split(' ')[0],label:NP[id].name});a.co=id})}
- Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;Wd.cam=null;fit();syncWorld()}
+ Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;ambient(S.at=='session'?(S.ses.kind=='gig'?S.ses.o.type:'date'):S.at=='hub'?S.hub:S.at,W);Wd.cam=null;fit();syncWorld()}
 function door(x,a,t,dy){const b=document.createElement('div');b.className='door';b.style.left=x+'px';b.style.top=(FL-dy-70)+'px';b.innerHTML=`<button class="zone" style="top:20px;width:90px;height:${dy+50}px" data-a="${a}" aria-label="${t}"></button><b>${t}</b>`;$('#wl').appendChild(b)}
 function zone(x,y,w,h,v){const b=document.createElement('button');b.style.cssText=`position:absolute;left:${x-w/2}px;top:${y}px;width:${w}px;height:${h}px`;b.dataset.a='club1';b.dataset.v=v;b.setAttribute('aria-label',v=='bar'?'Bar':'Dance floor');$('#wl').appendChild(b)}
 function addProp(n,x,y,a,v,cd,s){const e=document.createElement('div');e.className='prop';e.style.cssText=`left:${x-40*s}px;top:${y-90*s}px;width:${80*s}px;height:${90*s}px;z-index:${Math.round(y)-1}`;e.innerHTML=propSvg(n,s)+(cd?'<span class="glint"></span>':'')+(a?`<button data-a="${a=='open'?'openAt':a}" data-v="${v}" aria-label="${n}"></button>`:'');$('#wl').appendChild(e);Wd.props.push({e,x,y,cd,n,v})}
 let pedN=0;
-function spawnPed(init){const l=Math.random()<.5,x=init?100+Math.random()*(HUBW-200):l?-60:HUBW+60,y=pick([448,456,532,540]),i=pedN++,fan=Math.random()<.4,a=mkActor(npcAv(2000+rnd(0,400)),x,y,{sp:rnd(48,82),tap:'ped',v:i,label:'Passer-by'});a.ped=i;a.fan=fan;roam(a,!init)}
+function spawnPed(init){const l=Math.random()<.5,x=init?100+Math.random()*(HUBW-200):l?-60:HUBW+60,y=pick([448,456,494,514]),i=pedN++,fan=Math.random()<.4,a=mkActor(npcAv(2000+rnd(0,400)),x,y,{sp:rnd(74,108),amp:.68,tap:'ped',v:i,label:'Passer-by'});a.ped=i;a.fan=fan;roam(a,!init)}
 function roam(a){const g=Wd.gen,far=Math.random()<.35,x=far?(Math.random()<.5?-70:HUBW+70):80+Math.random()*(HUBW-160);walk(a,x,()=>{if(g!=Wd.gen)return;if(a.x<0||a.x>HUBW){a.e.remove();Wd.actors.splice(Wd.actors.indexOf(a),1);spawnPed();return}const r=Math.random();if(r<.35){a.rest='phone';setPose(a,'phone')}else if(r<.5)act(a,'laugh',1200);if(Math.random()<.4)say(a,pick(STREET));setTimeout(()=>{a.rest='';if(g==Wd.gen&&!a.hold)roam(a)},rnd(1800,4200))})}
 function fit(){const s=$('#scn');if(!s)return;Wd.vw=s.clientWidth;Wd.k=s.clientHeight/WH;Wd.k=Math.max(Wd.k,Wd.vw/Wd.W)}
 addEventListener('resize',fit);
-function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-Wd.last)/1000||0);Wd.last=t;if(!Wd.me||!$('#wl'))return;
- for(const a of Wd.actors.slice()){if(a.tx!=a.x){const st=a.sp*dt,df=a.tx-a.x;if(Math.abs(df)<=st){a.x=a.tx;setPose(a,a.rest||'');place(a);const c=a.cb;a.cb=null;c&&c()}else{a.x+=Math.sign(df)*st;place(a)}}}
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-Wd.last)/1000||0);Wd.last=t;if(ov)document.querySelectorAll('#ov .actor').forEach(e=>animate(e,dt,0));if(!Wd.me||!$('#wl'))return;
+ const vis0=Wd.vw/Wd.k;for(const a of Wd.actors.slice()){let vx=0;if(a.tx!=a.x){const df=a.tx-a.x,ad=Math.abs(df);
+   /* ease in over a stride, ease out into the stop */
+   a.v=Math.min(a.sp,(a.v||0)+a.sp*4*dt,Math.max(26,Math.sqrt(2*a.sp*3.2*ad)));const st=a.v*dt;
+   if(ad<=Math.max(st,.6)){const fast=a.v;a.x=a.tx;a.v=0;setPose(a,a.rest||'');place(a);if(a==Wd.me&&fast>20)puff(a.x,a.y);const c=a.cb;a.cb=null;c&&c()}else{a.x+=Math.sign(df)*st;vx=a.v;place(a)}}else a.v=0;
+  if(a.x>Wd.cam-90&&a.x<Wd.cam+vis0+90)animate(a.e,dt,vx,a.o.amp?{amp:a.o.amp,sp:a.sp}:{sp:a.sp})}
  if(!$('#wl'))return;
  if(Wd.queued&&Wd.busy<Date.now()){const q=Wd.queued;Wd.queued=null;doAt(q[0],q[1])}
  const vis=Wd.vw/Wd.k,max=Math.max(0,Wd.W-vis),want=Math.max(0,Math.min(max,Wd.pan!=null?Wd.pan:Wd.me.x-vis/2));if(Wd.pan!=null)Wd.pan=want;Wd.cam=Wd.cam==null?want:Wd.cam+(want-Wd.cam)*Math.min(1,dt*(Wd.drag?30:5));
