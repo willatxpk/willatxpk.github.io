@@ -16,24 +16,26 @@
 
   // [pattern, primary muscles, secondary muscles]
   const RULES = [
-    [/farmer/, ['forearms', 'traps'], ['abs']],
+    [/farmer|suitcase|\bcarry\b/, ['forearms', 'traps'], ['abs']],
+    [/supported.*\brow/, ['back'], ['biceps']],
+    [/cable kickback|leg kickback|donkey kick/, ['glutes'], ['hamstrings']],
     [/^rowing( \(machine\))?$|rowing machine/, [], []],
-    [/\b(treadmill|running|run|jog|cycling|bike|elliptical|stair ?master|stairs|walking|walk|hiking|swimming|jump rope|skipping|cardio)\b(?!.*lunge)/, [], []],
+    [/\b(treadmill|running|run|jog|cycling|bike|elliptical|stair ?master|stairs|walking|walk|hiking|swimming|jump rope|skipping|skips|aerobics|boxing|skating|climbing|battle ropes?|burpees?|mountain climbers?|(lateral )?box jumps?|ball slams?|cardio)\b(?!.*lunge)/, [], []],
     [/leg curl|hamstring curl|nordic|glute ham/, ['hamstrings'], []],
     [/leg extension/, ['quads'], []],
     [/calf|calves/, ['calves'], []],
-    [/leg raise|knee raise|toes to bar|crunch|sit ?up|plank|\bab\b|ab wheel|rollout|russian twist|pallof|wood ?chop|hollow|dead bug|v[- ]?up|bicycle|side bend/, ['abs'], []],
+    [/leg raise|knee raise|toes to bar|crunch|sit ?up|plank|\bab\b|ab wheel|rollout|russian twist|pallof|wood ?chop|hollow|dead bug|v[- ]?up|bicycle|side bend|cable twist|torso rotation|l[- ]?sit\b/, ['abs'], []],
     [/wrist|forearm|dead hang|gripper|^grip/, ['forearms'], []],
-    [/hip thrust|glute|hip abduct|kickback.*(leg|glute)|pull ?through/, ['glutes'], ['hamstrings']],
+    [/hip thrust|glute|leg bridge|hip abduct|kickback.*(leg|glute)|pull ?through/, ['glutes'], ['hamstrings']],
     [/hip adduct|adductor/, ['glutes'], []],
     [/romanian|\brdl\b|stiff|straight leg deadlift/, ['hamstrings'], ['glutes', 'lower back']],
     [/good ?morning/, ['hamstrings', 'lower back'], ['glutes']],
-    [/back extension|hyperextension/, ['lower back'], ['glutes', 'hamstrings']],
+    [/back extension|hyper ?extension|reverse hyper|superman/, ['lower back'], ['glutes', 'hamstrings']],
     [/deadlift|rack pull/, ['hamstrings', 'glutes', 'lower back'], ['quads', 'back', 'traps', 'forearms']],
     [/clean|snatch|kettlebell swing/, ['glutes', 'hamstrings'], ['quads', 'traps', 'shoulders']],
     [/thruster/, ['quads', 'shoulders'], ['glutes', 'triceps']],
     [/front squat|hack squat|sissy|leg press|goblet/, ['quads'], ['glutes']],
-    [/squat|lunge|step ?up|pistol/, ['quads', 'glutes'], ['hamstrings']],
+    [/squat|lunge|step[- ]?ups?|pistol|sled/, ['quads', 'glutes'], ['hamstrings']],
     [/face ?pull|rear delt|reverse fly|reverse pec/, ['shoulders'], ['back']],
     [/upright row/, ['shoulders', 'traps'], ['biceps']],
     [/shrug/, ['traps'], ['forearms']],
@@ -43,10 +45,10 @@
     [/close grip.*(bench|press)|bench.*close grip/, ['triceps'], ['chest', 'shoulders']],
     [/\bdips?\b/, ['chest', 'triceps'], ['shoulders']],
     [/lateral raise|front raise|side raise|delt|shoulder raise|y raise/, ['shoulders'], []],
-    [/overhead press|shoulder press|military|arnold|push press|landmine press|handstand|seated press|\bohp\b/, ['shoulders'], ['triceps']],
+    [/overhead press|shoulder press|military|arnold|push press|landmine press|handstand|seated press|z press|jerk|press under|cuban|get[- ]?up|\bohp\b/, ['shoulders'], ['triceps']],
     [/incline.*(press|bench|push)/, ['chest'], ['shoulders', 'triceps']],
-    [/bench|chest press|push ?-?ups?|floor press|iso-lateral.*press|press ?up/, ['chest'], ['triceps', 'shoulders']],
-    [/fly|flye|pec deck|crossover|chest/, ['chest'], []],
+    [/bench|chest press|push ?-?ups?|floor press|iso-lateral.*press|press ?up|larsen/, ['chest'], ['triceps', 'shoulders']],
+    [/fly|flye|pec deck|crossover|around the world|chest/, ['chest'], []],
     [/reverse curl/, ['forearms'], ['biceps']],
     [/hammer curl/, ['biceps'], ['forearms']],
     [/curl/, ['biceps'], []],
@@ -58,6 +60,9 @@
   ];
 
   const NAMES = `Bench Press (Barbell)|Bench Press (Dumbbell)|Bench Press (Smith Machine)|Bench Press - Close Grip (Barbell)|Incline Bench Press (Barbell)|Incline Bench Press (Dumbbell)|Decline Bench Press (Barbell)|Chest Press (Machine)|Incline Chest Press (Machine)|Chest Fly (Dumbbell)|Cable Crossover|Pec Deck (Machine)|Push Up|Chest Dip|Triceps Dip|Overhead Press (Barbell)|Overhead Press (Dumbbell)|Shoulder Press (Machine)|Arnold Press (Dumbbell)|Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)|Front Raise (Dumbbell)|Face Pull (Cable)|Reverse Fly (Machine)|Reverse Fly (Dumbbell)|Upright Row (Barbell)|Bent Over Row (Barbell)|Bent Over One Arm Row (Dumbbell)|Seated Row (Cable)|Seated Row (Machine)|T Bar Row|Pendlay Row (Barbell)|Chest Supported Row (Machine)|Lat Pulldown (Cable)|Lat Pulldown (Machine)|Straight Arm Pulldown (Cable)|Pullover (Dumbbell)|Pull Up|Pull Up (Assisted)|Pull Up (Weighted)|Chin Up|Shrug (Dumbbell)|Shrug (Barbell)|Bicep Curl (Barbell)|Bicep Curl (Dumbbell)|Bicep Curl (Cable)|Hammer Curl (Dumbbell)|Hammer Curl (Cable)|Preacher Curl (Barbell)|Preacher Curl (Machine)|Incline Curl (Dumbbell)|Concentration Curl (Dumbbell)|Reverse Curl (Barbell)|Triceps Pushdown (Cable)|Triceps Extension (Cable)|Triceps Extension (Dumbbell)|Skullcrusher (Barbell)|Wrist Curl (Dumbbell)|Farmer's Walk (Dumbbell)|Squat (Barbell)|Squat (Smith Machine)|Front Squat (Barbell)|Hack Squat (Machine)|Goblet Squat (Dumbbell)|Bulgarian Split Squat (Dumbbell)|Leg Press|Leg Extension (Machine)|Lunge (Dumbbell)|Walking Lunge (Dumbbell)|Step Up (Dumbbell)|Deadlift (Barbell)|Deadlift (Trap Bar)|Sumo Deadlift (Barbell)|Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)|Good Morning (Barbell)|Lying Leg Curl (Machine)|Seated Leg Curl (Machine)|Hip Thrust (Barbell)|Glute Bridge|Hip Abduction (Machine)|Hip Adduction (Machine)|Back Extension|Standing Calf Raise (Machine)|Seated Calf Raise (Machine)|Calf Press on Leg Press|Hanging Leg Raise|Hanging Knee Raise|Cable Crunch|Crunch|Sit Up|Plank|Ab Wheel|Russian Twist|Kettlebell Swing|Power Clean (Barbell)|Running|Cycling|Rowing (Machine)`.split('|');
+
+  // Logged by time held rather than reps.
+  const TIMED = /plank|dead hang|l[- ]?sit\b|wall sit|hollow hold|\bhold\b|farmer|suitcase|\bcarry\b/i;
 
   // Shorthand people type, mapped to one name above.
   const ALIASES = {
@@ -87,6 +92,6 @@
     { id: 'rdl', label: 'Romanian deadlift', test: /^romanian deadlift( \(barbell\))?$/, med: [246, 132] },
   ];
 
-  const api = { MUSCLES, GROUPS, RULES, NAMES, ALIASES, REFERENCE };
+  const api = { MUSCLES, GROUPS, RULES, NAMES, ALIASES, REFERENCE, TIMED };
   if (typeof module !== 'undefined') module.exports = api; else root.EX = api;
 })(this);

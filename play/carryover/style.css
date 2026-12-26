@@ -60,11 +60,16 @@ label.check { display: flex; align-items: center; gap: 10px; } label.check > spa
 .sets { width: 100%; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
 .sets th { font-size: 14px; font-weight: 400; color: var(--soft); text-align: center; padding: 0; }
 .sets td { padding: 3px; text-align: center; } .sets td:first-child, .sets th:first-child { width: 42px; padding-left: 0; } .sets td:last-child, .sets th:last-child { width: 48px; padding-right: 0; }
+.sets .prev button { background: none; font-weight: 400; font-size: 15px; color: inherit; padding: 0; }
 .sets .prev { width: 24%; font-size: 15px; color: var(--soft); } .sets .rpe { width: 16%; }
 .sets input { text-align: center; padding: 8px 2px; font-weight: 600; } .sets ::placeholder { font-weight: 400; }
 .sets button { width: 100%; padding: 0; } .sets button.tick { color: var(--steel); } .sets tr.on button.tick { background: var(--blue); color: #fff; } .sets tr.on input { background: none; }
 #timer { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); background: var(--act); color: var(--on-act); padding: 6px 12px; z-index: 5; }
 #timer div { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 8px; } #timer b { flex: 1; font-size: 24px; } #timer button { background: none; color: inherit; }
+#mini { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 4; background: var(--act); }
+#mini button { display: flex; width: 100%; max-width: 720px; margin: 0 auto; background: none; color: var(--on-act); justify-content: space-between; min-height: 54px; } #mini span { font-weight: 400; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 10px 0; } .cards .card { margin: 0; display: flex; flex-direction: column; } .cards p { flex: 1; }
+.card.hist { display: block; width: 100%; text-align: left; background: var(--card); font-weight: 400; } .hist > span { display: block; } .hist .facts { display: flex; gap: 16px; margin: 6px 0; } .hist .best { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; }
 #tabs { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--rule); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
 #tabs button { flex: 1; max-width: 144px; min-height: 61px; flex-direction: column; gap: 3px; padding: 6px 0; background: none; border-radius: 0; font-size: 14px; color: var(--soft); }
 #tabs button[aria-current] { color: var(--act); box-shadow: inset 0 3px 0 var(--act); } #tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -87,6 +92,6 @@ dialog::backdrop { background: rgb(8 14 20 / .55); } .in { padding: 18px 16px ca
 dialog .foot { position: sticky; bottom: 0; background: var(--page); padding: 12px 0 calc(4px + env(safe-area-inset-bottom)); display: flex; gap: 8px; } dialog .foot > * { flex: 1; }
 dialog input, dialog select, dialog textarea { background: var(--card); } dialog .card input, dialog .card select, dialog .list input, dialog .list select { background: var(--well); }
 #toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; background: var(--ink); color: var(--card); padding: 10px 16px; border-radius: 8px; z-index: 30; pointer-events: none; transition: .18s; width: max-content; max-width: 90vw; } #toast.show { opacity: 1; transform: translate(-50%, 0); }
-body:has(#timer:not([hidden])) #toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
+body:has(#timer:not([hidden]), #mini:not([hidden])) #toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
 @media (min-width: 700px) { dialog { margin: auto; border-radius: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

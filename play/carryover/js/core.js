@@ -80,10 +80,11 @@
   function cleanSet(x) { const o = {}; for (const k in x) if (x[k] != null && x[k] !== '') o[k] = x[k]; return o; }
 
   const workoutKey = w => w.start.slice(0, 16);
-  // Adds workouts that aren't already there. Two sessions can't start in the same minute, so that's the identity.
+  // Adds workouts that aren't already there. A session you already have in that minute is the same session, but one
+  // file can hold two back-dated sessions with the same time and different names, so keep both of those.
   function mergeWorkouts(have, add) {
-    const seen = new Set(have.map(workoutKey)); let added = 0, skipped = 0; const out = [...have];
-    for (const w of add) { const k = workoutKey(w); if (seen.has(k)) skipped++; else { seen.add(k); out.push(w); added++; } }
+    const old = new Set(have.map(workoutKey)), seen = new Set(); let added = 0, skipped = 0; const out = [...have];
+    for (const w of add) { const k = workoutKey(w) + '|' + w.name; if (old.has(workoutKey(w)) || seen.has(k)) skipped++; else { seen.add(k); out.push(w); added++; } }
     out.sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
     return { workouts: out, added, skipped };
   }
@@ -264,9 +265,14 @@
 
   // ---------- sets and strength
   const isWork = s => s.tag !== 'W' && s.r > 0;
+  const isTimed = name => EX.TIMED.test(name);
+  // Sets that count towards volume: reps, or time held for planks and carries.
+  const hardSets = (name, sets, custom) => musclesOf(name, custom).cardio ? 0 : sets.filter(s => isWork(s) || (s.tag !== 'W' && s.sec > 0)).length;
+  const volumeOf = sets => sum(sets.filter(isWork).map(s => (s.w || 0) * s.r));
   const bodyLift = name => /pull ?-?up|chin ?-?up|\bdips?\b/i.test(name) && !/machine|cable/i.test(name);
   // Load that was actually lifted. Pull-ups and dips add bodyweight; assisted ones subtract the help.
   function loadOf(name, s, bw) {
+    if (/\(band\)/i.test(name)) return null;
     if (bodyLift(name)) { if (!bw) return null; return /assist/i.test(name) ? Math.max(0, bw - (s.w || 0)) : bw + (s.w || 0); }
     return /assist/i.test(name) ? null : s.w || null;
   }
@@ -279,7 +285,7 @@
     const out = [];
     for (const w of state.workouts) for (const e of w.ex) if (e.name === name) {
       const b = bestSet(name, e.sets, state.settings.bodyweight), work = e.sets.filter(isWork);
-      out.push({ id: w.id, date: w.start.slice(0, 10), start: w.start, sets: e.sets, e1: b && b.e, best: b && b.s, reps: Math.max(0, ...work.map(s => s.r)), vol: sum(work.map(s => (s.w || 0) * s.r)) });
+      out.push({ id: w.id, date: w.start.slice(0, 10), start: w.start, sets: e.sets, e1: b && b.e, best: b && b.s, reps: Math.max(0, ...work.map(s => s.r)), vol: volumeOf(e.sets), sec: Math.max(0, ...e.sets.filter(s => s.tag !== 'W').map(s => s.sec || 0)) });
     }
     return out;
   }
@@ -299,7 +305,7 @@
   // ---------- volume
   // 1 set for each primary muscle, half a set for each secondary one.
   function addSets(into, name, sets, custom) {
-    const n = sets.filter(isWork).length; if (!n) return;
+    const n = hardSets(name, sets, custom); if (!n) return;
     const m = musclesOf(name, custom);
     for (const k of m.p) into[k] = (into[k] || 0) + n;
     for (const k of m.s) into[k] = (into[k] || 0) + n / 2;
@@ -309,7 +315,7 @@
     for (const w of state.workouts) {
       const o = out[weekOf(w.start, state.settings.weekStart)]; if (!o) continue;
       o.days++;
-      for (const e of w.ex) { addSets(o.muscles, e.name, e.sets, state.exercises); for (const s of e.sets) if (isWork(s)) { o.sets++; o.vol += (s.w || 0) * s.r; } }
+      for (const e of w.ex) { addSets(o.muscles, e.name, e.sets, state.exercises); o.sets += hardSets(e.name, e.sets, state.exercises); o.vol += volumeOf(e.sets); }
     }
     return out;
   }
@@ -324,7 +330,7 @@
     for (const w of state.workouts) {
       const d = w.start.slice(0, 10); if (d < week || d >= end) continue;
       for (const e of w.ex) {
-        const cardio = musclesOf(e.name, state.exercises).cardio, c = e.sets.filter(s => isWork(s) || (cardio && (s.sec || s.dist))).length; if (!c) continue;
+        const cardio = musclesOf(e.name, state.exercises).cardio, c = cardio ? e.sets.filter(s => s.sec || s.dist || s.r).length : hardSets(e.name, e.sets, state.exercises); if (!c) continue;
         let k = 0;
         if (item.kind === 'exercise') k = norm(e.name) === norm(item.name) ? 1 : 0;
         else { const m = musclesOf(e.name, state.exercises); k = item.muscles.some(x => m.p.includes(x)) ? 1 : item.muscles.some(x => m.s.includes(x)) ? 0.5 : 0; }
@@ -417,13 +423,15 @@
   }
 
   // ---------- today's suggestion
-  function nextLoad(state, name, reps) {
+  function nextLoad(state, name, reps, today) {
     const h = historyOf(state, name), last = h[h.length - 1], u = state.settings.unit, m = /^(\d+)(?:-(\d+))?$/.exec(reps || '');
     let lo = m ? +m[1] : state.settings.repLow, hi = m ? +(m[2] || m[1]) : state.settings.repHigh; if (hi < lo) hi = lo;
     const work = last ? last.sets.filter(isWork) : []; if (!work.length) return { lo, hi, w: null, why: `first time, so pick a weight you can lift ${lo} to ${hi} times` };
     const top = Math.max(...work.map(s => s.w || 0)), at = work.filter(s => (s.w || 0) === top), low = Math.min(...at.map(s => s.r));
     if (!top) return { lo, hi, w: null, why: `beat ${last.reps} reps` };
+    const gap = today ? daysBetween(last.date, today) : 0;
     const assisted = /assist/i.test(name), step = u === 'lb' ? 5 : 2.5, shown = fromKg(top, u);
+    if (gap > 28 && !assisted) return { lo, hi, w: toKg(Math.max(step, Math.floor(shown * 0.9 / step) * step), u), why: `about 10% lighter after ${Math.round(gap / 7)} weeks away` };
     if (low >= hi) { const v = assisted ? Math.max(0, shown - step) : Math.max(shown + step, Math.round(shown * 1.025 / step) * step); return { lo, hi, w: toKg(v, u), why: `all sets reached ${hi} reps last time` }; }
     return { lo, hi, w: top, why: `add a rep, last time ${at.map(s => s.r).join(', ')}` };
   }
@@ -449,7 +457,7 @@
       if (room < 1) break;
       const name = w.name || pick(w.muscles, taken); if (!name || out.some(o => o.name === name)) continue; taken.add(name);
       const sets = Math.min(4, Math.ceil(w.left), room); room -= sets;
-      out.push({ name, sets, muscles: w.muscles, carry: w.carry, need: w.need, fresh: w.fresh, load: nextLoad(state, name, w.reps), reps: w.reps });
+      out.push({ name, sets, muscles: w.muscles, carry: w.carry, need: w.need, fresh: w.fresh, load: nextLoad(state, name, w.reps, today), reps: w.reps });
     }
     return out;
   }
@@ -458,7 +466,7 @@
   function review(state, workout) {
     const d = workout.start.slice(0, 10), bal = balance(state, d), rec = new Set(records(state).filter(r => r.id === workout.id).map(r => r.name));
     return workout.ex.map(e => {
-      const b = bestSet(e.name, e.sets, state.settings.bodyweight), n = e.sets.filter(isWork).length;
+      const b = bestSet(e.name, e.sets, state.settings.bodyweight), n = hardSets(e.name, e.sets, state.exercises);
       const prev = historyOf(state, e.name).filter(p => p.start < workout.start && p.e1 && daysBetween(p.date, d) <= 56).map(p => p.e1);
       const change = b && prev.length ? b.e / Math.max(...prev) - 1 : null, l = bal.lifts.find(x => x.name === e.name);
       const rpe = mean(e.sets.filter(s => isWork(s) && s.rpe).map(s => s.rpe));
@@ -466,6 +474,48 @@
     });
   }
 
-  const api = { LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  // Renames an exercise everywhere. If the new name already exists the two histories become one.
+  function renameExercise(state, from, to) {
+    for (const w of state.workouts) {
+      const out = []; for (const e of w.ex) { const n = e.name === from ? to : e.name, same = out.find(x => x.name === n); if (same && (e.name === from || from === n || same.was)) { same.sets.push(...e.sets); if (e.notes) same.notes = [same.notes, e.notes].filter(Boolean).join('\n'); } else out.push({ ...e, name: n, sets: [...e.sets], was: e.name === from }); }
+      w.ex = out.map(({ was, ...e }) => e);
+    }
+    for (const r of state.routines) for (const e of r.ex) if (e.name === from) e.name = to;
+    for (const p of state.plan) if (p.kind === 'exercise' && norm(p.name) === norm(from)) p.name = to;
+    if (state.exercises[from]) { if (!state.exercises[to] || !state.exercises[to].p) state.exercises[to] = state.exercises[from]; delete state.exercises[from]; }
+  }
+
+  // Things in the log that would distort the statistics.
+  function checkData(state) {
+    const used = useCounts(state), names = Object.keys(used).filter(n => used[n]), out = [];
+    for (const n of names) { const m = musclesOf(n, state.exercises), set = state.exercises[n] && state.exercises[n].p; if (!m.p.length && !m.cardio && !set) out.push({ type: 'muscles', name: n, sessions: used[n] }); }
+    // "Bench Press" next to "Bench Press (Barbell)": probably one exercise logged under two names.
+    const bare = n => norm(n.replace(/\(.*?\)/g, ''));
+    names.forEach((n, i) => {
+      const twin = names.slice(i + 1).find(x => norm(x) === norm(n)); if (twin) { const [a, b] = used[n] < used[twin] ? [n, twin] : [twin, n]; return out.push({ type: 'twin', name: a, into: b }); }
+      if (n.includes('(')) return; const sibs = names.filter(x => x !== n && x.includes('(') && bare(x) === norm(n)); if (sibs.length === 1) out.push({ type: 'twin', name: n, into: sibs[0] });
+    });
+    // One session far above its neighbours is usually a typo or a kg/lb mix-up, and it becomes a false record.
+    for (const n of names) {
+      const h = historyOf(state, n).filter(p => p.e1); if (h.length < 5) continue;
+      for (const p of h) { const near = h.filter(q => q !== p && Math.abs(daysBetween(p.date, q.date)) <= 90).map(q => q.e1), m = median(near); if (near.length >= 4 && p.e1 > 1.4 * m) out.push({ type: 'high', name: n, id: p.id, date: p.date, set: p.best, e1: p.e1, usual: m }); }
+    }
+    return out;
+  }
+
+  // Past workouts worth repeating: the latest of each name you use, or the latest few if your names are just times of day.
+  const GENERIC = /^((early |late )?(morning|midday|noon|lunch|afternoon|evening|night|midnight)( workout)?|workout|new workout|quick workout)$/i;
+  function repeats(state) {
+    const seen = {}, last = state.workouts[state.workouts.length - 1]; if (!last) return [];
+    for (const w of state.workouts) if (!GENERIC.test(w.name.trim()) && daysBetween(w.start, last.start) < 270) { const o = seen[norm(w.name) || w.name] = seen[norm(w.name) || w.name] || { n: 0 }; o.n++; o.w = w; }
+    const named = Object.values(seen).filter(o => o.n > 1).sort((a, b) => a.w.start < b.w.start ? 1 : -1).slice(0, 8);
+    return named.length ? named : state.workouts.slice(-4).reverse().map(w => ({ n: 1, w }));
+  }
+  function mainMuscles(state, w, k = 3) { const m = {}; for (const e of w.ex) { const t = {}; addSets(t, e.name, e.sets, state.exercises); for (const x of musclesOf(e.name, state.exercises).p) m[x] = (m[x] || 0) + (t[x] || 0); } return Object.keys(m).filter(x => m[x]).sort((a, b) => m[b] - m[a]).slice(0, k); }
+
+  // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
+  function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
+
+  const api = { isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

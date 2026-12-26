@@ -56,7 +56,7 @@ test('pasted list prefers the version you already log', () => {
 });
 test('muscle rules', () => {
   const p = n => C.musclesOf(n, {}).p.join();
-  for (const [n, m] of [['Seated Leg Curl (Machine)', 'hamstrings'], ['Bicep Curl (Cable)', 'biceps'], ['Seated Row (Cable)', 'back'], ['Triceps Extension (Cable)', 'triceps'], ['Leg Extension (Machine)', 'quads'], ['Running', ''], ['Walking Lunge (Dumbbell)', 'quads,glutes'], ['Upright Row (Barbell)', 'shoulders,traps'], ['Calf Press on Leg Press', 'calves'], ['Reverse Fly (Machine)', 'shoulders'], ['Bench Press - Close Grip (Barbell)', 'triceps'], ['Back Extension', 'lower back'], ['Lat Pulldown - Wide Grip (Cable)', 'back'], ['Rowing (Machine)', ''], ["Farmer's Walk (Dumbbell)", 'forearms,traps'], ['Lat Pulldown (Cable)', 'back']]) assert.equal(p(n), m, n);
+  for (const [n, m] of [['Seated Leg Curl (Machine)', 'hamstrings'], ['Bicep Curl (Cable)', 'biceps'], ['Seated Row (Cable)', 'back'], ['Triceps Extension (Cable)', 'triceps'], ['Leg Extension (Machine)', 'quads'], ['Running', ''], ['Walking Lunge (Dumbbell)', 'quads,glutes'], ['Upright Row (Barbell)', 'shoulders,traps'], ['Calf Press on Leg Press', 'calves'], ['Reverse Fly (Machine)', 'shoulders'], ['Bench Press - Close Grip (Barbell)', 'triceps'], ['Back Extension', 'lower back'], ['Lat Pulldown - Wide Grip (Cable)', 'back'], ['Chest Supported Row (Machine)', 'back'], ['Split Jerk (Barbell)', 'shoulders'], ['Single Leg Bridge', 'glutes'], ['Step-up', 'quads,glutes'], ['Cable Twist', 'abs'], ['Box Jump', ''], ['Rowing (Machine)', ''], ["Farmer's Walk (Dumbbell)", 'forearms,traps'], ['Lat Pulldown (Cable)', 'back']]) assert.equal(p(n), m, n);
   const EX = require('../../../play/carryover/js/exercises.js'); for (const n of EX.NAMES) assert.ok(C.musclesOf(n).p.length || C.musclesOf(n).cardio, n);
 });
 test('Epley', () => { assert.equal(C.epley(100, 1), 100); near(C.epley(90, 10), 120); assert.equal(C.epley(100, 11), null); });
@@ -113,3 +113,25 @@ test('suggestion stays within the session size and leads with unfinished work', 
   const g = C.suggest(s, '2026-12-10'); assert.ok(g.reduce((n, x) => n + x.sets, 0) <= 6); assert.ok(!g.some(x => x.name === 'Squat (Barbell)' && !x.carry) || g[0].name !== 'Squat (Barbell)');
 });
 test('pull-ups use bodyweight when known', () => { assert.equal(C.loadOf('Pull Up', { w: 10 }, 80), 90); assert.equal(C.loadOf('Pull Up (Assisted)', { w: 20 }, 80), 60); assert.equal(C.loadOf('Pull Up', {}, null), null); });
+test('planks count as sets though they have no reps; cardio never does', () => {
+  const s = st({ plan: [item('Abs', 6, { kind: 'muscle', muscles: ['abs'] })], workouts: [{ id: 'a', start: '2026-12-01T10:00:00', name: 'W', ex: [{ name: 'Plank', sets: [{ sec: 60 }, { sec: 45 }] }, { name: 'Running', sets: [{ sec: 900, dist: 3000 }] }] }] });
+  assert.equal(C.planWeek(s, '2026-12-02')[0].done, 2); const w = C.weeklySets(s, ['2026-11-30'])['2026-11-30']; assert.equal(w.sets, 2); assert.equal(w.vol, 0);
+});
+test('two back-dated sessions at the same time are both kept', () => {
+  const a = W('2026-12-01', [[B, [80, 5]]]), b = { ...W('2026-12-01', [['Squat (Barbell)', [80, 5]]]), name: 'Legs' };
+  const m = C.mergeWorkouts([], [a, b]); assert.equal(m.added, 2); assert.equal(C.mergeWorkouts(m.workouts, [a, b]).added, 0);
+});
+test('data check finds unknown muscles, twin names and a typo; a clean log is clean', () => {
+  const days = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05'], clean = st({ workouts: days.map((d, i) => W(d, [[B, [80 + i, 8]]])) }); assert.deepEqual(C.checkData(clean), []);
+  const s = st({ workouts: days.map((d, i) => W(d, [[B, [i === 3 ? 180 : 80, 8]], ...(i === 5 ? [['Bench Press', [80, 8]], ['Mystery', [10, 8]]] : [])])) }), c = C.checkData(s);
+  assert.deepEqual(c.map(x => x.type).sort(), ['high', 'muscles', 'twin']); assert.equal(c.find(x => x.type === 'high').date, days[3]); assert.equal(c.find(x => x.type === 'twin').into, B);
+  s.plan = [item('Bench Press', 4)]; C.renameExercise(s, 'Bench Press', B); assert.equal(s.workouts[5].ex.length, 2); assert.equal(s.workouts[5].ex[0].sets.length, 2); assert.equal(s.plan[0].name, B); assert.equal('was' in s.workouts[5].ex[0], false);
+});
+test('an old export is analysed from its last workout', () => {
+  const s = st({ workouts: [W('2026-06-01', [[B, [80, 8]]])] }); assert.equal(C.statsDay(s, '2026-12-26'), '2026-06-01'); assert.equal(C.statsDay(s, '2026-06-10'), '2026-06-10');
+  near(C.nextLoad(s, B, '6-10', '2026-12-26').w, 155 * C.LB);
+});
+test('repeats use workout names, or the latest sessions when names are generic', () => {
+  const n = (d, name) => ({ ...W(d, [[B, [80, 8]]]), name }); assert.deepEqual(C.repeats(st({ workouts: [n('2026-12-01', 'Push'), n('2026-12-03', 'Pull'), n('2026-12-08', 'Push'), n('2026-12-10', 'pull')] })).map(o => [o.w.start.slice(8, 10), o.n]), [['10', 2], ['08', 2]]);
+  assert.equal(C.repeats(st({ workouts: [n('2026-12-01', 'Evening Workout'), n('2026-12-03', 'Evening Workout')] })).length, 2);
+});
