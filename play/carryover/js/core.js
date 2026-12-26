@@ -80,13 +80,57 @@
   function cleanSet(x) { const o = {}; for (const k in x) if (x[k] != null && x[k] !== '') o[k] = x[k]; return o; }
 
   const workoutKey = w => w.start.slice(0, 16);
+  // Strong can write the same history with its times shifted, for example after a time zone change. So a session is also
+  // the same one when it is within 26 hours and either the shift is a whole number of quarter hours and most sets agree,
+  // or every set and the duration agree. Weights are ignored, because they may have been corrected here.
+  const at = w => Date.parse(w.start + 'Z'), HOURS = 36e5;
+  const moveBy = (w, ms) => ({ ...w, start: new Date(at(w) + ms).toISOString().slice(0, 19) });
+  function sketch(w) { const m = {}; let n = 0; for (const e of w.ex) for (const s of e.sets) if (!s.ok) { const k = norm(e.name) + '|' + (s.r || 0) + '|' + Math.round(s.sec || 0); m[k] = (m[k] || 0) + 1; n++; } return { t: at(w), m, n, min: w.min }; }
+  function sameSession(a, b, common) {
+    const d = Math.abs(a.t - b.t); if (!d || d > 26 * HOURS || !a.n || !b.n) return false;
+    let both = 0; for (const k in a.m) both += Math.min(a.m[k], b.m[k] || 0); const like = both / (a.n + b.n - both), min = a.min == null || b.min == null || Math.abs(a.min - b.min) <= 1, off = d % 9e5;
+    if (common && common.has(Math.round((b.t - a.t) / 6e4))) return like >= 0.6;
+    if (off < 6e4 || off > 84e4) return like >= 0.6 && (min || like >= 0.9 && a.n >= 3);
+    return like === 1 && min && a.min != null && a.n >= 3;
+  }
+  // Pairs each session in `b` with at most one in `a`, taking the most common time shifts first.
+  function pairUp(a, b, ok) {
+    const A = a.map(sketch), B = b.map(sketch); let found = [], often = {};
+    const ia = A.map((_, i) => i).sort((x, y) => A[x].t - A[y].t), ib = B.map((_, i) => i).sort((x, y) => B[x].t - B[y].t);
+    const scan = common => { let lo = 0; found = []; often = {}; for (const j of ib) { while (lo < ia.length && A[ia[lo]].t < B[j].t - 26 * HOURS) lo++; for (let k = lo; k < ia.length && A[ia[k]].t <= B[j].t + 26 * HOURS; k++) { const i = ia[k]; if ((!ok || ok(i, j)) && sameSession(A[i], B[j], common)) { const s = Math.round((B[j].t - A[i].t) / 6e4); often[s] = (often[s] || 0) + 1; found.push({ i, j, s }); } } } };
+    // A shift seen 20 times is a property of the file, so sessions too short to judge alone can use it too.
+    scan(); const common = new Set(Object.keys(often).filter(s => often[s] >= 20).map(Number)); if (common.size) scan(common);
+    const ua = new Set(), ub = new Set(); return found.sort((x, y) => often[y.s] - often[x.s]).filter(p => !ua.has(p.i) && !ub.has(p.j) && ua.add(p.i) && ub.add(p.j));
+  }
+  const nearest = (list, t) => list.reduce((m, x) => !m || Math.abs(x.t - t) < Math.abs(m.t - t) ? x : m, null);
+
   // Adds workouts that aren't already there. A session you already have in that minute is the same session, but one
   // file can hold two back-dated sessions with the same time and different names, so keep both of those.
   function mergeWorkouts(have, add) {
     const old = new Set(have.map(workoutKey)), seen = new Set(); let added = 0, skipped = 0; const out = [...have];
-    for (const w of add) { const k = workoutKey(w) + '|' + w.name; if (old.has(workoutKey(w)) || seen.has(k)) skipped++; else { seen.add(k); out.push(w); added++; } }
+    const fresh = add.filter(w => !old.has(workoutKey(w))), pairs = pairUp(have, fresh), known = new Set(pairs.map(p => fresh[p.j])), shifts = pairs.map(p => ({ t: at(fresh[p.j]), s: p.s }));
+    // When most of the file is shifted, its new workouts are too, so move them back by what their neighbours needed.
+    const moved = shifts.length >= 5 && shifts.length > (add.length - fresh.length);
+    for (let w of add) { if (known.has(w)) { skipped++; continue; } if (moved && !old.has(workoutKey(w))) w = moveBy(w, -6e4 * nearest(shifts, at(w)).s);
+      const k = workoutKey(w) + '|' + w.name; if (old.has(workoutKey(w)) || seen.has(k)) skipped++; else { seen.add(k); out.push(w); added++; } }
     out.sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
     return { workouts: out, added, skipped };
+  }
+  // Copies already in the log. The id says when each was imported; the older one is kept, since it has any corrections.
+  const born = w => parseInt(String(w.id).slice(0, 8), 36) || 0;
+  const NAMED = [[/morning/i, 4, 11], [/midday|noon|lunch/i, 9, 14], [/afternoon/i, 12, 18], [/evening/i, 16, 23], [/night/i, 20, 28]];
+  const fits = w => { const h = +w.start.slice(11, 13), r = NAMED.find(x => x[0].test(w.name)); return r && ((h >= r[1] && h <= r[2]) || (h + 24 <= r[2])) ? 1 : 0; };
+  function findCopies(state) {
+    const ws = state.workouts;
+    return pairUp(ws, ws, (i, j) => i < j).map(({ i, j }) => { const a = ws[i], b = ws[j], d = born(a) - born(b), first = Math.abs(d) > 2000 ? d < 0 : fits(a) >= fits(b); return first ? { keep: a, drop: b } : { keep: b, drop: a }; }).filter((p, _, all) => !all.some(q => q.drop === p.keep));
+  }
+  function removeCopies(state) {
+    const pairs = findCopies(state), gone = new Set(pairs.map(p => p.drop)), lateBatch = pairs.map(p => born(p.drop)), split = pairs.length >= 5 && Math.min(...lateBatch) > Math.max(...pairs.map(p => born(p.keep))) + 2000;
+    for (const { keep, drop } of pairs) for (const e of drop.ex) { const ok = e.sets.filter(s => s.ok), mine = keep.ex.find(x => x.name === e.name); if (ok.length && !mine) keep.ex.push({ ...e, sets: ok }); }
+    const shifts = pairs.map(p => ({ t: at(p.drop), s: at(p.keep) - at(p.drop) })), lo = Math.min(...lateBatch) - 2000, hi = Math.max(...lateBatch) + 2000;
+    // Workouts that only the second file had carry the same shift.
+    state.workouts = state.workouts.filter(w => !gone.has(w)).map(w => split && born(w) >= lo && born(w) <= hi ? moveBy(w, nearest(shifts, at(w)).s) : w).sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+    return pairs.length;
   }
   function mergeState(cur, inc) {
     const m = mergeWorkouts(cur.workouts, inc.workouts), out = { ...cur, workouts: m.workouts, plan: [...cur.plan], ticks: [...cur.ticks], routines: [...cur.routines], exercises: { ...inc.exercises, ...cur.exercises } };
@@ -666,6 +710,8 @@
   // Things in the log that would distort the statistics.
   function checkData(state) {
     const used = useCounts(state), names = Object.keys(used).filter(n => used[n]), out = [];
+    // Two copies of the history confuse every other check, so deal with those first.
+    const copies = findCopies(state).length; if (copies) return [{ type: 'copies', n: copies }];
     for (const n of names) { const m = musclesOf(n, state.exercises), set = state.exercises[n] && state.exercises[n].p; if (!m.p.length && !m.cardio && !m.marker && !set) out.push({ type: 'muscles', name: n, sessions: used[n] }); }
     // "Bench Press" next to "Bench Press (Barbell)": probably one exercise logged under two names.
     const bare = n => norm(n.replace(/\(.*?\)/g, ''));
@@ -709,6 +755,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

@@ -225,3 +225,19 @@ test('Muscle groups: strength is the mean of rated muscles, improvement comes fr
   assert.ok(r.muscles.chest.trend.slope > 3); assert.equal(r.muscles.chest.trend.dir, 'up'); near(r.muscles.quads.trend.slope, 0, 1e-6); assert.equal(r.muscles.quads.trend.dir, 'flat'); assert.equal(r.muscles.calves.trend, null);
   near(r.muscles.chest.dev, r.muscles.chest.score / r.total - 1);
 });
+test('A second export with shifted times adds only the new workouts', () => {
+  const S0 = ['Squat (Barbell)', 'Leg Press'], mk = (i, k = 1) => ({ ...W(dayN(i * 2), [[BENCH, [60 + i, 5 + i % 4], [60, 8]], [S0[i % 2], [100, 6 + i % 3], [90, 9]]]), start: `${dayN(i * 2)}T18:${C.pad(i % 60)}:07`, name: 'Evening Workout', min: 40 + i });
+  const old = Array.from({ length: 20 }, (_, i) => mk(i)), move = (w, h) => { const d = new Date(w.start + 'Z'); d.setUTCHours(d.getUTCHours() + h); return { ...structuredClone(w), id: C.uid(), start: d.toISOString().slice(0, 19) }; };
+  const next = [...old, mk(20), mk(21)].map((w, i) => move(w, i < 10 ? 8 : 7)), m = C.mergeWorkouts(old, next);
+  assert.equal(m.added, 2); assert.equal(m.skipped, 20); assert.equal(m.workouts.at(-1).start, mk(21).start, 'new ones are moved back to match');
+  // A log that already holds both copies, with one weight corrected in the old one and a check-off added to it.
+  const s = st({ workouts: [...structuredClone(old), ...next].sort((a, b) => a.start < b.start ? -1 : 1) }); const fixed = s.workouts.find(w => w.id === old[5].id); fixed.ex[0].sets[0].w = 30; fixed.ex.push({ name: 'Plank', notes: '', sets: [{ ok: true }] });
+  assert.equal(C.findCopies(s).length, 20); assert.deepEqual(C.checkData(s).map(x => x.type), ['copies']);
+  assert.equal(C.removeCopies(s), 20); assert.equal(s.workouts.length, 22); assert.equal(C.findCopies(s).length, 0);
+  const five = s.workouts.find(w => w.start === old[5].start); assert.equal(five.ex[0].sets[0].w, 30); assert.ok(five.ex.some(e => e.name === 'Plank'));
+  assert.equal(C.mergeWorkouts(s.workouts, next).added, 0);
+});
+test('Similar workouts on neighbouring days are not copies', () => {
+  const a = { ...W('2026-12-01', [[BENCH, [100, 5], [100, 5], [100, 5]]]), min: 40 }, b = { ...W('2026-12-02', [[BENCH, [100, 5], [100, 5], [100, 5]]]), start: '2026-12-02T18:07:13', min: 52 };
+  assert.equal(C.findCopies(st({ workouts: [a, b] })).length, 0); assert.equal(C.mergeWorkouts([a], [b]).added, 1);
+});
