@@ -107,7 +107,7 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
 .home-f{position:absolute;bottom:20%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:6px;filter:drop-shadow(0 3px 3px #0008)}
 .note{color:var(--dim);font-size:12px;padding:0 12px 10px}
 </style>
-<link rel="stylesheet" href="world.css?v=6">
+<link rel="stylesheet" href="world.css?v=7">
 </head>
 <body>
 <div id="app">
@@ -120,11 +120,11 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
   <div id="modal" hidden></div>
   <div id="toast" style="opacity:0"></div>
 </div>
-<script src="js/rig.js?v=6"></script>
-<script src="js/anim.js?v=6"></script>
-<script src="js/scenes.js?v=6"></script>
-<script src="js/talk.js?v=6"></script>
-<script src="js/world.js?v=6"></script>
+<script src="js/rig.js?v=7"></script>
+<script src="js/anim.js?v=7"></script>
+<script src="js/scenes.js?v=7"></script>
+<script src="js/talk.js?v=7"></script>
+<script src="js/world.js?v=7"></script>
 <script>
 'use strict';
 /* Velvet Rope: an original fame-climbing sim. All names, places and brands are fictional. */
@@ -433,7 +433,7 @@ bub(i){const s=S.ses;if(!s||s.prog>=s.need)return;const ty=s.kind=='gig'?s.o.typ
  const x=sp.x[k];if(ty=='date'){const d=Wd.ex[0],tx=x+(x>820?-62:62);if(Wd.busy<Date.now())walk(d,tx,()=>face(d,x))}
  doAt(x,()=>{if(S.ses!=s||s.bub[i]!=b||S.en<b.c||s.prog>=s.need)return;if(S.en>=S.enMax)S.enT=T();S.en-=b.c;const crit=Math.random()<.12,g=b.c+(crit?1:0);s.prog+=g;s.doneAt=Date.now()+1700;busy(1050);
   const other=ty=='date'?Wd.ex[0]:sp.who[k]!=null?Wd.ex[sp.who[k]]:null;if(ty=='date'&&other.tx!=other.x){other.x=other.tx;setPose(other,'');place(other)}
-  act(Wd.me,sp.p[k],1250);if(other){face(Wd.me,other.x);face(other,Wd.me.x);act(other,(ty=='date'?sp.np[k]:sp.np[k])||'talk',1500);say(other,sp.say[k])}if(ty=='shoot'&&k!=3||ty=='party'&&k==3)setTimeout(()=>$('#scn')&&flash(),350);
+  act(Wd.me,sp.p[k],1250);if(other){if(other.job!='roam'||other.tx==other.x){other.tx=other.x;other.cb=null}face(Wd.me,other.x);face(other,Wd.me.x);act(other,sp.np[k]||'talk',1700);say(other,sp.say[k]);if(sp.np[k]=='shoot')setTimeout(()=>Wd.actors.includes(other)&&$('#wl')&&pop(other),420)}if(ty=='shoot'&&k!=3||ty=='party'&&k==3)setTimeout(()=>$('#scn')&&flash(),350);
   const dr=[[s.kind=='gig'?'s':'h',(crit?'Great! ':'')+'+'+g+(s.kind=='gig'?' ★':' ♥')]];if(Math.random()<.45){if(s.kind=='gig'&&Math.random()<.55){const c=rnd(2,6)*b.c;S.cash+=c;dr.push(['c','+$'+c])}else{addXP(1);dr.push(['x','+1 XP'])}}
   burst(x,330,dr);s.bub[i]=newBub(list,s.bub);syncWorld();hud()})},
 co(id){const s=S.ses;if(!s||(s.coT[id]||0)>T())return;const c=S.contacts[id],g=3+Math.min(5,c.pro);if(s.prog>=s.need)return;s.prog+=g;s.coT[id]=T()+8*MIN;s.doneAt=Date.now()+1500;const a=Wd.actors.find(a=>a.co==id);act(a,pick(['wave','pose2','dance']),1400);say(a,pick(['Watch this.','With me!','We rehearsed this.']));burst(a.x,330,[['s',`+${g} ★`]]);syncWorld();hud()},

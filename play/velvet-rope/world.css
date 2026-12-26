@@ -78,6 +78,9 @@
 @keyframes mote{0%{translate:0 0}35%{translate:26px -34px}70%{translate:-14px -58px}100%{translate:30px -96px}}
 .amb.lightwash{left:0;top:0;height:560px;z-index:660}.amb.lightwash.out{background:linear-gradient(100deg,#ffb35a2e,#ffb35a00 45%,#5a2f8a24)}.amb.lightwash.in{background:linear-gradient(#ffe9bd12,#fff0 40%,#2a10502e)}
 .puff i{position:absolute;width:12px;height:8px;border-radius:50%;background:#fff8;animation:pf .55s ease-out forwards}.puff i:nth-child(1){--x:-26px}.puff i:nth-child(2){--x:24px}.puff i:nth-child(3){--x:4px}@keyframes pf{to{transform:translate(var(--x),-9px) scale(1.9);opacity:0}}
+/* flashguns and the studio sign */
+.amb.popf{width:0;height:0;z-index:655}.amb.popf:after{content:"";position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;background:radial-gradient(#fff,#fff8dcaa 28%,#fff0 68%);animation:popf .4s ease-out forwards}@keyframes popf{from{transform:scale(.3);opacity:1}to{transform:scale(1.7);opacity:0}}
+.amb.onair{width:86px;height:34px;display:grid;place-items:center;font:italic 700 17px Georgia,serif;color:#ffd977;text-shadow:0 0 10px #ff6b5e;z-index:434;animation:onair 2.4s ease-in-out infinite}@keyframes onair{50%{opacity:.55}}
 /* paper grain over the painted set */
 #scn:before{content:"";position:absolute;inset:0;z-index:865;pointer-events:none;opacity:.17;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .08 0 0 0 0 .25 0 0 0 1.5 -.62'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
 /* the one big gesture: velvet parting when you walk in */
@@ -87,3 +90,5 @@
 .curtain i:first-child{left:0;transform-origin:0 0;--s:-6deg}.curtain i:last-child{right:0;transform-origin:100% 0;--s:6deg}
 @keyframes cur{0%{transform:none}45%{transform:scaleX(.55) skewX(var(--s))}100%{transform:scaleX(0) skewX(0)}}
 @media (prefers-reduced-motion:reduce){.curtain{display:none}.amb:not(.lightwash){display:none}.glint,.door.hot b,.flash,.prm,.dropx{animation:none!important}.actor .flip{transition:none}}
+
+.prm{transition:opacity .15s}.prm.hush{opacity:0}

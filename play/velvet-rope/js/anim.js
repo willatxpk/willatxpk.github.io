@@ -23,18 +23,25 @@ const POSE={
  clap:t=>({sho0:18,sho1:-18,elb0:-116+13*sn(t,.34),elb1:116-13*sn(t,.34),torso:1,head:3+2*sn(t,.68),ty:-.8*Math.abs(sn(t,.34))}),
  phone:t=>({sho1:-34,elb1:-164,wri1:-10,head:7+2*sn(t,3.1),torso:-2}),
  cross:t=>({sho0:16,elb0:-104,sho1:-16,elb1:104,head:-3+1.5*sn(t,4),torso:-3.5,hip1:-12,kn1:8,ank1:-7+5*Math.max(0,sn(t,.8))}),
+ /* the crew at work */
+ shoot:t=>({sho1:-52,elb1:-150+2*sn(t,1.7),wri1:0,sho0:-50,elb0:-96,wri0:-20,head:5+2*sn(t,2.6),torso:5+1.5*sn(t,2.6),hip0:7,hip1:-15,kn1:12,held:-4+3*sn(t,2.6)}),
+ fix:t=>({sho1:-58+6*sn(t,.8),elb1:-44+16*sn(t,.55),wri1:16*sn(t,.4),sho0:-44,elb0:-52+10*sn(t,.7,.3),head:8,torso:7,held:20+18*sn(t,.4)}),
+ call:t=>({sho1:-50,elb1:-140+3*sn(t,.5),sho0:44,elb0:-88,wri0:38,torso:4+2*sn(t,.5),head:-3+3*sn(t,.5),held:-8}),
+ note:t=>({sho1:-14,elb1:-86,wri1:0,sho0:-22,elb0:-84+7*sn(t,.35),wri0:12*sn(t,.35),head:13,torso:2}),
+ boom:t=>({sho1:-128+2*sn(t,3),elb1:-24,wri1:0,sho0:138,elb0:36,wri0:0,head:-5,torso:-3+sn(t,3.4),hip0:8,hip1:-10}),
+ carry:t=>({sho1:-26,elb1:-104,wri1:0,held:1.5*sn(t,.7)}),
  sad:t=>({head:12,torso:4,sho0:3,sho1:-2,elb0:-6,elb1:-6}),
  lean:t=>({torso:10,head:8,sho1:-56,elb1:-22,wri1:-12,hip1:3,ank1:14})};
 const RIG=new WeakMap();
 function rigOf(e){let r=RIG.get(e);if(r)return r;const q=c=>[...e.querySelectorAll('.j.'+c)];if(!e.querySelector('.j'))return null;
- r={n:{},v:{},w:{},ph:Math.random(),t:Math.random()*20,bl:1+Math.random()*3,open:-1,ls:0,lt:0,lv:0};JN.forEach(k=>{if(k!='tx'&&k!='ty')r.n[k]=q(k);r.v[k]=0;r.w[k]=0});r.all=q('all')[0];r.eyes=q('eyes')[0];r.brow=q('brow')[0];r.mouth=q('mouth')[0];r.o=e.querySelector('.open');r.s=e.querySelector('.shut');r.fresh=1;RIG.set(e,r);return r}
+ r={n:{},v:{},w:{},ph:Math.random(),t:Math.random()*20,bl:1+Math.random()*3,open:-1,ls:0,lt:0,lv:0};JN.forEach(k=>{if(k!='tx'&&k!='ty')r.n[k]=q(k);r.v[k]=0;r.w[k]=0});r.all=q('all')[0];r.eyes=q('eyes')[0];r.brow=q('brow')[0];r.mouth=q('mouth')[0];r.held=e.querySelector('.held');r.o=e.querySelector('.open');r.s=e.querySelector('.shut');r.fresh=1;RIG.set(e,r);return r}
 /* vx: signed speed along the facing direction, world units per second */
 function animate(e,dt,vx,o){const r=rigOf(e);if(!r)return;r.t+=dt;const t=r.t,cl=e.classList;let name='';for(const k in POSE)if(cl.contains(k)){name=k;break}
  o=o||{};r.amp=(o.amp||1)*(r.n.hem.length?.74:1);if(name=='walk'){r.ph+=dt*Math.max(35,Math.abs(vx))/(168*r.amp);r.amp*=Math.min(1,.35+Math.abs(vx)/(o.sp||200)*.65)}
  const m=CALM?0:1,ri=cl.contains('r1')?1:cl.contains('r2')?2:cl.contains('r3')?3:0;
  /* idle: weight on the near leg, slow breath, occasional glance and weight shift */
  const shift=m*Math.max(0,sn(t,11))**3,g={hip0:3-2*shift,hip1:-8+3*shift,kn0:0,kn1:5+5*shift,ank0:-3,ank1:3,sho0:9+m*sn(t,3.6),sho1:-4-m*sn(t,3.6),elb0:-15,elb1:-10,wri0:-6,wri1:8,torso:-2+m*.8*sn(t,3.6)+2*shift,head:3.5+m*(2.4*sn(t,6.3)+1.4*sn(t,2.9)),ty:m*-.55*sn(t,3.6),tx:-1+2.4*shift,face:2.2+m*1.3*sn(t,7.7)};
- Object.assign(g,REST[ri]);if(name)Object.assign(g,POSE[name](t,r));
+ Object.assign(g,REST[ri]);if(name)Object.assign(g,POSE[name](t,r));if(name=='walk'&&cl.contains('carrying'))Object.assign(g,POSE.carry(t));
  g.hair=m*1.1*sn(t,3.8)-vx*.045-(r.v.head||0)*.35;g.hem=m*.9*sn(t,4.4)-vx*.012+(name=='walk'?3*Math.sin(r.ph*2*TAU):0)-(r.v.torso||0)*.3;
  const n=Math.max(1,Math.ceil(dt/.017)),h=dt/n;
  for(const k of JN){if(r.fresh){r.v[k]=g[k];continue}const c=SPR[k]||SPR[k.replace(/\d/,'')];for(let i=0;i<n;i++){r.w[k]+=(c[0]*(g[k]-r.v[k])-c[1]*r.w[k])*h;r.v[k]+=r.w[k]*h}
@@ -42,10 +49,11 @@ function animate(e,dt,vx,o){const r=rigOf(e);if(!r)return;r.t+=dt;const t=r.t,cl
  r.fresh=0;
  for(const k in r.n){const x=r.v[k].toFixed(2),s=k=='hem'?`skewX(${x}) scale(${(1+Math.min(.26,Math.abs(r.v.hip0-r.v.hip1)*.0085)).toFixed(3)},1)`:k=='hair'?`skewX(${x})`:k=='face'?`translate(${x})`:`rotate(${x})`;for(const el of r.n[k])el.setAttribute('transform',s)}
  r.all.setAttribute('transform',`translate(${r.v.tx.toFixed(2)},${r.v.ty.toFixed(2)})`);
+ if(r.held)r.held.setAttribute('transform',`rotate(${(-(r.v.sho1+r.v.elb1+r.v.wri1+r.v.torso)+(g.held||0)).toFixed(1)})`);
  /* face: blinks at irregular intervals, speech, brows */
  r.bl-=dt;if(r.bl<-.15)r.bl=Math.random()<.18?.12:1.6+Math.random()*3.8;let ey=r.bl<0?Math.abs(r.bl+.075)/.075*.92+.08:1;if(name=='laugh')ey=Math.min(ey,.3);if(name=='lean')ey=.12;r.eyes.setAttribute('transform',`scale(1,${ey.toFixed(2)})`);
- const sp=name=='talk'||name=='laugh';if(sp!=r.open){r.open=sp;r.o.setAttribute('opacity',sp?1:0);r.s.setAttribute('opacity',sp?0:1)}
- const mo=name=='talk'?.35+.8*Math.abs(sn(t,.41)*sn(t,.17)):name=='laugh'?1.25+.2*sn(t,.3):1;r.mouth.setAttribute('transform',`scale(${name=='laugh'?1.25:1},${mo.toFixed(2)})`);
+ const sp=name=='talk'||name=='laugh'||name=='call';if(sp!=r.open){r.open=sp;r.o.setAttribute('opacity',sp?1:0);r.s.setAttribute('opacity',sp?0:1)}
+ const mo=name=='talk'||name=='call'?.35+.8*Math.abs(sn(t,.41)*sn(t,.17)):name=='laugh'?1.25+.2*sn(t,.3):1;r.mouth.setAttribute('transform',`scale(${name=='laugh'?1.25:1},${mo.toFixed(2)})`);
  r.brow.setAttribute('transform',`translate(0,${(name=='cross'?1.1:name=='laugh'||name=='wave'?-1.1:name=='talk'?-.7*Math.max(0,sn(t,1.9)):0).toFixed(2)})`)}
 
 /* ---- moving scenery, kept out of the big background drawings so those stay cached ---- */

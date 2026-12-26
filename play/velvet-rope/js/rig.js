@@ -3,6 +3,15 @@
    Poses are CSS classes on the .actor wrapper (see world.css). Units: 100 wide, 218 tall. */
 /* builds: torso width, leg length, overall height */
 const BUILD=[[1,1,1,'Classic'],[.9,1.05,1.06,'Tall'],[1.17,1,1.04,'Broad'],[.96,.95,.92,'Petite'],[1.24,.97,.98,'Full']],MARKS=['None','Freckles','Beauty mark','Beard'];
+/* things people hold, drawn around the palm at 0,0 and kept upright by the driver */
+const HELD={camera:'<rect x="-11" y="-9" width="21" height="15" rx="2.5" fill="#3a3150"/><rect x="-7" y="-13" width="9" height="5" rx="1.5" fill="#4d4268"/><rect x="10" y="-6.5" width="7" height="10" rx="1.5" fill="#251d36"/><ellipse cx="17" cy="-1.5" rx="1.6" ry="5" fill="#8fc4e0"/><circle cx="-6" cy="-5.5" r="1.4" fill="#ff6b5e"/><path d="M-9 -1h16" stroke="#6b5f88" stroke-width="1"/>',
+ clip:'<g transform="rotate(-12)"><rect x="-8" y="-17" width="17" height="23" rx="1.5" fill="#a06a48"/><rect x="-6.4" y="-14.6" width="13.8" height="19" fill="#fff8ec"/><rect x="-2.6" y="-18.6" width="6" height="3.6" rx="1" fill="#cbbfd6"/><path d="M-4 -10h9M-4 -6.4h9M-4 -2.8h6" stroke="#8a7a9c" stroke-width="1"/></g>',
+ mega:'<path d="M-6 -4L13 -11.5V9.5L-6 3Z" fill="#58c9a6"/><path d="M13 -12.5q4 11.5 0 23z" fill="#dff7ee"/><rect x="-10" y="-3.6" width="5" height="6.2" rx="1.5" fill="#2a1838"/><path d="M-1 2v6" stroke="#2a1838" stroke-width="2.4" stroke-linecap="round"/>',
+ brush:'<path d="M-1 5L1 -7" stroke="#6b4127" stroke-width="2.2" stroke-linecap="round"/><path d="M-1.6 -7Q-4.4 -14 1.8 -17Q6.6 -13 3.6 -6.6Z" fill="#ffb3c4"/>',
+ mic:'<path d="M0 6V-7" stroke="#2a1838" stroke-width="3" stroke-linecap="round"/><circle cy="-10.5" r="4.4" fill="#8a7a9c"/><path d="M-4 -10.5h8M0 -14.6v8" stroke="#5c5070" stroke-width=".7"/>',
+ glass:'<path d="M0 6V-3M-3.4 6.4h6.8" stroke="#ffffffcc" stroke-width="1.1"/><path d="M-3 -16h6l-.8 11q-2.2 3-4.4 0z" fill="#fff" opacity=".45"/><path d="M-2.8 -12.6h5.6l-.6 7.6q-2.2 3-4.4 0z" fill="#ffd977"/>',
+ tray:'<ellipse cx="4" cy="-3" rx="18" ry="3.2" fill="#dfe3ee"/><ellipse cx="4" cy="-3.8" rx="15" ry="2.2" fill="#b7bccd"/><path d="M-6 -4v-6M4 -4v-7M14 -4v-6" stroke="#fffc" stroke-width="1"/><path d="M-8.4 -18h4.8l-.8 8h-3.2zM1.6 -19h4.8l-.8 8h-3.2zM11.6 -18h4.8l-.8 8h-3.2z" fill="#ffd977"/>',
+ boom:'<path d="M-46 14L62 -34" stroke="#3a3150" stroke-width="2.4" stroke-linecap="round"/><path d="M62 -34v5" stroke="#3a3150" stroke-width="1.6"/><rect x="50" y="-29" width="24" height="9" rx="4.5" fill="#7d6f98"/><path d="M54 -29v9M59 -29v9M64 -29v9M69 -29v9" stroke="#5c5070" stroke-width="1"/>'};
 const EYEC=[['#8a5a34','#4a2a18'],['#4f9a6a','#1f5238'],['#4a90c8','#1f4a7a'],['#c08a2e','#6d4210'],['#8d6fc8','#4a3580'],['#7f8a99','#424b58']];
 const FABRIC={'t_tank':'rib','t_hood':'band','t_crop':'dot','t_silk':'sheen','t_gold':'sequin','t_enc3':'sequin','t_blaz':'pin','b_jeans':'denim','b_short':'linen','b_skirt':'pin','b_wide':'linen','b_leath':'sheen','b_seq':'sequin','d_slip':'flower','d_mini':'check','d_jump':'star','d_gown':'sheen','d_sea':'wave','d_suit':'pin2','d_enc1':'sequin'};
 const avCache=new Map();
@@ -42,7 +51,7 @@ function drawAvatar(av,w){
  const bag=ac&&ac.shape=='bag'?L('M22 114Q26 106 30 114',ac.color,1.2)+G(ac.color,'<rect x="19" y="113.5" width="14" height="10" rx="2"/>')+'<rect x="24.6" y="115" width="2.8" height="2.4" rx=".6" fill="#f2c14e"/>':'';
  const arm=G(sk,M(P('M34 51Q29.5 53 29 62L27.5 84Q27 96 26 108Q25 113 27 116Q29.5 117 30.5 113Q32 100 33 86L36 64Z')))+(sleeve?GF(tp||d,sleeve)+(sleeve==LSLV?L('M27.2 80Q30 83 33.4 81','#0003')+L('M66.6 81Q70 83 72.8 80','#0003'):''):'');
  const hand='<g transform="translate(28.6,106) scale(1.2) translate(-28.6,-106)">'+G(sk,P('M25.7 104.5L31.8 104.5L31.7 110Q31.6 115.6 29 119.4Q26.6 120.2 25.8 115.4Q24.8 110 25.7 104.5Z')+P('M30.8 107Q34 109.6 33 114.4Q31.8 115.4 31.2 113.4L30.4 110.6Z'))+L('M27.9 113.4L27.8 118.4','#0002',.5)+'</g>';
- const mkArm=s=>J('sho'+s,s?66.5:33.5,55,C('au'+s,arm)+J('elb'+s,s?70:30,84,J('wri'+s,s?71.5:28.5,106.5,(s?`<g transform="translate(100,0) scale(-1,1)">${hand}</g>`:hand)+(s?'':bag))+C('al'+s,arm)));
+ const mkArm=s=>J('sho'+s,s?66.5:33.5,55,C('au'+s,arm)+J('elb'+s,s?70:30,84,J('wri'+s,s?71.5:28.5,106.5,(s?`<g transform="translate(100,0) scale(-1,1)">${hand}</g>`:hand)+(s?(av.hold?`<g transform="translate(71.5,113)"><g class="held">${HELD[av.hold]}</g></g>`:''):bag))+C('al'+s,arm)));
  /* torso */
  let b=G(sk,P(TW('M34 51Q42 47 46 47L54 47Q58 47 66 51Q64 62 61.5 72Q59 82 60 88Q64 98 65.5 108L34.5 108Q36 98 40 88Q41 82 38.5 72Q36 62 34 51Z'))+P('M47 33L46.6 48Q51.5 51 55.4 48L54 33Z'))
   +'<g fill="#f4eee6"><path d="M39.5 60Q50 57 60.5 60L61.6 70Q50 73 38.4 70Z"/>'+(pants?'':'<path d="M36.5 98L63.5 98Q65 103 65.5 108L52 112L50 116L48 112L34.5 108Q35 103 36.5 98Z"/>')+'</g>';

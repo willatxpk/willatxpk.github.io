@@ -9,7 +9,10 @@ function mkActor(av,x,y,o){o=o||{};const e=document.createElement('div'),s=(o.s|
 function place(a){a.e.style.transform=`translate(${a.x.toFixed(1)}px,${a.y}px)`;a.e.firstChild.style.transform=`scaleX(${a.dir})`}
 function setPose(a,p){if(a.pose==p)return;if(a.pose)a.e.classList.remove(a.pose);a.pose=p;if(p)a.e.classList.add(p)}
 function act(a,p,ms){clearTimeout(a.pt);setPose(a,p);a.pt=setTimeout(()=>{if(a.pose==p)setPose(a,a.rest||'')},ms||1100)}
-function say(a,t,ms){if(!t||!a)return;const o=a.e.querySelector('.say');if(o)o.remove();const b=document.createElement('div');b.className='say';b.style.top=-(a.h+18)+'px';b.textContent=t;a.e.appendChild(b);setTimeout(()=>b.remove(),ms||2300)}
+function say(a,t,ms,idle){if(!t||!a)return;const o=a.e.querySelector('.say');if(o)o.remove();const b=document.createElement('div');b.className='say';b.style.top=-(a.h+18)+'px';b.textContent=t;a.e.appendChild(b);
+ /* a reply briefly takes the place of any prompt it would cover; idle chatter gives way instead */
+ const clear=()=>{const live=b.isConnected,r=live&&b.getBoundingClientRect();let hit=false;document.querySelectorAll('.prm').forEach(e=>{const q=e.getBoundingClientRect(),o=live&&q.left<r.right+4&&q.right>r.left-4&&q.top<r.bottom+4&&q.bottom>r.top-4;if(o)hit=true;e.classList.toggle('hush',!!o&&!idle)});if(hit&&idle)b.remove();return b.isConnected};
+ clear();const iv=setInterval(()=>{if(!clear())clearInterval(iv)},120);setTimeout(()=>b.remove(),ms||2300)}
 function face(a,x){a.dir=x>=a.x?1:-1;place(a)}
 function walk(a,x,cb){a.tx=x;a.cb=cb||null;if(Math.abs(x-a.x)<3){a.x=x;a.cb=null;cb&&cb();return}clearTimeout(a.pt);a.dir=x>a.x?1:-1;setPose(a,'walk')}
 /* player does something at x; taps during an animation are queued once */
@@ -27,8 +30,9 @@ function buildWorld(){const m=$('#main'),cur=S.at!='hub'&&Wd.base&&Wd.base.repla
   S.furn.forEach(f=>addProp(f,FX[f][0],FX[f][1],null,0,null,f=='sofa'?1.35:1.1));let i=0;const px0=[360,540,240,640];S.pets.forEach(p=>addProp(p,px0[i%4],505+(i++%2)*18,'pet',p,'pet'+p,.85));if(S.baby)addProp('baby',730,515,'pet','baby','baby',1);if(S.married&&S.partner)mkActor(npcAv(NP[S.partner].seed),560,488,{tag:NP[S.partner].name.split(' ')[0],tap:'chat',v:S.partner,dir:-1})}
  else if(S.at=='club'){start=330;wl.innerHTML=wrapBg(W,ROOM.club(S.hub));const f=S.partner&&NP[S.partner].hub!=S.hub?[NP[S.partner]]:[];NPCS.filter(n=>n.hub==S.hub).concat(f).forEach((n,i)=>mkActor(npcAv(n.seed),[300,430,640,800,560][i],[470,500,474,492,520][i],{tap:'chat',v:n.id,tag:n.name.split(' ')[0]+(S.contacts[n.id]?' ✓':''),dir:i%2?-1:1,pose:['','toast','','dance',''][i],label:n.name}));
   const k=rivalHere();if(k)mkActor(RVAV[k],710,512,{tap:'rival',v:k,tag:RV[k].n.split(' ')[0],pose:'cross',dir:-1,label:RV[k].n});zone(140,330,200,110,'bar');zone(520,440,200,90,'dance');door(860,'leaveClub','Leave',90)}
- else{const s=S.ses,ty=s.kind=='gig'?s.o.type:'date',sp=SPOTS[ty];start=ty=='date'?330:s.kind=='gig'?500:450;wl.innerHTML=wrapBg(W,ROOM[ty]());Wd.ex=[];
-  if(ty=='date')Wd.ex=[mkActor(npcAv(NP[s.who].seed),start-75,486,{sp:150,tag:NP[s.who].name.split(' ')[0]})];else sp.ex.forEach(e=>Wd.ex.push(mkActor(npcAv(900+e[1]),e[0],470,{dir:-1})));
+ else{const s=S.ses,ty=s.kind=='gig'?s.o.type:'date',sp=SPOTS[ty];start=ty=='date'?330:s.kind=='gig'?500:450;wl.innerHTML=wrapBg(W,ROOM[ty]()+DRESSING[ty]());Wd.ex=[];if(ty=='talk')wl.appendChild(amb('onair',`left:98px;top:120px`,'On air'));
+  if(ty=='date')Wd.ex=[mkActor(npcAv(NP[s.who].seed),start-75,486,{sp:150,tag:NP[s.who].name.split(' ')[0]})];else sp.ex.forEach((e,i)=>Wd.ex.push(crew(e,i)));
+  if(ty=='date')crew([860,70,'tray','carry','roam'],9);
   if(s.o&&s.o.rv)mkActor(RVAV[s.o.rv],680,466,{pose:'cross',tag:RV[s.o.rv].n.split(' ')[0],dir:-1});
   (s.co||[]).forEach((id,i)=>{const a=mkActor(npcAv(NP[id].seed),[385,515][i],458,{tap:'co',v:id,tag:NP[id].name.split(' ')[0],label:NP[id].name});a.co=id})}
  Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;ambient(S.at=='session'?(S.ses.kind=='gig'?S.ses.o.type:'date'):S.at=='hub'?S.hub:S.at,W);Wd.cam=null;fit();syncWorld();if(cur){const c=document.createElement('div');c.className='curtain';c.innerHTML='<i></i><i></i>';$('#scn').appendChild(c);setTimeout(()=>c.remove(),1500)}}
@@ -36,6 +40,15 @@ function door(x,a,t,dy){const b=document.createElement('div');b.className='door'
 function zone(x,y,w,h,v){const b=document.createElement('button');b.style.cssText=`position:absolute;left:${x-w/2}px;top:${y}px;width:${w}px;height:${h}px`;b.dataset.a='club1';b.dataset.v=v;b.setAttribute('aria-label',v=='bar'?'Bar':'Dance floor');$('#wl').appendChild(b)}
 function addProp(n,x,y,a,v,cd,s){const e=document.createElement('div');e.className='prop';e.style.cssText=`left:${x-40*s}px;top:${y-90*s}px;width:${80*s}px;height:${90*s}px;z-index:${Math.round(y)-1}`;e.innerHTML=propSvg(n,s)+(cd?'<span class="glint"></span>':'')+(a?`<button data-a="${a=='open'?'openAt':a}" data-v="${v}" aria-label="${n}"></button>`:'');$('#wl').appendChild(e);Wd.props.push({e,x,y,cd,n,v})}
 let pedN=0;
+/* crew members have a job, and keep doing it whether or not you are ready */
+function crew(e,i){const back=e[2]=='boom',a=mkActor({...npcAv(900+e[1]),hold:e[2]||null},e[0],back?452:i>2?462:470,{dir:e[0]<250?1:-1,pose:e[3]=='note0'?'':e[3],sp:95,amp:.75,r:i%4,label:'Crew'});if(e[3]=='carry'||e[2]=='clip')a.e.classList.add('carrying');a.home=e[0];a.job=e[4];if(a.job)beat(a);return a}
+function beat(a){const g=Wd.gen;setTimeout(()=>{if(g!=Wd.gen)return;const free=a.pose==(a.rest||'')&&a.tx==a.x&&!ov;if(free){const j=a.job,hush=Math.random()<.35;
+  if(j=='photo'){act(a,'shoot',1900);setTimeout(()=>{if(g==Wd.gen&&a.pose=='shoot')pop(a)},900)}
+  if(j=='style')act(a,'fix',2000);if(j=='light')act(a,'reach',1500);if(j=='direct')act(a,'call',1700);if(j=='cue')act(a,'talk',1300);if(j=='host')act(a,Math.random()<.5?'laugh':'talk',1500);
+  if(j=='roam')walk(a,Math.max(30,Math.min(Wd.W-30,a.x<Wd.W/2?a.x+rnd(180,420):a.x-rnd(180,420))));
+  if(hush&&!document.querySelector('.say'))say(a,pick(CREWSAY[j]),1900,true)}beat(a)},rnd(2600,6200))}
+/* flashgun burst at the camera, not a full-screen flash */
+function pop(a){const e=amb('popf',`left:${a.x+a.dir*34}px;top:${a.y-a.h*.9}px`);$('#wl').appendChild(e);setTimeout(()=>e.remove(),420)}
 function spawnPed(init){const l=Math.random()<.5,x=init?100+Math.random()*(HUBW-200):l?-60:HUBW+60,y=pick([448,456,494,514]),i=pedN++,fan=Math.random()<.4,a=mkActor(npcAv(2000+rnd(0,400)),x,y,{sp:rnd(74,108),amp:.68,tap:'ped',v:i,label:'Passer-by'});a.ped=i;a.fan=fan;roam(a,!init)}
 function roam(a){const g=Wd.gen,far=Math.random()<.35,x=far?(Math.random()<.5?-70:HUBW+70):80+Math.random()*(HUBW-160);walk(a,x,()=>{if(g!=Wd.gen)return;if(a.x<0||a.x>HUBW){a.e.remove();Wd.actors.splice(Wd.actors.indexOf(a),1);spawnPed();return}const r=Math.random();if(r<.35){a.rest='phone';setPose(a,'phone')}else if(r<.5)act(a,'laugh',1200);if(Math.random()<.4)say(a,pick(STREET));setTimeout(()=>{a.rest='';if(g==Wd.gen&&!a.hold)roam(a)},rnd(1800,4200))})}
 function fit(){const s=$('#scn');if(!s)return;Wd.vw=s.clientWidth;Wd.k=s.clientHeight/WH;Wd.k=Math.max(Wd.k,Wd.vw/Wd.W)}
@@ -65,7 +78,7 @@ function syncWorld(){if(!$('#scn'))return;const h=HUB[S.hub],top=(a,b,p)=>`<h2><
   sb=`<div class="stars ${g?'':'hearts'}">${starRow(s.prog,s.need)}</div><b>${dur((s.end-T())/SPEED)}</b> left · ${Math.min(s.need,Math.floor(s.prog))}/${s.need}${S.en<1?'<br>Out of energy. Step out and tap things on the street, or wait.':''}`;
   const ty=g?s.o.type:'date',acts=g?GIGS[s.o.type].a:DATEA,done=s.prog>=s.need;
   s.bub.forEach((b,i)=>{const k=acts.findIndex(a=>a[0]==b.l);let e=document.querySelector(`.prm[data-v="${i}"]`);if(e&&(e.dataset.k!=k||done)){e.remove();e=null}if(done)return;
-   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;const W=SPOTS[ty].who,own=g&&W[k]!=null&&W.indexOf(W[k])==k;e.style.left=(own?SPOTS[ty].ex[W[k]][0]:SPOTS[ty].x[k])+'px';e.style.top=(own?146:k%2?148:166)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
+   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;const W=SPOTS[ty].who,own=g&&W[k]!=null&&W.indexOf(W[k])==k&&Math.abs(SPOTS[ty].ex[W[k]][0]-SPOTS[ty].x[k])<115;e.style.left=(own?SPOTS[ty].ex[W[k]][0]:SPOTS[ty].x[k])+'px';e.style.top=(own?146:k%2?148:166)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
   let pv=null;[...document.querySelectorAll('.prm')].map(e=>({e,x:parseFloat(e.style.left)})).sort((a,b)=>a.x-b.x).forEach(q=>{q.y=pv&&q.x-pv.x<126&&pv.y>130?112:160;q.e.style.top=q.y+'px';pv=q});
   Wd.actors.forEach(a=>{if(a.co){const l=(s.coT[a.co]||0)-T(),g=a.e.querySelector('.tag');g.textContent=l>0?dur(l/SPEED):NP[a.co].name.split(' ')[0]+' ★';g.style.background=l>0?'':'#c8871a'}})}
  const T0=$('.top');if(T0.dataset.h!=t){T0.innerHTML=t;T0.dataset.h=t}$('.sb').innerHTML=sb;
