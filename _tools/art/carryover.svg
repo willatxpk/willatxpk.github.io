@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs>
+<style>@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&amp;display=block');</style>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+
+</defs>
+
+<rect width="1600" height="1000" fill="#15202b"/>
+<rect x="0" y="374" width="1290" height="32" rx="10" fill="#b9c5d0"/><rect x="516" y="318" width="30" height="144" rx="8" fill="#b9c5d0"/>
+<rect x="560" y="190.0" width="62" height="400" rx="12" fill="#f47230"/><rect x="632" y="190.0" width="62" height="400" rx="12" fill="#f47230"/><rect x="704" y="190.0" width="62" height="400" rx="12" fill="#257de0"/><rect x="776" y="190.0" width="62" height="400" rx="12" fill="#257de0"/><rect x="848" y="190.0" width="62" height="400" rx="12" fill="#257de0"/><rect x="920" y="190.0" width="62" height="400" rx="12" fill="#2c3a48"/><rect x="992" y="190.0" width="62" height="400" rx="12" fill="#2c3a48"/>
+<text x="800" y="755" text-anchor="middle" font-family="Barlow" font-size="150" font-weight="700" font-style="normal" letter-spacing="-2" fill="#edf2f7" >Carryover</text>
+<text x="800" y="830" text-anchor="middle" font-family="Barlow" font-size="42" font-weight="400" font-style="normal" letter-spacing="0" fill="#a3b1bf" >What you skip this week is waiting next week</text>
+</svg>

@@ -372,6 +372,16 @@ out['taskling'] = doc(["Fredoka:wght@500;600;700", "Nunito:wght@600"], f"""
 '<linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1f4f"/><stop offset="1" stop-color="#14112a"/></linearGradient>'
 '<radialGradient id="tcat" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#ffc28a"/><stop offset=".6" stop-color="#f4a261"/><stop offset="1" stop-color="#d98443"/></radialGradient>')
 
+# ---------------------------------------------------------------- Carryover
+plates = "".join(f'<rect x="{x}" y="{390-h/2}" width="62" height="{h}" rx="12" fill="{c}"/>' for x, h, c in
+                 [(560, 400, "#f47230"), (632, 400, "#f47230"), (704, 400, "#257de0"), (776, 400, "#257de0"), (848, 400, "#257de0"), (920, 400, "#2c3a48"), (992, 400, "#2c3a48")])
+out['carryover'] = doc(["Barlow:wght@400;700"], f'''
+<rect width="1600" height="1000" fill="#15202b"/>
+<rect x="0" y="374" width="1290" height="32" rx="10" fill="#b9c5d0"/><rect x="516" y="318" width="30" height="144" rx="8" fill="#b9c5d0"/>
+{plates}
+{T(755, "Carryover", "Barlow", 150, "#edf2f7", 700, -2)}
+{T(830, "What you skip this week is waiting next week", "Barlow", 42, "#a3b1bf", 400)}''')
+
 for k, v in out.items():
     with open(os.path.join(HERE, f"{k}.svg"), "w", encoding="utf-8") as f:
         f.write(v)
