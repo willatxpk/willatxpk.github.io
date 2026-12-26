@@ -107,7 +107,7 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
 .home-f{position:absolute;bottom:20%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:6px;filter:drop-shadow(0 3px 3px #0008)}
 .note{color:var(--dim);font-size:12px;padding:0 12px 10px}
 </style>
-<link rel="stylesheet" href="world.css?v=5">
+<link rel="stylesheet" href="world.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -120,11 +120,11 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
   <div id="modal" hidden></div>
   <div id="toast" style="opacity:0"></div>
 </div>
-<script src="js/rig.js?v=5"></script>
-<script src="js/anim.js?v=5"></script>
-<script src="js/scenes.js?v=5"></script>
-<script src="js/talk.js?v=5"></script>
-<script src="js/world.js?v=5"></script>
+<script src="js/rig.js?v=6"></script>
+<script src="js/anim.js?v=6"></script>
+<script src="js/scenes.js?v=6"></script>
+<script src="js/talk.js?v=6"></script>
+<script src="js/world.js?v=6"></script>
 <script>
 'use strict';
 /* Velvet Rope: an original fame-climbing sim. All names, places and brands are fictional. */
@@ -241,7 +241,7 @@ const xpNeed=()=>Math.round(20*Math.pow(S.lvl,1.5));
 
 /* ---------- cast looks (rig in js/rig.js, scenery in js/scenes.js) ---------- */
 function npcAv(seed){const r=mulberry(seed),p=a=>a[Math.floor(r()*a.length)],by=s=>ITEMS.filter(i=>i.slot==s&&i.cur!='x').map(i=>i.id);
- const a={skin:Math.floor(r()*5),hair:p(seed<2000?HAIRS.slice(0,6):HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null,ec:Math.floor(r()*6)};return a}
+ const a={skin:Math.floor(r()*5),hair:p(seed<2000?HAIRS.slice(0,6):HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null,ec:Math.floor(r()*6),b:Math.floor(r()*5),fx:r()<.5?0:1+Math.floor(r()*3)};if(a.fx==3&&a.mouth==1)a.mouth=0;return a}
 
 /* ---------- feedback ---------- */
 function fl(t,col){const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText=`left:${px+rnd(-14,14)}px;top:${py-10}px;color:${col||'#fff'}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
@@ -339,7 +339,7 @@ function finish(){const s=S.ses;S.ses=null;if(S.at=='session')S.at='hub';const s
 
 /* ---------- rendering ---------- */
 function hud(){const t=tierIdx(S.fans),rem=S.en<S.enMax?5*MIN-(T()-S.enT):0;
- $('#hud').innerHTML=`<button class="me" data-a="open" data-v="profile"><span class="head">${avatar(S.av,74)}</span><span><b>${esc(S.name||'New face')}</b><small>Lv ${S.lvl} · ${fmt(S.fans)} fans</small></span></button>
+ $('#hud').innerHTML=`<button class="me" data-a="open" data-v="profile"><span class="head">${avatar({...S.av,b:0},74)}</span><span><b>${esc(S.name||'New face')}</b><small>Lv ${S.lvl} · ${fmt(S.fans)} fans</small></span></button>
  <div class="tier"><b>${TIERS[t][0]}-List</b> #${rank()}</div><div class="cur"><span class="c">$${fmt(S.cash)}</span><span class="g">◆${S.gems}</span></div>
  <div class="en">⚡<div class="bar"><i style="width:${Math.min(100,S.en/S.enMax*100)}%"></i></div><b>${S.en}/${S.enMax}</b><span style="color:var(--dim);min-width:52px;text-align:right">${rem?'+1 in '+dur(rem/SPEED):'full'}</span></div><div class="en" style="grid-column:3"><div class="bar mint" style="width:70px"><i style="width:${S.xp/xpNeed()*100}%"></i></div></div>`;
  const b=$('#banner');if(S.ses&&S.at!='session'){b.hidden=false;b.innerHTML=`<span>${S.ses.kind=='gig'?'Booking':'Date'} in progress</span><span>${dur((S.ses.end-T())/SPEED)} left · return ›</span>`}else b.hidden=true;
@@ -352,11 +352,11 @@ function openOv(k,d){if(k=='talk'||k=='call')$('#toast').style.opacity=0;ov=k;ov
 function closeOv(){ov=null;$('#ov').hidden=true;hud()}
 function head(t,noClose){return`<header><h2>${t}</h2>${noClose?'':'<button class="pill" data-a="close">Close</button>'}</header>`}
 function drawOv(){const e=$('#ov');e.hidden=false;e.classList.toggle('talk',ov=='talk'||ov=='call');const sc=e.querySelector('.body')?e.querySelector('.body').scrollTop:0;e.innerHTML=OV[ov]();const b=e.querySelector('.body');if(b)b.scrollTop=sc}
-function lookUI(){const a=S.av;return`<div class="sec">Skin</div><div class="row">${SKIN.map((c,i)=>`<button class="sw2 ${a.skin==i?'on':''}" style="background:${c}" data-a="look" data-v="skin:${i}"></button>`).join('')}</div>
+function lookUI(){const a=S.av;return`<div class="sec">Build</div><div class="row">${BUILD.map((b,i)=>`<button class="opt ${(a.b||0)==i?'on':''}" data-a="look" data-v="b:${i}">${b[3]}</button>`).join('')}</div><div class="sec">Skin</div><div class="row">${SKIN.map((c,i)=>`<button class="sw2 ${a.skin==i?'on':''}" style="background:${c}" data-a="look" data-v="skin:${i}"></button>`).join('')}</div>
  <div class="sec">Hair</div><div class="row">${HAIRS.map(h=>`<button class="opt ${a.hair==h?'on':''}" data-a="look" data-v="hair:${h}">${h}</button>`).join('')}</div>
  <div class="row">${HAIRC.map((c,i)=>`<button class="sw2 ${a.hc==i?'on':''}" style="background:${c}" data-a="look" data-v="hc:${i}"></button>`).join('')}</div>
  <div class="sec">Eyes</div><div class="row">${EYEC.map((c,i)=>`<button class="sw2 ${(a.ec||0)==i?'on':''}" style="background:radial-gradient(circle,#140a14 24%,${c[0]} 27%,${c[1]} 75%)" data-a="look" data-v="ec:${i}" aria-label="Eye colour ${i+1}"></button>`).join('')}</div><div class="sec">Face</div><div class="row">${['Round eyes','Lashes','Sleepy'].map((n,i)=>`<button class="opt ${a.eyes==i?'on':''}" data-a="look" data-v="eyes:${i}">${n}</button>`).join('')}</div>
- <div class="row">${['Smile','Lipstick','Smirk'].map((n,i)=>`<button class="opt ${a.mouth==i?'on':''}" data-a="look" data-v="mouth:${i}">${n}</button>`).join('')}</div>`}
+ <div class="row">${['Smile','Lipstick','Smirk'].map((n,i)=>`<button class="opt ${a.mouth==i?'on':''}" data-a="look" data-v="mouth:${i}">${n}</button>`).join('')}</div><div class="row">${MARKS.map((n,i)=>`<button class="opt ${(a.fx||0)==i?'on':''}" data-a="look" data-v="fx:${i}">${n}</button>`).join('')}</div>`}
 const dressTop=()=>{const s=style();return`<div class="dress"><div class="actor" style="position:relative;width:96px;height:210px;transform:none"><div>${avatar(S.av,96)}</div></div><div class="sty"><b style="color:var(--gold)">${s.s}★</b> career style<br><b style="color:var(--rose)">${s.h}♥</b> romance style<br><small style="color:var(--dim)">Worn clothes and owned<br>furniture both count.</small></div></div>`};
 const itemCard=(i,mode)=>{const own=S.own.includes(i.id),on=S.av[i.slot]==i.id;return`<button class="it ${on?'on':''}" data-a="${own?'wear':'buy'}" data-v="${i.id}"><div class="sw" style="background-color:${i.color}">${FABRIC[i.id]?`<svg width="34" height="34" viewBox="0 0 24 24" style="border-radius:8px"><rect width="24" height="24" fill="url(#f_${FABRIC[i.id]})"/></svg>`:""}</div>${i.name}<small>${i.h}♥ ${i.s}★</small><div class="p">${own?(on?'Wearing':'Wear'):i.cur=='g'?'◆'+i.price:'$'+fmt(i.price)}</div></button>`};
 const OV={
@@ -385,9 +385,9 @@ contacts:()=>{let o=head('Contacts')+'<div class="body"><div class="list">';cons
   else if(isP&&!S.married&&c.love>=200)act=`<button class="btn gold" data-a="propose">Propose · $2,000</button>`;
   else if(isP&&S.married&&!S.baby&&c.love>=400)act=`<button class="btn gold" data-a="family">Start a family · $5,000</button>`;
   else act=`<span class="note" style="padding:0">${isP?(S.married?'Spouse':'Partner'):'Dating'}</span>`;
-  o+=`<div class="card"><span class="cav">${avatar(npcAv(n.seed),100)}</span><span class="tx"><b>${n.name}</b><small>${n.job} · ${HUB[n.hub].name}</small><div class="bar" style="margin-top:4px"><i style="width:${c.pro*10}%"></i></div>${c.rom?`<div class="bar pink" style="margin-top:3px"><i style="width:${Math.min(100,c.love/4)}%"></i></div><small>${c.love}♥ · ${!S.partner?'official at 60':!S.married?'propose at 200':'family at 400'}</small>`:''}</span>${act}</div>`});
+  o+=`<div class="card"><span class="cav">${avatar({...npcAv(n.seed),b:0},100)}</span><span class="tx"><b>${n.name}</b><small>${n.job} · ${HUB[n.hub].name}</small><div class="bar" style="margin-top:4px"><i style="width:${c.pro*10}%"></i></div>${c.rom?`<div class="bar pink" style="margin-top:3px"><i style="width:${Math.min(100,c.love/4)}%"></i></div><small>${c.love}♥ · ${!S.partner?'official at 60':!S.married?'propose at 200':'family at 400'}</small>`:''}</span>${act}</div>`});
  return o+'</div><div class="note">Gold bar: working relationship (stronger co-star bursts). Pink bar: romance. Go to a club to take someone on a date. A partner left alone for a day will call.</div></div>'},
-pickco:()=>{const o=S.offers.find(x=>x.id==ovD.id);return head('Bring co-stars?')+`<div class="body"><div class="note" style="padding-top:10px">Pick up to two. Tapping a co-star during the booking gives a burst of progress.</div><div class="list">${Object.keys(S.contacts).map(id=>`<button class="card" data-a="pickco" data-v="${id}" style="${ovD.co.includes(id)?'border-color:var(--gold)':''}"><span class="cav">${avatar(npcAv(NP[id].seed),100)}</span><span class="tx"><b>${NP[id].name}</b><small>Working relationship ${S.contacts[id].pro}/10</small></span>${ovD.co.includes(id)?'✓':''}</button>`).join('')}
+pickco:()=>{const o=S.offers.find(x=>x.id==ovD.id);return head('Bring co-stars?')+`<div class="body"><div class="note" style="padding-top:10px">Pick up to two. Tapping a co-star during the booking gives a burst of progress.</div><div class="list">${Object.keys(S.contacts).map(id=>`<button class="card" data-a="pickco" data-v="${id}" style="${ovD.co.includes(id)?'border-color:var(--gold)':''}"><span class="cav">${avatar({...npcAv(NP[id].seed),b:0},100)}</span><span class="tx"><b>${NP[id].name}</b><small>Working relationship ${S.contacts[id].pro}/10</small></span>${ovD.co.includes(id)?'✓':''}</button>`).join('')}
  <button class="btn gold" data-a="gigGo" style="padding:12px">Start: ${esc(o.title)}</button></div></div>`},
 ranks:()=>{const all=S.npcs.map(p=>({n:p.n,f:p.f,rv:p.rv})).concat([{n:S.name,f:S.fans,me:1}]).sort((a,b)=>b.f-a.f||(a.me?1:-1)),mi=all.findIndex(p=>p.me);
  let o=head('The List')+'<div class="body">';if(mi==0)o+=`<div class="list"><div class="card"><span class="ic">👑</span><span class="tx"><b>You are number one.</b><small>Stage a comeback: return to the E-List with 0 fans, keep everything else, gain +3 maximum energy for good and an exclusive piece.</small></span><button class="btn gold" data-a="comeback">Comeback</button></div></div>`;

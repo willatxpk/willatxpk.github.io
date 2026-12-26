@@ -15,7 +15,7 @@ function walk(a,x,cb){a.tx=x;a.cb=cb||null;if(Math.abs(x-a.x)<3){a.x=x;a.cb=null
 /* player does something at x; taps during an animation are queued once */
 function doAt(x,fn){Wd.pan=null;if(Wd.busy>Date.now()){Wd.queued=[x,fn];return}const g=Wd.gen;walk(Wd.me,Math.max(40,Math.min(Wd.W-40,x)),()=>{if(g==Wd.gen)fn()})}
 const busy=ms=>{Wd.busy=Date.now()+ms};
-function buildWorld(){const m=$('#main'),keep=Wd.me&&Wd.base==S.at+S.hub?Wd.me.x:null;Wd.gen++;Wd.actors=[];Wd.drops=[];Wd.props=[];Wd.queued=null;Wd.busy=0;Wd.pan=null;Wd.base=S.at+S.hub;m.className='wm';
+function buildWorld(){const m=$('#main'),cur=S.at!='hub'&&Wd.base&&Wd.base.replace(/alder|tin|crest|cove/,'')!=S.at,keep=Wd.me&&Wd.base==S.at+S.hub?Wd.me.x:null;Wd.gen++;Wd.actors=[];Wd.drops=[];Wd.props=[];Wd.queued=null;Wd.busy=0;Wd.pan=null;Wd.base=S.at+S.hub;m.className='wm';
  m.innerHTML='<div id="scn"><div class="layer" id="fl"></div><div class="layer" id="wl"></div><div class="top"></div><div class="sb"></div><button class="edge l" data-a="pan" data-v="-1" aria-label="Look left">‹</button><button class="edge r" data-a="pan" data-v="1" aria-label="Look right">›</button></div>';
  const wl=$('#wl');let W=RW,start=450;
  if(S.at=='hub'){W=HUBW;const id=S.hub;start=DOORS[id][0][1]+60;$('#fl').innerHTML=wrapBg(1100,farLayer(id,1100));wl.innerHTML=wrapBg(W,streetLayer(id,W));
@@ -31,7 +31,7 @@ function buildWorld(){const m=$('#main'),keep=Wd.me&&Wd.base==S.at+S.hub?Wd.me.x
   if(ty=='date')Wd.ex=[mkActor(npcAv(NP[s.who].seed),start-75,486,{sp:150,tag:NP[s.who].name.split(' ')[0]})];else sp.ex.forEach(e=>Wd.ex.push(mkActor(npcAv(900+e[1]),e[0],470,{dir:-1})));
   if(s.o&&s.o.rv)mkActor(RVAV[s.o.rv],680,466,{pose:'cross',tag:RV[s.o.rv].n.split(' ')[0],dir:-1});
   (s.co||[]).forEach((id,i)=>{const a=mkActor(npcAv(NP[id].seed),[385,515][i],458,{tap:'co',v:id,tag:NP[id].name.split(' ')[0],label:NP[id].name});a.co=id})}
- Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;ambient(S.at=='session'?(S.ses.kind=='gig'?S.ses.o.type:'date'):S.at=='hub'?S.hub:S.at,W);Wd.cam=null;fit();syncWorld()}
+ Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;ambient(S.at=='session'?(S.ses.kind=='gig'?S.ses.o.type:'date'):S.at=='hub'?S.hub:S.at,W);Wd.cam=null;fit();syncWorld();if(cur){const c=document.createElement('div');c.className='curtain';c.innerHTML='<i></i><i></i>';$('#scn').appendChild(c);setTimeout(()=>c.remove(),1500)}}
 function door(x,a,t,dy){const b=document.createElement('div');b.className='door';b.style.left=x+'px';b.style.top=(FL-dy-70)+'px';b.innerHTML=`<button class="zone" style="top:20px;width:90px;height:${dy+50}px" data-a="${a}" aria-label="${t}"></button><b>${t}</b>`;$('#wl').appendChild(b)}
 function zone(x,y,w,h,v){const b=document.createElement('button');b.style.cssText=`position:absolute;left:${x-w/2}px;top:${y}px;width:${w}px;height:${h}px`;b.dataset.a='club1';b.dataset.v=v;b.setAttribute('aria-label',v=='bar'?'Bar':'Dance floor');$('#wl').appendChild(b)}
 function addProp(n,x,y,a,v,cd,s){const e=document.createElement('div');e.className='prop';e.style.cssText=`left:${x-40*s}px;top:${y-90*s}px;width:${80*s}px;height:${90*s}px;z-index:${Math.round(y)-1}`;e.innerHTML=propSvg(n,s)+(cd?'<span class="glint"></span>':'')+(a?`<button data-a="${a=='open'?'openAt':a}" data-v="${v}" aria-label="${n}"></button>`:'');$('#wl').appendChild(e);Wd.props.push({e,x,y,cd,n,v})}

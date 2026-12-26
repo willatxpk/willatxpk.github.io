@@ -13,7 +13,8 @@ const TOWN={
  crest:{far:'#a07bb0',walls:['#f3e4d6','#e9cfc9','#dfe3d2','#f0d9b4'],trim:'#ffffff',win:'#9cc6d8',pave:'#e6d6cf',road:'#8d7a90'},
  cove:{far:'#79bfc9',walls:['#ff9c8a','#7fd3c0','#ffd27a','#a9c8f0'],trim:'#ffffff',win:'#3f7d95',pave:'#f0dbab',road:'#e5c88f'}};
 const HUBW=1500,DOORS={alder:[['studio',250,'Studio'],['shop',560,''],['club',880,''],['home',1180,'Your flat']],tin:[['shop',250,''],['studio',620,'Studio'],['club',1050,'']],crest:[['club',270,''],['studio',680,'Studio'],['shop',1090,'']],cove:[['studio',260,'Studio'],['club',660,''],['shop',1080,'']]};
-function farLayer(id,W){const r=mulberry(id.length*31+7),s=SKY[id],t=TOWN[id];let o=`<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s[0]}"/><stop offset="1" stop-color="${s[1]}"/></linearGradient></defs>`+R(0,0,W,WH,`url(#sky${id})`);
+function farLayer(id,W){return farBase(id,W)+`<defs><linearGradient id="hz${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SKY[id][1]}" stop-opacity="0"/><stop offset="1" stop-color="${SKY[id][2]}" stop-opacity=".7"/></linearGradient></defs>`+R(0,230,W,210,`url(#hz${id})`)}
+function farBase(id,W){const r=mulberry(id.length*31+7),s=SKY[id],t=TOWN[id];let o=`<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s[0]}"/><stop offset="1" stop-color="${s[1]}"/></linearGradient></defs>`+R(0,0,W,WH,`url(#sky${id})`);
  o+=GL(W*.62,150,70,s[2],.7)+CI(W*.62,150,34,s[2]);
  if(id=='cove'){o+=R(0,300,W,140,'#2d8fae');for(let i=0;i<40;i++)o+=LN(`M${r()*W} ${308+r()*110}h${14+r()*34}`,'#fff',2,'opacity=".4"');for(let i=0;i<3;i++){const x=120+i*W/3+r()*80;o+=PT(`M${x} 312l0-46l30 46z`,'#fff')+PT(`M${x-4} 312l0-34l-18 34z`,'#ffd27a')+PT(`M${x-28} 316h66l-10 12h-46z`,'#c65b4e')}return o}
  if(id=='crest'){o+=PT(`M0 330Q${W*.2} 190 ${W*.42} 300T${W*.8} 250T${W} 290V440H0Z`,t.far,'opacity=".75"');for(let i=0;i<16;i++){const x=r()*W,y=290+r()*60;o+=R(x,y,26,18,'#fbeee4','opacity=".8"')+PT(`M${x-3} ${y}l16-11l16 11z`,'#b06a6a')}for(let i=0;i<40;i++)o+=EL(r()*W,330+r()*60,9,18,'#6e6a86','opacity=".6"');return o}
@@ -44,6 +45,8 @@ function streetLayer(id,W){const r=mulberry(id.charCodeAt(0)*17+3),t=TOWN[id];le
  else{for(let q=0;q<W;q+=34)o+=LN(`M${q} ${FL}v34`,'#0002',2);o+=R(0,FL+34,W,5,'#0003');for(let q=0;q<160;q++)o+=CI(r()*W,FL+46+r()*80,1.5,'#b9935a','opacity=".5"')}
  o+=R(0,FL-3,W,5,'#0004');
  if(id!='cove')for(let q=130;q<W;q+=310)o+=LN(`M${q} ${FL+20}V${FL-150}q0-16 16-16`,'#39304d',6)+GL(q+20,FL-158,24,'#ffe9bd',.7)+CI(q+18,FL-160,9,'#fff3d0');
+ for(const[k,cx]of D){const c={studio:'#ffd977',shop:'#ff9d8c',club:'#b79cf0',home:'#8fe6cb'}[k];o+=PT(`M${cx-34} ${FL}h68l46 74h-160z`,c,'opacity=".34"')+PT(`M${cx-26} ${FL}h52l24 48h-100z`,'#fff6d8','opacity=".3"')}
+ if(id!='cove')for(let q=130;q<W;q+=310)o+=EL(q+18,FL+34,70,15,'#ffe9bd','opacity=".34"');
  return o}
 const palm=(x,y,h)=>LN(`M${x} ${y}Q${x+12} ${y-h*.5} ${x-4} ${y-h}`,'#8a6238',11)+`<g fill="#3f9c6d">${[-155,-120,-75,-35,-5,-185].map(a=>`<path d="M0 0Q30 -20 66 6Q30 -4 0 0Z" transform="translate(${x-4} ${y-h}) rotate(${a+10})"/>`).join('')}</g>`+CI(x-8,y-h+6,5,'#7a4a26')+CI(x+2,y-h+8,5,'#7a4a26');
 /* props: 80 x 90 box, standing on y=90 */

@@ -1,6 +1,8 @@
 'use strict';
 /* Jointed paper-doll. Every limb is a nested group that rotates about its own pivot, so clothes move with the body.
    Poses are CSS classes on the .actor wrapper (see world.css). Units: 100 wide, 218 tall. */
+/* builds: torso width, leg length, overall height */
+const BUILD=[[1,1,1,'Classic'],[.9,1.05,1.06,'Tall'],[1.17,1,1.04,'Broad'],[.96,.95,.92,'Petite'],[1.24,.97,.98,'Full']],MARKS=['None','Freckles','Beauty mark','Beard'];
 const EYEC=[['#8a5a34','#4a2a18'],['#4f9a6a','#1f5238'],['#4a90c8','#1f4a7a'],['#c08a2e','#6d4210'],['#8d6fc8','#4a3580'],['#7f8a99','#424b58']];
 const FABRIC={'t_tank':'rib','t_hood':'band','t_crop':'dot','t_silk':'sheen','t_gold':'sequin','t_enc3':'sequin','t_blaz':'pin','b_jeans':'denim','b_short':'linen','b_skirt':'pin','b_wide':'linen','b_leath':'sheen','b_seq':'sequin','d_slip':'flower','d_mini':'check','d_jump':'star','d_gown':'sheen','d_sea':'wave','d_suit':'pin2','d_enc1':'sequin'};
 const avCache=new Map();
@@ -63,6 +65,9 @@ function drawAvatar(av,w){
  let h=G(sk,P('M37.6 21Q37.4 6.5 50 6.5Q62.6 6.5 62.7 20.4Q63.2 25 61.5 28.8Q59.6 33.4 55.6 36.9Q52.5 39.3 49.2 37.6Q40.4 32.8 37.6 21Z')+'<ellipse cx="38.6" cy="26.2" rx="2.2" ry="3.1"/>')+L('M38 25Q39.4 26 38.6 28','#0002',.6);
  /* soft cheek light and blush */
  let f='<g fill="url(#blush)">'+ME('<ellipse cx="43.2" cy="30" rx="4.6" ry="3.2"/>')+'</g><ellipse cx="50" cy="12.5" rx="7" ry="3.4" fill="#fff" opacity=".12"/>';
+ if(av.fx==1)f+=`<g fill="#8a4326" opacity=".5">${[[42,29.4],[43.8,30.6],[45.4,29.2],[53.4,29.4],[55,30.6],[56.6,29.3],[44.4,28.6],[47.6,30.4]].map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r=".42"/>`).join('')}</g>`;
+ if(av.fx==2)f+='<circle cx="46" cy="31.4" r=".62" fill="#2c1420"/>';
+ if(av.fx==3)f+=`<path d="M37 27Q38.6 33.4 43.4 36.6Q47.4 40.4 50.8 39.6Q55.4 38.6 58.6 33.6Q60 31 60.4 27.6Q57.6 32.4 54.6 31.2Q50.6 29.9 46.8 31.4Q42 32.8 37 27Z" fill="${hc}"/><path d="M37 27Q38.6 33.4 43.4 36.6Q47.4 40.4 50.8 39.6Q55.4 38.6 58.6 33.6Q60 31 60.4 27.6Q57.6 32.4 54.6 31.2Q50.6 29.9 46.8 31.4Q42 32.8 37 27Z" fill="#1a0826" opacity=".16"/>`+L('M44 35.4Q47 38 50.6 37.9','#fff2',.6);
  const lid=av.eyes==1?['#b0567e','.5']:['#7a3a4a','.22'],ry=av.eyes==1?3.3:av.eyes==2?3.3:3.55;
  const eye=`<ellipse cx="44.6" cy="22.6" rx="4.3" ry="3.5" fill="${lid[0]}" opacity="${lid[1]}"/><ellipse cx="44.6" cy="24.4" rx="3.85" ry="${ry}" fill="#fffdf8"/>`
   +`<circle cx="45.1" cy="24.2" r="3.05" fill="${IR[1]}"/><circle cx="45.1" cy="24.4" r="2.6" fill="${IR[0]}"/><path d="M43.2 25.6Q45.1 28 47 25.6Q45.1 26.7 43.2 25.6Z" fill="#fff" opacity=".45"/><circle cx="45.1" cy="24.1" r="1.45" fill="#140a14"/><circle cx="46.3" cy="23.1" r="1" fill="#fff"/><circle cx="43.9" cy="25.8" r=".45" fill="#fff" opacity=".9"/>`
@@ -89,6 +94,7 @@ function drawAvatar(av,w){
  if(ac&&ac.shape=='ear')h+=`<g fill="${ac.color}"><circle cx="38.6" cy="29.6" r="1.1"/><path d="M38.6 30.4l1.9 6.6h-3.8z"/></g>`;
  if(ac&&ac.shape=='tiara')h+=G(ac.color,P('M40 7.5L42.4 -.6L46.6 4.6L50 -3.6L53.4 4.6L57.6 -.6L60 7.5Z'))+'<circle cx="50" cy="2.8" r="1.4" fill="#fff"/>';
  const big=x=>`<g transform="translate(50,40) scale(1.25) translate(-50,-40)">${x}</g>`;h=big(h);
+ const B=BUILD[av.b||0];
  const back=HB[av.hair]?big(J('hair',50,14,(/long|bob|waves/.test(av.hair)?`<path d="M42 32H58L59 47Q50 52 41 47Z" fill="${hc}"/><path d="M42 32H58L59 47Q50 52 41 47Z" fill="#1a0826" opacity=".4"/>`:'')+G(hc,HB[av.hair])+(BS[av.hair]||''))):'';
  return `<svg class="av" viewBox="0 0 100 218" width="${w}" height="${Math.round(w*2.18)}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(0,4)"><ellipse cx="50" cy="208.5" rx="24" ry="3.6" fill="#000" opacity=".28"/>
- <g class="j all"><g transform="translate(-2,-2.2)">${mkLeg(1)}</g>${mkLeg(0)}${J('torso',50,104,J('head',50,44,back)+`<g transform="translate(-2.4,.4)">${mkArm(1)}</g>`+b+mkArm(0)+J('head',50,44,h))}</g></g></svg>`}
+ <g transform="translate(50,208) scale(${B[2]}) translate(-50,-208)"><g class="j all"><g transform="translate(50,208) scale(${B[0]},${B[1]}) translate(-50,-208)"><g transform="translate(-2,-2.2)">${mkLeg(1)}</g>${mkLeg(0)}</g><g transform="translate(0,${(104*(1-B[1])).toFixed(2)})">${J('torso',50,104,J('head',50,44,back)+`<g transform="translate(50,0) scale(${B[0]},1) translate(-50,0)"><g transform="translate(-2.4,.4)">${mkArm(1)}</g>`+b+mkArm(0)+'</g>'+J('head',50,44,h))}</g></g></g></g></svg>`}
