@@ -200,8 +200,12 @@
     const hits = pool.filter(x => { const t = norm(x).split(' '); return want.every(w => t.includes(w)); });
     return hits.sort((a, b) => (used[b] || 0) - (used[a] || 0) || a.length - b.length)[0] || null;
   }
+  // "Leg tracker" and the like: a tick that the day was done, not a set.
+  const isMarker = name => /\btracker\b/i.test(name);
+  const familyOf = name => { const l = name.toLowerCase(), f = EX.FAMILIES.find(x => x[0].test(l)); return f ? f[1] : name; };
   function musclesOf(name, custom) {
     if (custom && custom[name] && custom[name].p) return custom[name];
+    if (isMarker(name)) return { p: EX.GROUPS[norm(name).split(' ')[0]] || [], s: [], marker: true };
     const l = name.toLowerCase();
     for (const [re, p, s] of EX.RULES) if (re.test(l)) return { p, s, cardio: !p.length };
     return { p: [], s: [] };
@@ -267,13 +271,13 @@
   const isWork = s => s.tag !== 'W' && s.r > 0;
   const isTimed = name => EX.TIMED.test(name);
   // Sets that count towards volume: reps, or time held for planks and carries.
-  const hardSets = (name, sets, custom) => musclesOf(name, custom).cardio ? 0 : sets.filter(s => isWork(s) || (s.tag !== 'W' && s.sec > 0)).length;
+  const hardSets = (name, sets, custom) => isMarker(name) || musclesOf(name, custom).cardio ? 0 : sets.filter(s => isWork(s) || (s.tag !== 'W' && s.sec > 0)).length;
   const volumeOf = sets => sum(sets.filter(isWork).map(s => (s.w || 0) * s.r));
-  const bodyLift = name => /pull ?-?up|chin ?-?up|\bdips?\b/i.test(name) && !/machine|cable/i.test(name);
+  const bodyLift = name => /pull ?-?up|chin ?-?up|\bdips?\b/i.test(name) && !/machine|cable|seated/i.test(name);
   // Load that was actually lifted. Pull-ups and dips add bodyweight; assisted ones subtract the help.
   function loadOf(name, s, bw) {
     if (/\(band\)/i.test(name)) return null;
-    if (bodyLift(name)) { if (!bw) return null; return /assist/i.test(name) ? Math.max(0, bw - (s.w || 0)) : bw + (s.w || 0); }
+    if (bodyLift(name)) { if (!bw) return null; if (s.w > 0.6 * bw && !/assist/i.test(name)) return s.w; /* that much added weight means a dip machine */ return /assist/i.test(name) ? Math.max(0, bw - (s.w || 0)) : bw + (s.w || 0); }
     return /assist/i.test(name) ? null : s.w || null;
   }
   // Epley, sets of 1 to 10 reps only. One rep is its own maximum.
@@ -330,7 +334,7 @@
     for (const w of state.workouts) {
       const d = w.start.slice(0, 10); if (d < week || d >= end) continue;
       for (const e of w.ex) {
-        const cardio = musclesOf(e.name, state.exercises).cardio, c = cardio ? e.sets.filter(s => s.sec || s.dist || s.r).length : hardSets(e.name, e.sets, state.exercises); if (!c) continue;
+        const cardio = musclesOf(e.name, state.exercises).cardio, c = cardio ? e.sets.filter(s => s.sec || s.dist || s.r).length : isMarker(e.name) ? (item.unit === 'days' ? 1 : 0) : hardSets(e.name, e.sets, state.exercises); if (!c) continue;
         let k = 0;
         if (item.kind === 'exercise') k = norm(e.name) === norm(item.name) ? 1 : 0;
         else { const m = musclesOf(e.name, state.exercises); k = item.muscles.some(x => m.p.includes(x)) ? 1 : item.muscles.some(x => m.s.includes(x)) ? 0.5 : 0; }
@@ -356,46 +360,99 @@
     return out;
   }
 
-  // ---------- where you're strong and where you're behind
-  function reference(which) {
-    return EX.REFERENCE.map(r => ({ ...r, ref: which === 'men' ? r.med[0] : which === 'women' ? r.med[1] : Math.sqrt(r.med[0] * r.med[1]) }));
+  // ---------- how strong each lift, muscle and the whole of you is
+  // The reference data uses Brzycki with reps left in reserve added and reps capped at 10, so do the same here.
+  const brzycki = s => { const r = Math.min(10, s.r + (s.rpe >= 5 && s.rpe < 10 ? 10 - s.rpe : 0)); return s.w * 36 / (37 - r); };
+  const CORE5 = ['bench', 'squat', 'deadlift', 'row', 'ohp'], geo = a => Math.exp(mean(a.map(Math.log)));
+  // The five percentile weights (kg) for a measured lift at a bodyweight, interpolated between rows.
+  function levelsAt(ref, sex, bwKg) {
+    const t = ref[sex], x = clamp((bwKg / LB - (sex === 'men' ? 120 : 100)) / 10, 0, t.length - 1), i = Math.min(t.length - 2, Math.floor(x));
+    return t[i].map((v, j) => (v + (t[i + 1][j] - v) * (x - i)) * LB);
   }
-  // Each lift divided by its reference gives a scale factor. A lift is strong or weak relative to your own median factor.
+  function medianFor(ref, sex, bw) {
+    if (sex === 'both') return Math.sqrt(medianFor(ref, 'men', null) * medianFor(ref, 'women', null));
+    const k = sex === 'men' ? 0 : 1;
+    if (ref.ratio) return ref.ratio[k] * geo(CORE5.map(id => medianFor(EX.REFERENCE.find(r => r.id === id), sex, bw)));
+    return bw ? levelsAt(ref, sex, bw)[2] : ref.med[k] * LB;
+  }
+  function percentileOf(ref, sex, bw, w) {
+    if (!ref.med || sex === 'both' || !bw) return null;
+    const L = levelsAt(ref, sex, bw).map(Math.log), z = [-1.645, -0.842, 0, 0.842, 1.645], x = Math.log(w); let i = 0; while (i < 3 && x > L[i + 1]) i++;
+    const v = z[i] + (z[i + 1] - z[i]) * (x - L[i]) / (L[i + 1] - L[i]), q = 1 / (1 + 0.2316419 * Math.abs(v)), d = Math.exp(-v * v / 2) / Math.sqrt(2 * Math.PI);
+    const up = d * q * (0.31938153 + q * (-0.356563782 + q * (1.781477937 + q * (-1.821255978 + q * 1.330274429)))); return clamp(Math.round(100 * (v > 0 ? 1 - up : up)), 1, 99);
+  }
+  // Every session's best for each reference lift.
+  function refHistory(state) {
+    const out = {};
+    for (const w of state.workouts) for (const e of w.ex) {
+      const ref = EX.REFERENCE.find(r => r.test.test(e.name.toLowerCase().trim())); if (!ref) continue;
+      let b = 0; for (const s of e.sets) if (isWork(s) && s.w) b = Math.max(b, brzycki(s));
+      if (b) (out[ref.id] = out[ref.id] || []).push({ date: w.start.slice(0, 10), e1: b, name: e.name });
+    }
+    return out;
+  }
+  const YEAR = 365, PATTERNS = { push: 'Horizontal press', overhead: 'Overhead press', pull: 'Pull', squat: 'Squat', hinge: 'Hinge' };
+  // Best of the last 12 months for each lift, scored so that 100 is the median lifter.
+  function liftScores(state, today, hist) {
+    hist = hist || refHistory(state); const { reference: sex, bodyweight: bw } = state.settings, out = [];
+    for (const ref of EX.REFERENCE) {
+      let b = null, peak = 0; for (const p of hist[ref.id] || []) if (p.date <= today) peak = Math.max(peak, p.e1);
+      for (const p of hist[ref.id] || []) if (p.date <= today && daysBetween(p.date, today) < YEAR && (!b || p.e1 >= b.e1)) b = p;
+      if (b) { const m = medianFor(ref, sex, bw); out.push({ id: ref.id, label: ref.label, pattern: ref.pattern, modelled: !!ref.ratio, weight: ref.ratio ? 0.5 : 1, ...b, peak, median: m, score: 100 * b.e1 / m, pct: percentileOf(ref, sex, bw, b.e1) }); }
+    }
+    return out;
+  }
+  const wgeo = a => Math.exp(sum(a.map(l => l.weight * Math.log(l.score))) / sum(a.map(l => l.weight)));
+  // One number for the whole body: each movement pattern counts equally, however many lifts you do for it.
+  function totalStrength(state, today, hist) {
+    const lifts = liftScores(state, today, hist), patterns = [];
+    for (const k in PATTERNS) { const a = lifts.filter(l => l.pattern === k); if (a.length) patterns.push({ id: k, label: PATTERNS[k], score: wgeo(a), lifts: a }); }
+    const big = ['bench', 'squat', 'deadlift'].map(id => lifts.find(l => l.id === id));
+    return { lifts, patterns, score: patterns.length >= 3 ? geo(patterns.map(p => p.score)) : null, missing: Object.keys(PATTERNS).filter(k => !patterns.some(p => p.id === k)).map(k => PATTERNS[k]), big3: big.every(Boolean) ? sum(big.map(l => l.e1)) : null, big };
+  }
+  // Month by month, worked backwards from today's score. Each step uses only the lifts present at both ends, so starting
+  // or dropping an exercise doesn't look like gaining or losing strength.
+  function strengthHistory(state, today) {
+    const hist = refHistory(state), now = totalStrength(state, today, hist); if (!now.score) return [];
+    const first = state.workouts[0].start.slice(0, 10), out = [{ date: today, score: now.score }]; let cur = now, score = now.score, d = parseDay(today);
+    for (;;) {
+      d = new Date(d.getFullYear(), d.getMonth(), 0); const k = dayKey(d); if (daysBetween(first, k) < 60) break;
+      const prev = totalStrength(state, k, hist), steps = [];
+      for (const p of prev.patterns) { const q = cur.patterns.find(x => x.id === p.id); if (!q) continue; const c = p.lifts.map(a => [a, q.lifts.find(l => l.id === a.id)]).filter(x => x[1]); if (c.length) steps.push(sum(c.map(([a, b]) => a.weight * Math.log(a.e1 / b.e1))) / sum(c.map(([a]) => a.weight))); }
+      if (steps.length < 2) break;
+      score *= Math.exp(mean(steps)); out.unshift({ date: k, score }); cur = prev;
+    }
+    return out;
+  }
+  // Each lift against your own overall level.
   function balance(state, today) {
-    const best = days => reference(state.settings.reference).map(r => {
-      let b = null; for (const w of state.workouts) { const d = w.start.slice(0, 10); if (d > today || daysBetween(d, today) >= days) continue;
-        for (const e of w.ex) if (r.test.test(e.name.toLowerCase().trim())) { const x = bestSet(e.name, e.sets, null); if (x && (!b || x.e > b.e1)) b = { e1: x.e, name: e.name, date: d }; } }
-      return b && { ...r, ...b };
-    }).filter(Boolean);
-    let window = 90, lifts = best(90); if (lifts.length < 3) { const l = best(365); if (l.length >= 3) { lifts = l; window = 365; } }
-    if (lifts.length < 3) return { lifts: [], have: lifts.length, window };
-    const mid = median(lifts.map(l => l.e1 / l.ref));
-    return { window, have: lifts.length, lifts: lifts.map(l => ({ id: l.id, label: l.label, name: l.name, date: l.date, e1: l.e1, expected: l.ref * mid, dev: l.e1 / (l.ref * mid) - 1 })).sort((a, b) => b.dev - a.dev) };
+    const t = totalStrength(state, today); if (!t.score) return { lifts: [], have: t.patterns.length, total: t };
+    return { have: t.patterns.length, total: t, lifts: t.lifts.map(l => ({ ...l, expected: l.median * t.score / 100, dev: l.score / t.score - 1 })).sort((a, b) => b.dev - a.dev) };
   }
 
   // These get steady indirect work from heavy pulling, so their default target is halved.
   const MINOR = ['forearms', 'traps', 'lower back'];
+  // Ranked by strength. Sets are reported beside it but only break ties, and a muscle with no reference lift is left
+  // unrated rather than called weak.
   function muscleReport(state, today) {
-    const bal = balance(state, today), plan = planWeek(state, today), names = Object.keys(useCounts(state)), got = {}, seen = {};
+    const bal = balance(state, today), plan = planWeek(state, today), names = Object.keys(useCounts(state)).filter(n => !isMarker(n)), got = {}, seen = {}, marks = {};
     const past = state.workouts.filter(w => w.start.slice(0, 10) <= today);
     const span = past.length ? clamp((daysBetween(past[0].start, today) + 1) / 7, 1, 4) : 4;
-    for (const w of past) { const ago = daysBetween(w.start, today); for (const e of w.ex) { const m = {}; addSets(m, e.name, e.sets, state.exercises);
-      for (const k in m) { if (ago < 28) got[k] = (got[k] || 0) + m[k]; if (ago < 2) seen[k] = (seen[k] || 0) + m[k]; } } }
+    for (const w of past) { const ago = daysBetween(w.start, today); if (ago >= 28) continue; for (const e of w.ex) {
+      if (isMarker(e.name)) { for (const k of musclesOf(e.name, state.exercises).p) { marks[k] = (marks[k] || 0) + 1; if (ago < 2) seen[k] = 9; } continue; }
+      const m = {}; addSets(m, e.name, e.sets, state.exercises); for (const k in m) { got[k] = (got[k] || 0) + m[k]; if (ago < 2) seen[k] = (seen[k] || 0) + m[k]; } } }
     const trends = {}; for (const n of names) { const t = trendOf(recent(historyOf(state, n), today, 56)); if (t) trends[n] = t; }
     return EX.MUSCLES.map(m => {
       const own = plan.filter(p => p.item.kind === 'muscle' && p.item.unit === 'sets' && p.item.muscles.length === 1 && p.item.muscles[0] === m);
       const target = own.length ? sum(own.map(p => p.target)) : state.settings.defaultSets * (MINOR.includes(m) ? 0.5 : 1), sets = (got[m] || 0) / span;
-      const devs = bal.lifts.filter(l => musclesOf(l.name, state.exercises).p.includes(m)).map(l => l.dev), dev = mean(devs);
+      const lifts = bal.lifts.filter(l => musclesOf(l.name, state.exercises).p.includes(m)), dev = lifts.length ? wgeo(lifts) / bal.total.score - 1 : null;
       const ts = Object.keys(trends).filter(n => musclesOf(n, state.exercises).p.includes(m)).map(n => trends[n]);
       const slope = mean(ts.map(t => t.slope)), ups = ts.filter(t => t.dir === 'up').length, downs = ts.filter(t => t.dir === 'down').length;
       const dir = !ts.length ? null : ups > downs ? 'up' : downs > ups ? 'down' : 'flat';
-      const parts = [[0.5, clamp(1 - sets / target, 0, 1)]];
-      if (dev != null) parts.push([0.3, clamp(-dev / 0.2, 0, 1)]);
-      if (dir) parts.push([0.2, dir === 'down' ? 1 : dir === 'flat' ? 0.4 : 0]);
-      const score = sum(parts.map(p => p[0] * p[1])) / sum(parts.map(p => p[0]));
-      const status = dev != null && dev >= 0.1 ? 'strong' : score >= 0.35 || (dev != null && dev <= -0.1) ? 'behind' : 'ok';
-      return { muscle: m, sets, target, dev, slope, dir, score, status, fresh: (seen[m] || 0) < 4 };
-    }).sort((a, b) => b.score - a.score);
+      const few = marks[m] ? 0 : clamp(1 - sets / target, 0, 1), score = 0.75 * (dev == null ? 0 : clamp(-dev / 0.2, 0, 1)) + 0.25 * few;
+      const status = dev == null ? 'unrated' : dev <= -0.1 ? 'behind' : dev >= 0.1 ? 'strong' : 'ok';
+      return { muscle: m, sets, target, dev, lifts, slope, dir, score, few, marks: marks[m] || 0, status, fresh: (seen[m] || 0) < 4 };
+    }).sort((a, b) => (a.dev == null) - (b.dev == null) || (a.dev == null ? b.few - a.few : a.dev - b.dev));
   }
 
   // Trained regularly for six weeks without beating the earlier best.
@@ -437,16 +494,17 @@
   }
   function suggest(state, today) {
     const rep = muscleReport(state, today), by = Object.fromEntries(rep.map(r => [r.muscle, r])), used = useCounts(state), plan = planWeek(state, today);
-    const latest = {}; for (const w of state.workouts) if (daysBetween(w.start, today) < 120) for (const e of w.ex) latest[e.name] = (latest[e.name] || 0) + 1;
+    const latest = {}, last = {}; for (const w of state.workouts) for (const e of w.ex) last[e.name] = w.start;
+    for (const w of state.workouts) if (daysBetween(w.start, today) < 120) for (const e of w.ex) latest[e.name] = (latest[e.name] || 0) + 1;
     const pick = (muscles, taken) => {
-      const ok = n => !taken.has(n) && musclesOf(n, state.exercises).p.some(x => muscles.includes(x));
-      return Object.keys(latest).filter(ok).sort((a, b) => latest[b] - latest[a])[0] || Object.keys(used).filter(ok).sort((a, b) => used[b] - used[a])[0] || EX.NAMES.find(n => ok(n) && musclesOf(n, state.exercises).p.length === 1) || EX.NAMES.find(ok);
+      const ok = n => !taken.has(n) && !isMarker(n) && musclesOf(n, state.exercises).p.some(x => muscles.includes(x));
+      return Object.keys(latest).filter(ok).sort((a, b) => latest[b] - latest[a])[0] || Object.keys(last).filter(ok).sort((a, b) => last[a] < last[b] ? 1 : -1)[0] || EX.NAMES.find(n => ok(n) && musclesOf(n, state.exercises).p.length === 1) || EX.NAMES.find(ok);
     };
     let want = plan.filter(p => p.left > 0 && p.item.kind !== 'tick').map(p => {
       const ms = p.item.kind === 'muscle' ? p.item.muscles : musclesOf(p.item.name, state.exercises).p;
       return { muscles: ms, name: p.item.kind === 'exercise' ? p.item.name : null, left: p.item.unit === 'days' ? 3 : p.left, frac: p.left / p.due, carry: p.carry, reps: p.item.reps };
     });
-    if (!plan.length) want = rep.filter(r => r.status !== 'strong' && r.sets < r.target).map(r => ({ muscles: [r.muscle], name: null, left: Math.min(4, Math.ceil(r.target - r.sets)), frac: 1 - r.sets / r.target, carry: 0, reps: '' }));
+    if (!plan.length) want = [...rep].sort((a, b) => b.score - a.score).filter(r => r.status !== 'strong' && r.sets < r.target).map(r => ({ muscles: [r.muscle], name: null, left: Math.min(4, Math.ceil(r.target - r.sets)), frac: 1 - r.sets / r.target, carry: 0, reps: '' }));
     for (const w of want) {
       const rs = w.muscles.map(m => by[m]).filter(Boolean); w.need = rs.length ? Math.max(...rs.map(r => r.score)) : 0; w.fresh = rs.every(r => r.fresh);
       w.score = (0.6 * w.frac + 0.4 * w.need + (w.carry ? 0.1 : 0)) * (w.fresh ? 1 : 0.5);
@@ -485,20 +543,39 @@
     if (state.exercises[from]) { if (!state.exercises[to] || !state.exercises[to].p) state.exercises[to] = state.exercises[from]; delete state.exercises[from]; }
   }
 
+  const isSwapped = s => s.r >= 40 && s.w > 0 && s.w / LB <= 20 && s.r > 3 * s.w / LB;
+  function fixSwapped(state, name) { for (const w of state.workouts) for (const e of w.ex) if (e.name === name) for (const s of e.sets) if (isSwapped(s)) { const u = state.settings.unit, reps = Math.round(fromKg(s.w, u)); s.w = toKg(s.r, u); s.r = reps; } }
+  function halve(state, name, date, before) { for (const w of state.workouts) if (before ? w.start.slice(0, 10) < date : w.start.slice(0, 10) >= date) for (const e of w.ex) if (e.name === name) for (const s of e.sets) if (s.w) s.w /= 2; }
+
   // Things in the log that would distort the statistics.
   function checkData(state) {
     const used = useCounts(state), names = Object.keys(used).filter(n => used[n]), out = [];
-    for (const n of names) { const m = musclesOf(n, state.exercises), set = state.exercises[n] && state.exercises[n].p; if (!m.p.length && !m.cardio && !set) out.push({ type: 'muscles', name: n, sessions: used[n] }); }
+    for (const n of names) { const m = musclesOf(n, state.exercises), set = state.exercises[n] && state.exercises[n].p; if (!m.p.length && !m.cardio && !m.marker && !set) out.push({ type: 'muscles', name: n, sessions: used[n] }); }
     // "Bench Press" next to "Bench Press (Barbell)": probably one exercise logged under two names.
     const bare = n => norm(n.replace(/\(.*?\)/g, ''));
     names.forEach((n, i) => {
       const twin = names.slice(i + 1).find(x => norm(x) === norm(n)); if (twin) { const [a, b] = used[n] < used[twin] ? [n, twin] : [twin, n]; return out.push({ type: 'twin', name: a, into: b }); }
-      if (n.includes('(')) return; const sibs = names.filter(x => x !== n && x.includes('(') && bare(x) === norm(n)); if (sibs.length === 1) out.push({ type: 'twin', name: n, into: sibs[0] });
+      if (n.includes('(')) return; const sibs = names.filter(x => x !== n && x.includes('(') && bare(x) === norm(n)); if (sibs.length !== 1) return;
+      // Same name but very different loads means different equipment, so leave those apart.
+      const mid = x => median(historyOf(state, x).filter(p => p.e1).map(p => p.e1)), a = mid(n), b = mid(sibs[0]); if (!a || !b || Math.max(a / b, b / a) < 1.3) out.push({ type: 'twin', name: n, into: sibs[0] });
     });
+    // Dumbbells logged as a pair for a while and per hand after that (or the other way round): the weight jumps by about 2.
+    const doubled = new Set();
+    for (const n of names) {
+      if (!/dumb+ell/i.test(n)) continue;
+      const h = state.workouts.flatMap(w => w.ex.filter(e => e.name === n).map(e => ({ date: w.start.slice(0, 10), w: Math.max(0, ...e.sets.filter(isWork).map(s => s.w || 0)) }))).filter(x => x.w > 0); let best = null;
+      for (let i = 3; i <= h.length - 3; i++) { const sse = a => { const l = a.map(x => Math.log(x.w)), m = mean(l); return sum(l.map(v => (v - m) ** 2)); }, e = sse(h.slice(0, i)) + sse(h.slice(i)); if (!best || e < best.e) best = { e, i }; }
+      if (!best) continue; const a = median(h.slice(0, best.i).map(x => x.w)), b = median(h.slice(best.i).map(x => x.w)), k = Math.max(a / b, b / a); if (k < 1.5 || k > 2.6) continue;
+      doubled.add(n); out.push({ type: 'double', name: n, before: a > b, date: h[best.i].date, sessions: a > b ? best.i : h.length - best.i, high: Math.max(a, b), low: Math.min(a, b) });
+    }
+    // Weight and reps typed into each other's box.
+    for (const n of names) { let c = 0, eg; for (const w of state.workouts) for (const e of w.ex) if (e.name === n) for (const s of e.sets) if (isSwapped(s)) { c++; eg = s; } if (c) out.push({ type: 'swap', name: n, sets: c, set: eg }); }
     // One session far above its neighbours is usually a typo or a kg/lb mix-up, and it becomes a false record.
     for (const n of names) {
-      const h = historyOf(state, n).filter(p => p.e1); if (h.length < 5) continue;
-      for (const p of h) { const near = h.filter(q => q !== p && Math.abs(daysBetween(p.date, q.date)) <= 90).map(q => q.e1), m = median(near); if (near.length >= 4 && p.e1 > 1.4 * m) out.push({ type: 'high', name: n, id: p.id, date: p.date, set: p.best, e1: p.e1, usual: m }); }
+      if (doubled.has(n)) continue; const h = historyOf(state, n).filter(p => p.e1); if (h.length < 5) continue;
+      for (const p of h) { const near = h.filter(q => q !== p && Math.abs(daysBetween(p.date, q.date)) <= 90).map(q => q.e1), m = median(near); if (near.length < 4 || p.e1 <= 1.5 * m) continue;
+        // Several heavy sessions close together are more likely another machine than repeated typos.
+        if (near.filter(v => v > 1.3 * m).length >= 2) continue; out.push({ type: 'high', name: n, id: p.id, date: p.date, set: p.best, e1: p.e1, usual: m }); }
     }
     return out;
   }
@@ -516,6 +593,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

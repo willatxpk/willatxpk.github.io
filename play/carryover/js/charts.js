@@ -39,7 +39,7 @@
 
   // Signed bars around zero: [{label, value (fraction), tip}]
   function diverging(data, w, label) {
-    const row = 34, l = Math.min(130, w * 0.36), h = data.length * row + 20, m = Math.max(0.2, ...data.map(d => Math.abs(d.value))), mid = l + (w - l) / 2, k = ((w - l) / 2 - 44) / m;
+    const row = 34, l = Math.min(150, w * 0.42), h = data.length * row + 20, m = Math.max(0.2, ...data.map(d => Math.abs(d.value))), mid = l + (w - l) / 2, k = ((w - l) / 2 - 44) / m;
     return svg(w, h, label, `<line class="base" x1="${mid}" x2="${mid}" y1="0" y2="${h - 18}"/>` + data.map((d, i) => {
       const y = i * row + 7, v = d.value * k, L = Math.abs(v), r = Math.min(4, L), s = v < 0 ? -1 : 1, pct = Math.round(d.value * 100);
       return `<text class="lab" x="0" y="${y + 14}">${esc(d.label)}</text>` + (L > 0.5 ? `<path class="${s > 0 ? 'pos' : 'neg'}" d="M${mid},${y}h${s * (L - r)}q${s * r},0 ${s * r},${r}v${20 - 2 * r}q0,${r} ${-s * r},${r}H${mid}Z"/>` : '') +

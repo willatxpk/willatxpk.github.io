@@ -13,7 +13,7 @@
   const n1 = v => String(+v.toFixed(1)), pl = (n, w) => `${n1(n)} ${w}${n === 1 ? '' : 's'}`;
   const date = (k, o = { month: 'short', day: 'numeric' }) => C.parseDay(k).toLocaleDateString(undefined, k.slice(0, 4) === today().slice(0, 4) || o.year ? o : { ...o, year: '2-digit' });
   const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
-  const setText = s => s.r ? `${s.w ? kg(s.w) + '×' : ''}${s.r}${s.w ? '' : ' reps'}` : [s.w ? wt(s.w) : '', s.dist ? n1(s.dist / 1000) + ' km' : '', s.sec ? (s.sec < 120 ? Math.round(s.sec) + ' s' : clock(s.sec)) : ''].filter(Boolean).join(', ');
+  const setText = s => s.r ? `${s.w ? kg(s.w) + '×' : ''}${s.w ? s.r : pl(s.r, 'rep')}` : [s.w ? wt(s.w) : '', s.dist ? n1(s.dist / 1000) + ' km' : '', s.sec ? (s.sec < 120 ? Math.round(s.sec) + ' s' : clock(s.sec)) : ''].filter(Boolean).join(', ');
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const clock = s => `${Math.floor(s / 60)}:${C.pad(Math.floor(s % 60))}`;
 
@@ -31,9 +31,16 @@
 
   // ---------- pieces
   const segs = (opts, cur, act) => `<div class="seg">${opts.map(([v, t]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
-  const STATUS = { behind: 'Needs work', strong: 'Overly strong', ok: 'On track' };
+  const STATUS = { behind: 'Needs work', strong: 'Overly strong', ok: 'Balanced', unrated: 'Not rated' };
   const dirWord = { up: 'rising', down: 'falling', flat: 'flat' };
-  const muscleWhy = r => [`${n1(r.sets)} of ${n1(r.target)} sets a week`, r.dev != null ? `strength ${pct(r.dev * 100)}` : '', r.dir ? `${dirWord[r.dir]}` : ''].filter(Boolean).join(', ');
+  const whole = v => { const x = Math.round(v * 100); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x) + '%'; };
+  const setsWhy = r => r.marks ? `${pl(r.marks, 'day')} ticked off without sets in 4 weeks` : `${n1(r.sets)} of ${n1(r.target)} sets a week`;
+  // Strength first, then the lifts it rests on, then sets.
+  function muscleWhy(r) {
+    if (r.dev == null) return `${setsWhy(r)}. No lift here can be compared with a standard`;
+    const light = r.lifts.filter(l => l.e1 < 0.9 * l.peak);
+    return `${whole(r.dev)} against your overall strength, from ${r.lifts.map(l => `${esc(l.label.toLowerCase())} ${est(l.e1)}`).join(', ')}. ${setsWhy(r)}.${light.length ? ` May read low: your best ${light.map(l => `${esc(l.label.toLowerCase())} was ${est(l.peak)}`).join(', ')}` : ''}`;
+  }
   const table = (heads, rows) => `<details><summary>Show as a table</summary><div class="scroll"><table class="data"><tr>${heads.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
   function plates(p) {
     const n = Math.min(40, Math.ceil(p.due)), k = p.due / n; let h = '';
@@ -58,9 +65,11 @@
     if (ticks.length) h += `<h2>Also this week</h2><div class="list">${ticks.map(p => `<div class="row between"><div><h3>${esc(p.item.name)}</h3><span class="soft small">${amount(p)}</span></div><button data-act="tick" data-id="${p.item.id}">Mark done</button></div>`).join('')}</div>`;
     if (!empty) {
       if (day !== t) h += stale(day);
-      const weak = rep.filter(r => r.status === 'behind').slice(0, 5), strong = rep.filter(r => r.status === 'strong');
-      if (weak.length) h += `<h2>Put more effort here</h2><div class="list">${weak.map(r => `<div><h3>${cap(r.muscle)}</h3><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>`;
-      if (strong.length) h += `<h2>Overly strong</h2><p class="soft">Ahead of your other lifts. Hold these and spend the extra sets above.</p><div class="list">${strong.map(r => `<div><h3>${cap(r.muscle)}</h3><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>`;
+      const weak = rep.filter(r => r.status === 'behind').slice(0, 5), strong = rep.filter(r => r.status === 'strong').reverse(), few = rep.filter(r => r.status !== 'behind' && r.few >= 0.7 && !r.marks).slice(0, 5);
+      const li = a => `<div class="list">${a.map(r => `<div><h3>${cap(r.muscle)}</h3><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>`;
+      if (weak.length) h += `<h2>Weakest for your strength</h2>${li(weak)}`;
+      if (strong.length) h += `<h2>Overly strong</h2><p class="soft">Ahead of your other lifts, so extra sets are worth more elsewhere.</p>${li(strong)}`;
+      if (few.length) h += `<h2>Few sets lately</h2><p class="soft">${cap(few.map(r => r.muscle).join(', '))}. This is about sets logged, not strength.</p>`;
     }
     return h;
   }
@@ -80,13 +89,13 @@
       ${rs.length ? `<h2>Repeat a past workout</h2><p class="soft">${named ? 'The latest version of each workout you name and repeat.' : 'Your most recent sessions.'}</p><div class="cards">${rs.map(({ w, n }) => `<div class="card"><h3>${esc(title(w))}</h3><p class="soft small">${n > 1 ? `${n} times, last ` : ''}${date(w.start)}<br>${exLines(w.ex.map(e => ({ name: e.name, sets: e.sets.filter(x => x.tag !== 'W').length })))}</p><div class="row"><button class="main grow" data-act="repeat" data-id="${w.id}">Start</button><button class="grow" data-act="asRoutine" data-id="${w.id}">Save as template</button></div></div>`).join('')}</div>` : ''}`;
   }
   // "Evening Workout" says nothing, so sessions with a time-of-day name are titled by what they trained.
-  function title(w) { if (!C.GENERIC.test(w.name.trim())) return w.name; const m = C.mainMuscles(S, w, 2); return m.length ? cap(m.join(' and ')) : w.name; }
+  function title(w) { if (w.ex.every(e => C.isMarker(e.name))) return w.ex.map(e => cap(e.name.replace(/\s*tracker\s*/i, '') || 'Workout')).join(' and ') + ' day, ticked off'; if (!C.GENERIC.test(w.name.trim())) return w.name; const m = C.mainMuscles(S, w, 2); return m.length ? cap(m.join(' and ')) : w.name; }
   function vHistory() {
     if (!S.workouts.length) return '<p class="soft">Finished workouts appear here. Import your Strong history under Data.</p>';
     const months = {}; for (const w of [...S.workouts].reverse()) (months[w.start.slice(0, 7)] = months[w.start.slice(0, 7)] || []).push(w);
     const prs = {}; for (const r of C.records(S)) prs[r.id] = (prs[r.id] || 0) + 1;
     const keys = Object.keys(months), vis = keys.slice(0, shown), bw = S.settings.bodyweight;
-    const card = w => { const vol = C.sum(w.ex.map(e => C.volumeOf(e.sets))), t = title(w); return `<button class="card hist" data-act="workout" data-id="${w.id}"><h3>${esc(t)}</h3><span class="soft small">${date(w.start, { weekday: 'short', month: 'short', day: 'numeric' })}${t !== w.name ? ', ' + esc(w.name.toLowerCase()) : ''}</span><span class="small facts">${[w.min ? `${w.min} min` : '', vol ? `${big(vol)} ${unit()}` : '', prs[w.id] ? pl(prs[w.id], 'record') : ''].filter(Boolean).map(x => `<b>${x}</b>`).join('')}</span><span class="best small"><span class="soft">Exercise</span><span class="soft">Best set</span>${w.ex.map(e => { const bs = C.bestSet(e.name, e.sets, bw), x = bs ? bs.s : [...e.sets].filter(q => q.tag !== 'W').sort((a, b) => (b.w || 0) - (a.w || 0) || (b.r || 0) - (a.r || 0) || (b.sec || 0) - (a.sec || 0))[0]; return `<span>${e.sets.filter(q => q.tag !== 'W').length} × ${esc(e.name)}</span><span>${x ? esc(setText(x)) : ''}</span>`; }).join('')}</span></button>`; };
+    const card = w => { const vol = C.sum(w.ex.map(e => C.volumeOf(e.sets))), t = title(w); return `<button class="card hist" data-act="workout" data-id="${w.id}"><h3>${esc(t)}</h3><span class="soft small">${date(w.start, { weekday: 'short', month: 'short', day: 'numeric' })}${t !== w.name ? ', ' + esc(w.name.toLowerCase()) : ''}</span><span class="small facts">${[w.min && w.min <= 300 ? `${w.min} min` : '', vol ? `${big(vol)} ${unit()}` : '', prs[w.id] ? pl(prs[w.id], 'record') : ''].filter(Boolean).map(x => `<b>${x}</b>`).join('')}</span>${w.ex.every(e => C.isMarker(e.name)) ? '' : `<span class="best small"><span class="soft">Exercise</span><span class="soft">Best set</span>${w.ex.map(e => { const bs = C.bestSet(e.name, e.sets, bw), x = bs ? bs.s : [...e.sets].filter(q => q.tag !== 'W').sort((a, b) => (b.w || 0) - (a.w || 0) || (b.r || 0) - (a.r || 0) || (b.sec || 0) - (a.sec || 0))[0]; return `<span>${e.sets.filter(q => q.tag !== 'W').length} × ${esc(e.name)}</span><span>${x ? esc(setText(x)) : ''}</span>`; }).join('')}</span>`}</button>`; };
     return vis.map(k => `<h2>${C.parseDay(k + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><p class="soft">${pl(months[k].length, 'workout')}</p>${months[k].map(card).join('')}`).join('') + (keys.length > shown ? `<button class="wide" style="background:var(--card)" data-act="more">Show earlier months</button>` : '');
   }
   function vExercises() {
@@ -96,17 +105,22 @@
   function exList() {
     const info = {}; for (const w of S.workouts) for (const e of w.ex) { const o = info[e.name] = info[e.name] || { n: 0, e1: 0 }; o.n++; o.last = w.start; const b = C.bestSet(e.name, e.sets, S.settings.bodyweight); if (b && b.e > o.e1) o.e1 = b.e; }
     const q = C.norm(exq).split(' ').filter(Boolean), groups = {};
-    for (const n of Object.keys(info)) { if (!q.every(x => C.norm(n).includes(x))) continue; const m = C.musclesOf(n, S.exercises), g = m.cardio ? 'cardio' : m.p[0] || 'no muscles set'; (groups[g] = groups[g] || []).push(n); }
-    const order = [...EX.MUSCLES, 'cardio', 'no muscles set'].filter(g => groups[g]);
-    return order.map(g => `<h2>${cap(g)}</h2><div class="list">${groups[g].sort((a, b) => info[a].last < info[b].last ? 1 : -1).map(n => `<button class="link" data-act="exercise" data-v="${esc(n)}"><span class="row between"><span>${esc(n)}</span>${info[n].e1 ? `<span>${est(info[n].e1)}</span>` : ''}</span><span class="soft small row between" style="font-weight:400"><span>${pl(info[n].n, 'session')}, last ${date(info[n].last)}</span>${info[n].e1 ? '<span>best 1RM</span>' : ''}</span></button>`).join('')}</div>`).join('') || '<p class="soft">No exercise matches that.</p>';
+    for (const n of Object.keys(info)) { if (!q.every(x => C.norm(n).includes(x))) continue; const m = C.musclesOf(n, S.exercises), g = m.marker ? 'trackers' : m.cardio ? 'cardio' : m.p[0] || 'no muscles set'; (groups[g] = groups[g] || []).push(n); }
+    const order = [...EX.MUSCLES, 'cardio', 'trackers', 'no muscles set'].filter(g => groups[g]);
+    const row = n => `<button class="link" data-act="exercise" data-v="${esc(n)}"><span class="row between"><span>${esc(n)}</span>${info[n].e1 ? `<span>${est(info[n].e1)}</span>` : ''}</span><span class="soft small row between" style="font-weight:400"><span>${pl(info[n].n, 'session')}, last ${date(info[n].last)}</span>${info[n].e1 ? '<span>best 1RM</span>' : ''}</span></button>`;
+    return order.map(g => {
+      const fam = {}; for (const n of groups[g].sort((a, b) => info[a].last < info[b].last ? 1 : -1)) (fam[C.familyOf(n)] = fam[C.familyOf(n)] || []).push(n);
+      return `<h2>${cap(g)}</h2><div class="list">${Object.keys(fam).map(f => fam[f].length === 1 ? row(fam[f][0]) : `<details class="fam" ${q.length ? 'open' : ''}><summary><span class="row between"><span>${esc(f)}</span><span class="soft small" style="font-weight:400">${fam[f].length} versions</span></span><span class="soft small" style="font-weight:400">${pl(C.sum(fam[f].map(n => info[n].n)), 'session')}, last ${date(info[fam[f][0]].last)}</span></summary>${fam[f].map(row).join('')}</details>`).join('')}</div>`;
+    }).join('') || '<p class="soft">No exercise matches that.</p>';
   }
   // Problems in the log that would skew the stats, each with its fix.
   function checkCard() {
-    const c = C.checkData(S); if (!c.length) return '';
-    const row = x => x.type === 'muscles' ? `<div class="row between"><div><h3>${esc(x.name)}</h3><span class="soft small">No muscles set, so ${pl(x.sessions, 'session')} ${x.sessions === 1 ? 'is' : 'are'} missing from muscle stats</span></div><button data-act="muscles" data-v="${esc(x.name)}">Set</button></div>`
+    const c = C.checkData(S), dbl = c.filter(x => x.type === 'double'); if (!c.length) return '';
+    const pairs = dbl.length ? `<div><h3>Dumbbells logged two ways</h3><p class="soft small">These drop to about half partway through, which looks like both dumbbells added together at first and one dumbbell after. The totals make false records.</p><p class="small">${dbl.map(x => `${esc(x.name)}: about ${kg(x.high)} ${x.before ? 'before' : 'from'} ${date(x.date)}, ${wt(x.low)} ${x.before ? 'after' : 'before'}`).join('<br>')}</p><button data-act="halve">Halve the higher weights</button></div>` : '';
+    const row = x => x.type === 'swap' ? `<div class="row between"><div><h3>${esc(x.name)}</h3><span class="soft small">${esc(setText(x.set))} looks like weight and reps swapped, in ${pl(x.sets, 'set')}</span></div><button data-act="unswap" data-v="${esc(x.name)}">Swap back</button></div>` : x.type === 'muscles' ? `<div class="row between"><div><h3>${esc(x.name)}</h3><span class="soft small">No muscles set, so ${pl(x.sessions, 'session')} ${x.sessions === 1 ? 'is' : 'are'} missing from muscle stats</span></div><button data-act="muscles" data-v="${esc(x.name)}">Set</button></div>`
       : x.type === 'twin' ? `<div class="row between"><div><h3>${esc(x.name)}</h3><span class="soft small">Looks like ${esc(x.into)}. Kept apart, the history is split in two</span></div><button data-act="merge" data-v="${esc(x.name)}" data-into="${esc(x.into)}">Merge</button></div>`
       : `<div class="row between"><div><h3>${esc(x.name)}</h3><span class="soft small">${esc(setText(x.set))} on ${date(x.date)} is ${Math.round((x.e1 / x.usual - 1) * 100)}% above your usual then. A typo?</span></div><button data-act="workout" data-id="${x.id}">Open</button></div>`;
-    return `<details class="card" ${checkOpen ? 'open' : ''} id="check"><summary>${pl(c.length, 'thing')} to check in your data</summary><p class="soft small">These can distort your stats. Nothing changes until you choose.</p><div class="list" style="padding:0">${c.slice(0, 40).map(row).join('')}</div></details>`;
+    return `<details class="card" ${checkOpen ? 'open' : ''} id="check"><summary>${pl(c.length - Math.max(0, dbl.length - 1), 'thing')} to check in your data</summary><p class="soft small">These can distort your stats. Nothing changes until you choose.</p><div class="list" style="padding:0">${pairs}${c.filter(x => x.type !== 'double').slice(0, 40).map(row).join('')}</div></details>`;
   }
   function exerciseSheet(name) {
     open(`<h2>${esc(name)}</h2>${oneExercise(name, '0000', Math.min(640, innerWidth) - 60)}<div class="row wrap"><button data-act="ren">Rename or merge</button></div><div class="foot"><button class="main" data-act="close">Close</button></div>`, {
@@ -258,19 +272,32 @@
     const now = today(), t = C.statsDay(S, now), first = S.workouts[0].start.slice(0, 10), from = range ? C.dayKey(C.addDays(C.parseDay(t), 1 - range)) : first, w = width();
     const inR = S.workouts.filter(x => x.start.slice(0, 10) >= from && x.start.slice(0, 10) <= t), recs = C.records(S), rr = recs.filter(r => r.date >= from);
     const wks = C.weekKeys(S, from < first ? first : from, t), wd = C.weeklySets(S, wks), tot = { sets: C.sum(inR.map(x => C.sum(x.ex.map(e => C.hardSets(e.name, e.sets, S.exercises))))), vol: C.sum(inR.map(x => C.sum(x.ex.map(e => C.volumeOf(e.sets))))) };
-    const mins = inR.filter(x => x.min).map(x => x.min);
+    const mins = inR.filter(x => x.min && x.min <= 300).map(x => x.min);
     let streak = 0; { const has = new Set(S.workouts.map(x => C.weekOf(x.start, S.settings.weekStart))); let k = C.weekOf(now, S.settings.weekStart); if (!has.has(k)) k = C.dayKey(C.addDays(C.parseDay(k), -7)); while (has.has(k)) { streak++; k = C.dayKey(C.addDays(C.parseDay(k), -7)); } }
-    let h = `<div class="head"><h1>Stats</h1></div>${t !== now ? stale(t) : ''}${C.checkData(S).length ? `<button class="plain" style="margin-bottom:8px" data-act="check">${pl(C.checkData(S).length, 'thing')} in your data may be skewing these. Check now</button>` : ''}${segs([[28, '4 wk'], [84, '12 wk'], [182, '6 mo'], [365, '1 yr'], [0, 'All']], range, 'range')}
+    let h = `<div class="head"><h1>Stats</h1></div>${t !== now ? stale(t) : ''}${C.checkData(S).length ? `<button class="plain" style="margin-bottom:8px" data-act="check">Some entries in your data may be skewing these. Check now</button>` : ''}${segs([[28, '4 wk'], [84, '12 wk'], [182, '6 mo'], [365, '1 yr'], [0, 'All']], range, 'range')}
       <div class="card nums">${[[inR.length, 'workouts'], [n1(inR.length / Math.max(1, (C.daysBetween(from < first ? first : from, t) + 1) / 7)), 'a week'], [Charts.compact(tot.sets), 'working sets'], [`${big(tot.vol)}`, `${unit()} lifted`], [rr.length, 'records'], [mins.length ? Math.round(C.median(mins)) : '–', 'min, typical'], [streak, 'weeks in a row']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
 
+    // Total strength
+    const bal = C.balance(S, t), T = bal.total, sx = S.settings.reference, bwt = S.settings.bodyweight;
+    const who = `the median ${sx === 'men' ? 'man' : 'woman'}${bwt ? ' at your bodyweight' : ''} who logs workouts`;
+    h += `<h2>Total strength</h2><div class="card">`;
+    if (sx === 'both') h += '<p>Choose whose medians to compare with to get your score. Averaging the two would be misleading.</p>';
+    else if (T.score) {
+      const hist = C.strengthHistory(S, t), ago = hist.find(p => p.date >= C.dayKey(C.addDays(C.parseDay(t), -366))), pts = range ? hist.slice(-(range > 182 ? 25 : 13)) : hist;
+      h += `<p class="total"><b>${Math.round(T.score)}</b><span>100 is ${who}${hist.length > 12 && ago ? `. ${whole(T.score / ago.score - 1)} in a year` : ''}</span></p>
+        ${hist.length > 1 ? `<div class="chart">${Charts.line(pts.map(p => ({ t: Math.round(C.parseDay(p.date) / 864e5), y: p.score, label: date(p.date), tip: `${date(p.date)}\nTotal strength ${Math.round(p.score)}` })), w, 'Total strength over time')}</div>` : ''}
+        <table class="data" style="margin-top:12px"><tr><th>Movement</th><th>Best of the last year</th><th class="n">Score</th></tr>${T.patterns.map(p => `<tr><td>${p.label}</td><td>${p.lifts.map(l => `${esc(l.label)} ${est(l.e1)}${l.modelled ? '\u00a0≈' : ''}${l.pct ? `, beats ${l.pct}%` : ''}`).join('<br>')}</td><td class="n">${Math.round(p.score)}</td></tr>`).join('')}</table>
+        ${T.missing.length ? `<p class="soft small">Not counted, because there is no recent lift for: ${T.missing.join(', ').toLowerCase()}.</p>` : ''}`;
+    } else h += `<p class="soft">Needs a compared lift in at least three of these in the last year: ${'horizontal press, overhead press, pull, squat, hinge'}. You have ${bal.have}.</p>`;
+    if (T.big3) h += `<p style="margin-top:12px"><b>${est(T.big3)}</b> estimated for bench, squat and deadlift combined: ${T.big.map(l => est(l.e1)).join(', ')}</p>`;
+    h += `<div class="two"><label><span>Compare with</span><select data-set="reference">${[['both', 'Choose'], ['men', "Men's medians"], ['women', "Women's medians"]].map(([v, x]) => `<option value="${v}"${sx === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label><span>Bodyweight, ${unit()}</span><input inputmode="decimal" data-set="bodyweight" value="${bwt ? C.fromKg(bwt, unit()) : ''}"></label></div>${!bwt ? '<p class="soft small">Add your bodyweight for a score matched to your size and a percentile for each barbell lift.</p>' : ''}</div>`;
+
     // Strength balance
-    const bal = C.balance(S, t);
-    h += `<h2>Strength balance</h2><p class="soft">How each lift compares with what your other lifts predict. Best in the last ${bal.window} days.</p>`;
-    h += bal.lifts.length ? `<div class="card chart">${Charts.diverging(bal.lifts.map(l => ({ label: l.label, value: l.dev, tip: `${l.name}\n${est(l.e1)} estimated 1RM\n${est(l.expected)} expected` })), w, 'Strength balance by lift')}${table(['Lift', '1RM', 'Expected', 'Difference'], bal.lifts.map(l => [l.label, est(l.e1), est(l.expected), pct(l.dev * 100)]))}</div>` : `<div class="card"><p class="soft">Needs at least three of these barbell lifts, in sets of 10 or fewer: ${EX.REFERENCE.map(r => r.label.toLowerCase()).join(', ')}. You have ${bal.have}.</p></div>`;
+    if (bal.lifts.length) h += `<h2>Strength balance</h2><p class="soft">Each lift's best of the last year against your overall strength. ≈ marks a rougher comparison.</p><div class="card chart">${Charts.diverging(bal.lifts.map(l => ({ label: l.label + (l.modelled ? ' ≈' : ''), value: l.dev, tip: `${l.name}\n${est(l.e1)} on ${date(l.date)}\n${est(l.expected)} would match the rest\nBest ever ${est(l.peak)}` })), w, 'Strength balance by lift')}${table(['Lift', 'Date', '1RM', 'To match', 'Best ever'], bal.lifts.map(l => [l.label, date(l.date), est(l.e1), est(l.expected), est(l.peak)]))}</div>`;
 
     // Muscles
-    const rep = C.muscleReport(S, t);
-    h += `<h2>Where to put your effort</h2><p class="soft">Muscles ranked by need, from the last four weeks of sets, strength balance and trend.</p><div class="list">${rep.map(r => `<div class="row between"><div><h3>${cap(r.muscle)}</h3><span class="soft small">${muscleWhy(r)}</span></div><span class="tag ${r.status}">${STATUS[r.status]}</span></div>`).join('')}</div>`;
+    const rep = C.muscleReport(S, t), rated = rep.filter(r => r.dev != null), not = rep.filter(r => r.dev == null);
+    h += `<h2>Where to work</h2>${rated.length ? `<p class="soft">Muscles from weakest to strongest, relative to your own overall strength.</p><div class="list">${rated.map(r => `<div><div class="row between"><h3>${cap(r.muscle)}</h3><span class="tag ${r.status}">${STATUS[r.status]}</span></div><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>` : ''}<details class="card"><summary>${pl(not.length, 'muscle')} not rated for strength</summary><p class="soft small">Machine weights differ between gyms, so they can't be compared with a standard. Sets are shown instead.</p>${not.map(r => `<p class="row between" style="margin:0 0 6px"><span>${cap(r.muscle)}</span><span class="soft small">${setsWhy(r)}</span></p>`).join('')}</details>`;
 
     // Weekly sets per muscle
     const hw = wks.slice(-(w < 500 ? 12 : 20)), lv = v => v <= 0 ? 0 : v < 4 ? 1 : v < 8 ? 2 : v < 12 ? 3 : v < 18 ? 4 : 5;
@@ -289,7 +316,7 @@
     // Calendar
     const cw = Math.min(w < 500 ? 20 : 34, 53), cs = Array.from({ length: cw }, (_, i) => C.dayKey(C.addDays(C.parseDay(C.weekOf(t, S.settings.weekStart)), -7 * (cw - 1 - i)))), byDay = {};
     for (const x of S.workouts) { const d = x.start.slice(0, 10); byDay[d] = (byDay[d] || 0) + C.sum(x.ex.map(e => C.hardSets(e.name, e.sets, S.exercises))); }
-    h += `<h2>Training days</h2><p class="soft small">${[['rest', 0], ['1–7 sets', 2], ['8–14', 3], ['15–21', 4], ['22+', 5]].map(([a, q]) => `<span class="key" style="background:var(--q${q})"></span>${a}`).join(' &nbsp;')}</p><div class="card chart">${Charts.heat(Array.from({ length: 7 }, (_, d) => ({ label: C.addDays(C.parseDay(cs[0]), d).toLocaleDateString(undefined, { weekday: 'short' }), cells: cs.map(k => { const x = C.dayKey(C.addDays(C.parseDay(k), d)), n = byDay[x]; return x > t ? null : { level: n == null ? 0 : n < 8 ? 2 : n < 15 ? 3 : n < 22 ? 4 : 5, tip: `${date(x)}\n${n == null ? 'Rest' : pl(n, 'set')}` }; }) })), cs.map(k => date(k)), w, 'Training days', 44)}</div>`;
+    h += `<h2>Training days</h2><p class="soft small">${[['rest', 0], ['1–7 sets', 2], ['8–14', 3], ['15–21', 4], ['22+', 5]].map(([a, q]) => `<span class="key" style="background:var(--q${q})"></span>${a}`).join(' &nbsp;')}</p><div class="card chart">${Charts.heat(Array.from({ length: 7 }, (_, d) => ({ label: C.addDays(C.parseDay(cs[0]), d).toLocaleDateString(undefined, { weekday: 'short' }), cells: cs.map(k => { const x = C.dayKey(C.addDays(C.parseDay(k), d)), n = byDay[x]; return x > t ? null : { level: n == null ? 0 : n < 8 ? 2 : n < 15 ? 3 : n < 22 ? 4 : 5, tip: `${date(x)}\n${n == null ? 'Rest' : n ? pl(n, 'set') : 'Trained, no sets logged'}` }; }) })), cs.map(k => date(k)), w, 'Training days', 44)}</div>`;
 
     // One exercise
     const used = C.useCounts(S), names = Object.keys(used).filter(n => used[n]).sort((a, b) => used[b] - used[a]); if (!names.includes(picked)) picked = names[0];
@@ -322,8 +349,10 @@
     <p><b>Estimated 1RM.</b> Epley: weight × (1 + reps / 30), for sets of 1 to 10 reps. Longer sets are left out because the error grows quickly.</p>
     <p><b>Pull-ups and dips</b> add your current bodyweight to every past session, which is wrong if your weight has changed.</p>
     <p><b>Sets per muscle.</b> Primary muscles count 1, secondary muscles 0.5, warm-ups 0. The <a href="https://sportrxiv.org/index.php/server/preprint/view/460" target="_blank" rel="noopener">Pelland et al. meta-regression</a> (a preprint) found this weighting had the strongest support of the three it compared. Which muscles are secondary is my assignment, and you can change it per exercise.</p>
-    <p><b>Strength balance.</b> Each 1RM is divided by a reference, then compared with the median of your own ratios. References are median lifts from <a href="https://gravitus.com/strength-standards/" target="_blank" rel="noopener">Gravitus users</a>. Different people make up each lift's median, and limb lengths and technique shift the ratios, so treat differences under about 10% as noise. That cut-off is a judgement, not a measured error.</p>
-    <p><b>Need score.</b> 50% missing sets, 30% strength deficit (full marks at 20% below), 20% trend. These weights are a heuristic. Muscles without a reference lift use the other two. Forearms, traps and lower back get half the default set target.</p>
+    <p><b>Total strength.</b> Each lift's best of the last 12 months is divided by a reference median, so 100 is the median lifter. Lifts are averaged (geometric mean) within five movements, then the five count equally, so doing many chest exercises doesn't raise the score. The history steps back month by month using only lifts present at both ends of each step. Because it looks back a year, it is slow to show a loss.</p>
+    <p><b>References.</b> Barbell lifts use <a href="https://gravitus.com/strength-standards/" target="_blank" rel="noopener">Gravitus strength standards</a> (CC BY, accessed December 26, 2026), measured from people who log workouts there. Following their method, these scores use the Brzycki formula, weight × 36 / (37 − reps), with reps capped at 10 and reps in reserve added from RPE. Lifts marked ≈ use ratios from the <a href="https://fitnessvolt.com/strength-standards/" target="_blank" rel="noopener">FitnessVolt model</a>, which is an editorial estimate and not measured data, so they count half.</p>
+    <p><b>Where to work.</b> A muscle's strength comes from the compared lifts that train it directly. 10% below your overall strength is "needs work" and 10% above is "overly strong". That cut-off is a judgement. Limb length and technique shift these ratios, and light training sets read low, so a heavy set of 3 to 6 is the best way to check a surprising result.</p>
+    <p><b>Suggested sessions</b> use your plan first, then weight 75% on strength and 25% on missing sets. That split is a heuristic.</p>
     <p><b>Trend.</b> Ordinary least squares on each session's best 1RM. It counts as rising or falling only when the slope exceeds two standard errors. Sessions are treated as independent, which makes the error a little too small.</p>
     <p><b>Dumbbell weights</b> are counted as entered. If you log one dumbbell, weight lifted counts one, so compare totals only with your own past.</p>
     <p><b>Old logs.</b> If your last workout was three or more weeks ago, everything is measured from that day.</p>
@@ -386,6 +415,8 @@
     },
     copyPrev(b) { const e = doc(b), s = e.sets[b.dataset.s], p = prevFor(e, +b.dataset.s); if (p) { for (const k of ['w', 'r', 'sec', 'dist']) if (p[k] != null) s[k] = p[k]; saveA(); draw(); } },
     sub(b) { sub = b.dataset.v; shown = 2; checkOpen = false; draw(true); }, exercise: b => exerciseSheet(b.dataset.v), merge: b => mergeInto(b.dataset.v, b.dataset.into),
+    halve() { const d = C.checkData(S).filter(x => x.type === 'double'); confirmSheet('Halve these dumbbell weights?', `${pl(C.sum(d.map(x => x.sessions)), 'session')} across ${pl(d.length, 'exercise')}. Save a backup first if you might want the old numbers.`, 'Halve them', () => { for (const x of d) C.halve(S, x.name, x.date, x.before); save(); draw(); toast('Dumbbell weights corrected'); }); },
+    unswap(b) { C.fixSwapped(S, b.dataset.v); save(); draw(); toast('Weight and reps swapped back'); },
     check() { tab = 'log'; sub = 'exercises'; checkOpen = true; exq = ''; draw(true); },
     repeat(b) { const w = S.workouts.find(x => x.id === b.dataset.id); again(w); },
     asRoutine(b) { const w = S.workouts.find(x => x.id === b.dataset.id); toRoutine(w); draw(); toast('Saved as a template'); },
