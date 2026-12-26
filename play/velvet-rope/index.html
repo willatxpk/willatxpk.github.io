@@ -15,7 +15,7 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weig
 #hud{padding:8px 10px 6px;background:var(--plum);border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}
 .me{display:flex;align-items:center;gap:8px;text-align:left}
 .head{width:40px;height:40px;border-radius:50%;background:linear-gradient(#5a3a7a,#2a1838);overflow:hidden;border:2px solid var(--gold);flex:none}
-.head svg{width:92px;height:auto;margin:-3px 0 0 -28px;display:block}
+.head svg{width:88px;height:auto;margin:2px 0 0 -26px;display:block}
 .me b{display:block;font-size:13px;line-height:1.1}.me small{color:var(--dim);font-size:11px}
 .tier{justify-self:end;text-align:right;font-size:12px;color:var(--dim)}
 .tier b{font-family:Georgia,serif;font-style:italic;font-size:16px;color:var(--gold)}
@@ -89,7 +89,7 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weig
 .it small{display:block;color:var(--dim);font-size:11px}
 .it .p{font-weight:700;margin-top:2px}
 .dress{display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:8px;background:radial-gradient(ellipse at 38% 30%,#6a4590,#2a1838 70%,var(--ink))}
-.dress .sty{text-align:left;font-size:13px}
+.dress .av{overflow:visible}.dress{padding-top:18px}.dress .sty{text-align:left;font-size:13px}
 .sw2{width:34px;height:34px;border-radius:50%;border:3px solid transparent}
 .sw2.on{border-color:var(--gold)}
 .row{display:flex;gap:8px;flex-wrap:wrap;padding:4px 12px 8px;align-items:center}
@@ -103,15 +103,15 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weig
 input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--plum);color:var(--cream);font:inherit}
 .msg{background:var(--plum);border-radius:14px 14px 14px 2px;padding:10px 12px;text-align:left;margin:10px 0}
 .cav{width:54px;height:54px;border-radius:50%;overflow:hidden;background:linear-gradient(#5a3a7a,#2a1838);border:2px solid var(--line);flex:none}
-.cav svg{width:124px;height:auto;margin:-4px 0 0 -35px;display:block}
+.cav svg{width:118px;height:auto;margin:4px 0 0 -34px;display:block}
 .home-f{position:absolute;bottom:20%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:6px;filter:drop-shadow(0 3px 3px #0008)}
 .note{color:var(--dim);font-size:12px;padding:0 12px 10px}
 </style>
-<link rel="stylesheet" href="world.css?v=4">
+<link rel="stylesheet" href="world.css?v=5">
 </head>
 <body>
 <div id="app">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="vsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffdca0" stop-opacity=".5"/><stop offset=".16" stop-color="#ffe9c8" stop-opacity=".16"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2c1056" stop-opacity=".36"/></linearGradient><filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter><clipPath id="lu0"><rect x="-30" y="96" width="80" height="66"/></clipPath><clipPath id="lu1"><rect x="50" y="96" width="80" height="66"/></clipPath><clipPath id="ll0"><rect x="-30" y="155" width="80" height="46.5"/></clipPath><clipPath id="ll1"><rect x="50" y="155" width="80" height="46.5"/></clipPath><clipPath id="au0"><rect x="-30" y="40" width="80" height="46"/></clipPath><clipPath id="au1"><rect x="50" y="40" width="80" height="46"/></clipPath><clipPath id="al0"><rect x="-30" y="82" width="80" height="25.4"/></clipPath><clipPath id="al1"><rect x="50" y="82" width="80" height="25.4"/></clipPath><pattern id="f_rib" width="2.4" height="8" patternUnits="userSpaceOnUse"><path d="M.6 0v8" stroke="#0002" stroke-width=".7"/></pattern><pattern id="f_band" width="60" height="60" y="4" patternUnits="userSpaceOnUse"><rect y="60" width="60" height="0"/><path d="M0 8h60M0 12h60" stroke="#fff" stroke-width="2.2" opacity=".75"/></pattern><pattern id="f_dot" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r="1" fill="#fff"/><circle cx="5.3" cy="5.3" r="1" fill="#fff"/></pattern><pattern id="f_sheen" width="22" height="70" patternUnits="userSpaceOnUse" patternTransform="rotate(16)"><path d="M5 0v70" stroke="#fff" stroke-width="3" opacity=".2"/><path d="M14 0v70" stroke="#fff" stroke-width="1.2" opacity=".28"/></pattern><pattern id="f_sequin" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#fff" opacity=".55"/><circle cx="3" cy="3" r=".85" fill="#000" opacity=".14"/><circle cx="3" cy="1" r=".4" fill="#fff" opacity=".8"/></pattern><pattern id="f_pin" width="4.5" height="8" patternUnits="userSpaceOnUse"><path d="M1 0v8" stroke="#fff" stroke-width=".45" opacity=".5"/></pattern><pattern id="f_pin2" width="5" height="8" patternUnits="userSpaceOnUse"><path d="M1 0v8" stroke="#b08a4a" stroke-width=".5" opacity=".7"/></pattern><pattern id="f_denim" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 .5h2.2" stroke="#fff" stroke-width=".4" opacity=".13"/></pattern><pattern id="f_linen" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 .5h3M.5 0v3" stroke="#7a5a30" stroke-width=".3" opacity=".3"/></pattern><pattern id="f_flower" width="13" height="13" patternUnits="userSpaceOnUse"><g fill="#fff"><circle cx="3" cy="2" r="1.1"/><circle cx="4.6" cy="3.2" r="1.1"/><circle cx="4" cy="5" r="1.1"/><circle cx="2" cy="5" r="1.1"/><circle cx="1.4" cy="3.2" r="1.1"/></g><circle cx="3" cy="3.6" r=".9" fill="#f2c14e"/><path d="M8 9q2-3 4 0q-2 2-4 0" fill="#4e9a62"/></pattern><pattern id="f_check" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0h4.5v9h-4.5z" fill="#fff" opacity=".35"/><path d="M0 0h9v4.5h-9z" fill="#fff" opacity=".35"/></pattern><pattern id="f_star" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M3 .8l.7 1.6l1.7.1l-1.3 1.1l.5 1.7l-1.6-.9l-1.6.9l.5-1.7l-1.3-1.1l1.7-.1z" fill="#ffd977"/><circle cx="8.4" cy="8.2" r=".6" fill="#fff"/></pattern><pattern id="f_wave" width="14" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5q3.5-4 7 0t7 0" fill="none" stroke="#fff" stroke-width=".9" opacity=".5"/></pattern><clipPath id="ft"><rect x="-30" y="198" width="160" height="40"/></clipPath><clipPath id="pel"><rect x="0" y="84" width="100" height="25"/></clipPath><clipPath id="dup"><rect x="0" y="40" width="100" height="49"/></clipPath><clipPath id="dlo"><rect x="-20" y="86" width="140" height="130"/></clipPath></defs></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="vsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffdca0" stop-opacity=".5"/><stop offset=".16" stop-color="#ffe9c8" stop-opacity=".16"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2c1056" stop-opacity=".36"/></linearGradient><filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter><clipPath id="lu0"><rect x="-30" y="96" width="80" height="66"/></clipPath><clipPath id="lu1"><rect x="50" y="96" width="80" height="66"/></clipPath><clipPath id="ll0"><rect x="-30" y="155" width="80" height="46.5"/></clipPath><clipPath id="ll1"><rect x="50" y="155" width="80" height="46.5"/></clipPath><clipPath id="au0"><rect x="-30" y="40" width="80" height="46"/></clipPath><clipPath id="au1"><rect x="50" y="40" width="80" height="46"/></clipPath><clipPath id="al0"><rect x="-30" y="82" width="80" height="25.4"/></clipPath><clipPath id="al1"><rect x="50" y="82" width="80" height="25.4"/></clipPath><pattern id="f_rib" width="2.4" height="8" patternUnits="userSpaceOnUse"><path d="M.6 0v8" stroke="#0002" stroke-width=".7"/></pattern><pattern id="f_band" width="60" height="60" y="4" patternUnits="userSpaceOnUse"><rect y="60" width="60" height="0"/><path d="M0 8h60M0 12h60" stroke="#fff" stroke-width="2.2" opacity=".75"/></pattern><pattern id="f_dot" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r="1" fill="#fff"/><circle cx="5.3" cy="5.3" r="1" fill="#fff"/></pattern><pattern id="f_sheen" width="22" height="70" patternUnits="userSpaceOnUse" patternTransform="rotate(16)"><path d="M5 0v70" stroke="#fff" stroke-width="3" opacity=".2"/><path d="M14 0v70" stroke="#fff" stroke-width="1.2" opacity=".28"/></pattern><pattern id="f_sequin" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#fff" opacity=".55"/><circle cx="3" cy="3" r=".85" fill="#000" opacity=".14"/><circle cx="3" cy="1" r=".4" fill="#fff" opacity=".8"/></pattern><pattern id="f_pin" width="4.5" height="8" patternUnits="userSpaceOnUse"><path d="M1 0v8" stroke="#fff" stroke-width=".45" opacity=".5"/></pattern><pattern id="f_pin2" width="5" height="8" patternUnits="userSpaceOnUse"><path d="M1 0v8" stroke="#b08a4a" stroke-width=".5" opacity=".7"/></pattern><pattern id="f_denim" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 .5h2.2" stroke="#fff" stroke-width=".4" opacity=".13"/></pattern><pattern id="f_linen" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 .5h3M.5 0v3" stroke="#7a5a30" stroke-width=".3" opacity=".3"/></pattern><pattern id="f_flower" width="13" height="13" patternUnits="userSpaceOnUse"><g fill="#fff"><circle cx="3" cy="2" r="1.1"/><circle cx="4.6" cy="3.2" r="1.1"/><circle cx="4" cy="5" r="1.1"/><circle cx="2" cy="5" r="1.1"/><circle cx="1.4" cy="3.2" r="1.1"/></g><circle cx="3" cy="3.6" r=".9" fill="#f2c14e"/><path d="M8 9q2-3 4 0q-2 2-4 0" fill="#4e9a62"/></pattern><pattern id="f_check" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0h4.5v9h-4.5z" fill="#fff" opacity=".35"/><path d="M0 0h9v4.5h-9z" fill="#fff" opacity=".35"/></pattern><pattern id="f_star" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M3 .8l.7 1.6l1.7.1l-1.3 1.1l.5 1.7l-1.6-.9l-1.6.9l.5-1.7l-1.3-1.1l1.7-.1z" fill="#ffd977"/><circle cx="8.4" cy="8.2" r=".6" fill="#fff"/></pattern><pattern id="f_wave" width="14" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5q3.5-4 7 0t7 0" fill="none" stroke="#fff" stroke-width=".9" opacity=".5"/></pattern><radialGradient id="blush"><stop offset="0" stop-color="#ff4d6d" stop-opacity=".42"/><stop offset="1" stop-color="#ff4d6d" stop-opacity="0"/></radialGradient><clipPath id="ft"><rect x="-30" y="198" width="160" height="40"/></clipPath><clipPath id="pel"><rect x="0" y="84" width="100" height="25"/></clipPath><clipPath id="dup"><rect x="0" y="40" width="100" height="49"/></clipPath><clipPath id="dlo"><rect x="-20" y="86" width="140" height="130"/></clipPath></defs></svg>
   <div id="hud"></div>
   <button id="banner" hidden data-a="toSes"></button>
   <div id="main"></div>
@@ -120,11 +120,11 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
   <div id="modal" hidden></div>
   <div id="toast" style="opacity:0"></div>
 </div>
-<script src="js/rig.js?v=4"></script>
-<script src="js/anim.js?v=4"></script>
-<script src="js/scenes.js?v=4"></script>
-<script src="js/talk.js?v=4"></script>
-<script src="js/world.js?v=4"></script>
+<script src="js/rig.js?v=5"></script>
+<script src="js/anim.js?v=5"></script>
+<script src="js/scenes.js?v=5"></script>
+<script src="js/talk.js?v=5"></script>
+<script src="js/world.js?v=5"></script>
 <script>
 'use strict';
 /* Velvet Rope: an original fame-climbing sim. All names, places and brands are fictional. */
@@ -141,7 +141,7 @@ const TIERS=[['E',0],['D',25e3],['C',5e5],['B',5e6],['A',5e7]];
 const tierIdx=f=>{let i=0;TIERS.forEach((t,k)=>{if(f>=t[1])i=k});return i};
 const SKIN=['#f6d7bd','#e9b98f','#c98e62','#9a623c','#6b4127'];
 const HAIRC=['#1d1a22','#5a3420','#b5722d','#e8c66a','#c2412f','#8d5bd6','#e6e3ea'];
-const HAIRS=['bob','long','bun','crop','curls','fade'];
+const HAIRS=['bob','long','bun','crop','curls','fade','waves','pony'];
 // id, slot, shape, colour, name, price, currency (c cash, g gems, x exclusive), hearts, stars, where sold
 const ITEMS=[
 ['t_tee','top','tee','#e9e4dc','Plain tee',0,'c',0,0,''],
@@ -241,7 +241,7 @@ const xpNeed=()=>Math.round(20*Math.pow(S.lvl,1.5));
 
 /* ---------- cast looks (rig in js/rig.js, scenery in js/scenes.js) ---------- */
 function npcAv(seed){const r=mulberry(seed),p=a=>a[Math.floor(r()*a.length)],by=s=>ITEMS.filter(i=>i.slot==s&&i.cur!='x').map(i=>i.id);
- const a={skin:Math.floor(r()*5),hair:p(HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null};return a}
+ const a={skin:Math.floor(r()*5),hair:p(seed<2000?HAIRS.slice(0,6):HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null,ec:Math.floor(r()*6)};return a}
 
 /* ---------- feedback ---------- */
 function fl(t,col){const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText=`left:${px+rnd(-14,14)}px;top:${py-10}px;color:${col||'#fff'}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
@@ -355,7 +355,7 @@ function drawOv(){const e=$('#ov');e.hidden=false;e.classList.toggle('talk',ov==
 function lookUI(){const a=S.av;return`<div class="sec">Skin</div><div class="row">${SKIN.map((c,i)=>`<button class="sw2 ${a.skin==i?'on':''}" style="background:${c}" data-a="look" data-v="skin:${i}"></button>`).join('')}</div>
  <div class="sec">Hair</div><div class="row">${HAIRS.map(h=>`<button class="opt ${a.hair==h?'on':''}" data-a="look" data-v="hair:${h}">${h}</button>`).join('')}</div>
  <div class="row">${HAIRC.map((c,i)=>`<button class="sw2 ${a.hc==i?'on':''}" style="background:${c}" data-a="look" data-v="hc:${i}"></button>`).join('')}</div>
- <div class="sec">Face</div><div class="row">${['Round eyes','Lashes','Sleepy'].map((n,i)=>`<button class="opt ${a.eyes==i?'on':''}" data-a="look" data-v="eyes:${i}">${n}</button>`).join('')}</div>
+ <div class="sec">Eyes</div><div class="row">${EYEC.map((c,i)=>`<button class="sw2 ${(a.ec||0)==i?'on':''}" style="background:radial-gradient(circle,#140a14 24%,${c[0]} 27%,${c[1]} 75%)" data-a="look" data-v="ec:${i}" aria-label="Eye colour ${i+1}"></button>`).join('')}</div><div class="sec">Face</div><div class="row">${['Round eyes','Lashes','Sleepy'].map((n,i)=>`<button class="opt ${a.eyes==i?'on':''}" data-a="look" data-v="eyes:${i}">${n}</button>`).join('')}</div>
  <div class="row">${['Smile','Lipstick','Smirk'].map((n,i)=>`<button class="opt ${a.mouth==i?'on':''}" data-a="look" data-v="mouth:${i}">${n}</button>`).join('')}</div>`}
 const dressTop=()=>{const s=style();return`<div class="dress"><div class="actor" style="position:relative;width:96px;height:210px;transform:none"><div>${avatar(S.av,96)}</div></div><div class="sty"><b style="color:var(--gold)">${s.s}★</b> career style<br><b style="color:var(--rose)">${s.h}♥</b> romance style<br><small style="color:var(--dim)">Worn clothes and owned<br>furniture both count.</small></div></div>`};
 const itemCard=(i,mode)=>{const own=S.own.includes(i.id),on=S.av[i.slot]==i.id;return`<button class="it ${on?'on':''}" data-a="${own?'wear':'buy'}" data-v="${i.id}"><div class="sw" style="background-color:${i.color}">${FABRIC[i.id]?`<svg width="34" height="34" viewBox="0 0 24 24" style="border-radius:8px"><rect width="24" height="24" fill="url(#f_${FABRIC[i.id]})"/></svg>`:""}</div>${i.name}<small>${i.h}♥ ${i.s}★</small><div class="p">${own?(on?'Wearing':'Wear'):i.cur=='g'?'◆'+i.price:'$'+fmt(i.price)}</div></button>`};

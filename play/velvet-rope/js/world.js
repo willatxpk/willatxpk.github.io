@@ -9,7 +9,7 @@ function mkActor(av,x,y,o){o=o||{};const e=document.createElement('div'),s=(o.s|
 function place(a){a.e.style.transform=`translate(${a.x.toFixed(1)}px,${a.y}px)`;a.e.firstChild.style.transform=`scaleX(${a.dir})`}
 function setPose(a,p){if(a.pose==p)return;if(a.pose)a.e.classList.remove(a.pose);a.pose=p;if(p)a.e.classList.add(p)}
 function act(a,p,ms){clearTimeout(a.pt);setPose(a,p);a.pt=setTimeout(()=>{if(a.pose==p)setPose(a,a.rest||'')},ms||1100)}
-function say(a,t,ms){if(!t||!a)return;const o=a.e.querySelector('.say');if(o)o.remove();const b=document.createElement('div');b.className='say';b.style.top=-(a.h+6)+'px';b.textContent=t;a.e.appendChild(b);setTimeout(()=>b.remove(),ms||2300)}
+function say(a,t,ms){if(!t||!a)return;const o=a.e.querySelector('.say');if(o)o.remove();const b=document.createElement('div');b.className='say';b.style.top=-(a.h+18)+'px';b.textContent=t;a.e.appendChild(b);setTimeout(()=>b.remove(),ms||2300)}
 function face(a,x){a.dir=x>=a.x?1:-1;place(a)}
 function walk(a,x,cb){a.tx=x;a.cb=cb||null;if(Math.abs(x-a.x)<3){a.x=x;a.cb=null;cb&&cb();return}clearTimeout(a.pt);a.dir=x>a.x?1:-1;setPose(a,'walk')}
 /* player does something at x; taps during an animation are queued once */
@@ -65,7 +65,8 @@ function syncWorld(){if(!$('#scn'))return;const h=HUB[S.hub],top=(a,b,p)=>`<h2><
   sb=`<div class="stars ${g?'':'hearts'}">${starRow(s.prog,s.need)}</div><b>${dur((s.end-T())/SPEED)}</b> left · ${Math.min(s.need,Math.floor(s.prog))}/${s.need}${S.en<1?'<br>Out of energy. Step out and tap things on the street, or wait.':''}`;
   const ty=g?s.o.type:'date',acts=g?GIGS[s.o.type].a:DATEA,done=s.prog>=s.need;
   s.bub.forEach((b,i)=>{const k=acts.findIndex(a=>a[0]==b.l);let e=document.querySelector(`.prm[data-v="${i}"]`);if(e&&(e.dataset.k!=k||done)){e.remove();e=null}if(done)return;
-   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;const W=SPOTS[ty].who,own=g&&W[k]!=null&&W.indexOf(W[k])==k;e.style.left=(own?SPOTS[ty].ex[W[k]][0]:SPOTS[ty].x[k])+'px';e.style.top=(own?172:k%2?186:212)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
+   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;const W=SPOTS[ty].who,own=g&&W[k]!=null&&W.indexOf(W[k])==k;e.style.left=(own?SPOTS[ty].ex[W[k]][0]:SPOTS[ty].x[k])+'px';e.style.top=(own?146:k%2?148:166)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
+  let pv=null;[...document.querySelectorAll('.prm')].map(e=>({e,x:parseFloat(e.style.left)})).sort((a,b)=>a.x-b.x).forEach(q=>{q.y=pv&&q.x-pv.x<126&&pv.y>130?112:160;q.e.style.top=q.y+'px';pv=q});
   Wd.actors.forEach(a=>{if(a.co){const l=(s.coT[a.co]||0)-T(),g=a.e.querySelector('.tag');g.textContent=l>0?dur(l/SPEED):NP[a.co].name.split(' ')[0]+' ★';g.style.background=l>0?'':'#c8871a'}})}
  const T0=$('.top');if(T0.dataset.h!=t){T0.innerHTML=t;T0.dataset.h=t}$('.sb').innerHTML=sb;
  Wd.props.forEach(p=>{if(p.cd){const c=(S.cd[p.cd]||0)>T();p.e.classList.toggle('cd',c);if(!c)p.e.classList.remove('fly')
