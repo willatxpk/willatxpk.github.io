@@ -118,3 +118,4 @@ button:disabled { opacity: .4; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 3px 10px; margin: 12px 0; } .picked { background: var(--well); border-radius: 8px; padding: 10px 12px; }
 .pies { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: center; } .pies svg { flex: none; } .keylist { flex: 1; min-width: 240px; } .keylist .row { padding: 5px 0; }
 .you { stroke: var(--ink); stroke-width: 2; }
+.who label:first-child { grid-column: 1 / -1; margin-bottom: 0; }

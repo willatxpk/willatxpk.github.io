@@ -33,7 +33,7 @@
   function blankState() {
     return {
       v: 1, workouts: [], plan: [], ticks: [], routines: [], exercises: {},
-      settings: { unit: 'lb', weekStart: 1, carryCap: 50, sessionSets: 18, rest: 120, bodyweight: null, reference: 'both', repLow: 6, repHigh: 10, defaultSets: 10 },
+      settings: { unit: 'lb', weekStart: 1, carryCap: 50, sessionSets: 18, rest: 120, bodyweight: null, age: null, reference: 'both', repLow: 6, repHigh: 10, defaultSets: 10 },
     };
   }
 
@@ -75,6 +75,7 @@
     if (['men', 'women'].includes(o.reference)) t.reference = o.reference;
     for (const [k, a, b] of [['carryCap', 0, 100], ['sessionSets', 3, 60], ['rest', 0, 900], ['repLow', 1, 30], ['repHigh', 1, 30], ['defaultSets', 1, 40]]) if (num(o[k]) != null) t[k] = clamp(num(o[k]), a, b);
     if (pos(o.bodyweight)) t.bodyweight = pos(o.bodyweight);
+    if (pos(o.age)) t.age = clamp(Math.round(pos(o.age)), 14, 100);
     return s;
   }
   function cleanSet(x) { const o = {}; for (const k in x) if (x[k] != null && x[k] !== '') o[k] = x[k]; return o; }
@@ -410,26 +411,28 @@
   const brzycki = s => { const r = Math.min(10, s.r + (s.rpe >= 5 && s.rpe < 10 ? 10 - s.rpe : 0)); return s.w * 36 / (37 - r); };
   const CORE5 = ['bench', 'squat', 'deadlift', 'row', 'ohp'], geo = a => Math.exp(mean(a.map(Math.log)));
   // The five percentile weights (kg) for a measured lift at a bodyweight, interpolated between rows.
-  function levelsAt(ref, sex, bwKg) {
-    const t = ref[sex], x = clamp((bwKg / LB - (sex === 'men' ? 120 : 100)) / 10, 0, t.length - 1), i = Math.min(t.length - 2, Math.floor(x));
-    return t[i].map((v, j) => (v + (t[i + 1][j] - v) * (x - i)) * LB);
+  function levelsAt(ref, sex, bwKg, age) {
+    const f = ageFactor(age), t = ref[sex], x = clamp((bwKg / LB - (sex === 'men' ? 120 : 100)) / 10, 0, t.length - 1), i = Math.min(t.length - 2, Math.floor(x));
+    return t[i].map((v, j) => (v + (t[i + 1][j] - v) * (x - i)) * LB / f);
   }
-  function medianFor(ref, sex, bw) {
+  // A lift is multiplied by this to compare it with a lifter in their prime, so what's expected at that age is divided by it.
+  const ageFactor = age => age ? EX.AGE[clamp(Math.round(age), 14, 80) - 14] : 1;
+  function medianFor(ref, sex, bw, age) {
     if (sex === 'both') return Math.sqrt(medianFor(ref, 'men', null) * medianFor(ref, 'women', null));
     const k = sex === 'men' ? 0 : 1;
-    if (ref.ratio) return ref.ratio[k] * geo(CORE5.map(id => medianFor(EX.REFERENCE.find(r => r.id === id), sex, bw)));
-    return bw ? levelsAt(ref, sex, bw)[2] : ref.med[k] * LB;
+    if (ref.ratio) return ref.ratio[k] * geo(CORE5.map(id => medianFor(EX.REFERENCE.find(r => r.id === id), sex, bw, age)));
+    return bw ? levelsAt(ref, sex, bw, age)[2] : ref.med[k] * LB / ageFactor(age);
   }
-  function percentileOf(ref, sex, bw, w) {
+  function percentileOf(ref, sex, bw, w, age) {
     if (!ref.med || sex === 'both' || !bw) return null;
-    return pctOf(zIn(levelsAt(ref, sex, bw), w));
+    return pctOf(zIn(levelsAt(ref, sex, bw, age), w));
   }
   const LEVEL_Z = [-1.645, -0.842, 0, 0.842, 1.645], pctOf = z => clamp(Math.round(100 * normCdf(z)), 1, 99);
   function zIn(levels, w) { const L = levels.map(Math.log), x = Math.log(w); let i = 0; while (i < 3 && x > L[i + 1]) i++; return LEVEL_Z[i] + (LEVEL_Z[i + 1] - LEVEL_Z[i]) * (x - L[i]) / (L[i + 1] - L[i]); }
   // Where a measured lift sits on its reference bell curve, with the weights at the 5th, 20th, 50th, 80th and 95th percentiles.
   function liftCurve(state, lift) {
-    const ref = EX.REFERENCE.find(r => r.id === lift.id), { reference: sex, bodyweight: bw } = state.settings; if (!ref || !ref.med || sex === 'both' || !bw) return null;
-    const L = levelsAt(ref, sex, bw), z = zIn(L, lift.e1); return { z, pct: pctOf(z), marks: L.map((v, i) => ({ z: LEVEL_Z[i], v })) };
+    const ref = EX.REFERENCE.find(r => r.id === lift.id), { reference: sex, bodyweight: bw, age } = state.settings; if (!ref || !ref.med || sex === 'both' || !bw) return null;
+    const L = levelsAt(ref, sex, bw, age), z = zIn(L, lift.e1); return { z, pct: pctOf(z), marks: L.map((v, i) => ({ z: LEVEL_Z[i], v })) };
   }
   function scoreCurve(state, score) { const f = spread(state), z = scoreZ(score, f); return { z, pct: pctOf(z), marks: LEVEL_Z.map(z => ({ z, v: zScore(z, f) })) }; }
   function normCdf(v) {
@@ -458,11 +461,11 @@
   const YEAR = 365, PATTERNS = { push: 'Horizontal press', overhead: 'Overhead press', pull: 'Pull', squat: 'Squat', hinge: 'Hinge' };
   // Best of the last 12 months for each lift, scored so that 100 is the median lifter.
   function liftScores(state, today, hist) {
-    hist = hist || refHistory(state); const { reference: sex, bodyweight: bw } = state.settings, out = [];
+    hist = hist || refHistory(state); const { reference: sex, bodyweight: bw, age } = state.settings, out = [];
     for (const ref of EX.REFERENCE) {
       let b = null, peak = 0; for (const p of hist[ref.id] || []) if (p.date <= today) peak = Math.max(peak, p.e1);
       for (const p of hist[ref.id] || []) if (p.date <= today && daysBetween(p.date, today) < YEAR && (!b || p.e1 >= b.e1)) b = p;
-      if (b) { const m = medianFor(ref, sex, bw); out.push({ id: ref.id, label: ref.label, pattern: ref.pattern, modelled: !!ref.ratio, weight: ref.ratio ? 0.5 : 1, ...b, peak, median: m, score: 100 * b.e1 / m, pct: percentileOf(ref, sex, bw, b.e1) }); }
+      if (b) { const m = medianFor(ref, sex, bw, age); out.push({ id: ref.id, label: ref.label, pattern: ref.pattern, modelled: !!ref.ratio, weight: ref.ratio ? 0.5 : 1, ...b, peak, median: m, score: 100 * b.e1 / m, pct: percentileOf(ref, sex, bw, b.e1, age) }); }
     }
     return out;
   }
@@ -755,6 +758,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { ageFactor, findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

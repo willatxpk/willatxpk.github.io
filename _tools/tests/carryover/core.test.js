@@ -241,3 +241,11 @@ test('Similar workouts on neighbouring days are not copies', () => {
   const a = { ...W('2026-12-01', [[BENCH, [100, 5], [100, 5], [100, 5]]]), min: 40 }, b = { ...W('2026-12-02', [[BENCH, [100, 5], [100, 5], [100, 5]]]), start: '2026-12-02T18:07:13', min: 52 };
   assert.equal(C.findCopies(st({ workouts: [a, b] })).length, 0); assert.equal(C.mergeWorkouts([a], [b]).added, 1);
 });
+test('Age adjusts what is expected, and only outside 23 to 40', () => {
+  const s = st({ workouts: [W('2026-12-01', [[BENCH, [100, 5]], ['Squat (Barbell)', [120, 5]], ['Deadlift (Barbell)', [150, 5]], ['Bicep Curl (Barbell)', [40, 5]]])] }); s.settings.reference = 'men'; s.settings.bodyweight = 80;
+  const at = age => { s.settings.age = age; return C.totalStrength(s, '2026-12-02'); }, a = at(null), b = at(30), c = at(50), d = at(18);
+  near(a.score, b.score); near(c.score / a.score, 1.13); near(d.score / a.score, 1.06); near(c.lifts.at(-1).score / a.lifts.at(-1).score, 1.13);
+  assert.ok(c.lifts[0].pct > a.lifts[0].pct); assert.equal(C.ageFactor(95), C.ageFactor(80));
+  const l = c.lifts[0]; s.settings.age = 50; near(C.liftCurve(s, l).marks[2].v, l.median);
+  assert.equal(C.cleanState({ ...s, settings: { ...s.settings, age: 27 } }).settings.age, 27); assert.equal(C.cleanState({ ...s, settings: { ...s.settings, age: 'x' } }).settings.age, null);
+});

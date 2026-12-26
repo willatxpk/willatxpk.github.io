@@ -328,7 +328,7 @@
     if (stat === 'strength') {
     // Total strength
     const bal = C.balance(S, t), T = bal.total, sx = S.settings.reference, bwt = S.settings.bodyweight;
-    const who = `the median ${sx === 'men' ? 'man' : 'woman'}${bwt ? ' at your bodyweight' : ''} who logs workouts`;
+    const who = `the median ${sx === 'men' ? 'man' : 'woman'}${peers()} who logs workouts`;
     h += `<h2>Total strength</h2><div class="card">`;
     if (sx === 'both') h += '<p>Choose whose medians to compare with to get your score. Averaging the two would be misleading.</p>';
     else if (T.score) {
@@ -339,7 +339,7 @@
         ${T.missing.length ? `<p class="soft small">Not counted, because there is no recent lift for: ${T.missing.join(', ').toLowerCase()}.</p>` : ''}`;
     } else h += `<p class="soft">Needs a compared lift in at least three of these in the last year: ${'horizontal press, overhead press, pull, squat, hinge'}. You have ${bal.have}.</p>`;
     if (T.big3) h += `<p style="margin-top:12px"><b>${est(T.big3)}</b> estimated for bench, squat and deadlift combined: ${T.big.map(l => est(l.e1)).join(', ')}</p>`;
-    h += `<div class="two"><label><span>Compare with</span><select data-set="reference">${[['both', 'Choose'], ['men', "Men's medians"], ['women', "Women's medians"]].map(([v, x]) => `<option value="${v}"${sx === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label><span>Bodyweight, ${unit()}</span><input inputmode="decimal" data-set="bodyweight" value="${bwt ? C.fromKg(bwt, unit()) : ''}"></label></div>${!bwt ? '<p class="soft small">Add your bodyweight for a score matched to your size and a percentile for each barbell lift.</p>' : ''}</div>`;
+    h += `<div class="two who"><label><span>Compare with</span><select data-set="reference">${[['both', 'Choose'], ['men', "Men's medians"], ['women', "Women's medians"]].map(([v, x]) => `<option value="${v}"${sx === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label><span>Bodyweight, ${unit()}</span><input inputmode="decimal" data-set="bodyweight" value="${bwt ? C.fromKg(bwt, unit()) : ''}"></label><label><span>Age</span><input inputmode="numeric" data-set="age" value="${S.settings.age || ''}"></label></div>${!bwt ? '<p class="soft small">Add your bodyweight for a score matched to your size and a percentile for each barbell lift.</p>' : ''}</div>`;
 
     if (T.score && sx !== 'both') h += bellCard(S, bal, C.bodyStrength(S, t, bodyDays), w);
     if (T.score) h += bodyCard(S, C.bodyStrength(S, t, bodyDays), w);
@@ -388,6 +388,7 @@
   }
   const rate = t => `${t.slope > 0 ? '+' : t.slope < 0 ? '−' : ''}${Math.abs(t.slope).toFixed(1)} ± ${t.se.toFixed(1)}% a month`;
   const about = t => t.dir === 'flat' ? 'no clear change' : t.dir === 'up' ? 'improving' : 'declining';
+  const peers = () => { const { bodyweight: b, age: a } = S.settings; return b && a ? ' your weight and age' : b ? ' your weight' : a ? ' your age' : ''; };
   // ---------- the bell curve
   function bellCard(S, bal, body, w) {
     const T = bal.total, lifts = T.lifts.filter(l => C.liftCurve(S, l)), gs = body.groups.filter(g => g.score), who = S.settings.reference;
@@ -395,18 +396,23 @@
     const lift = bellOf[0] === 'l' && lifts.find(l => 'l:' + l.id === bellOf), g = gs.find(g => 'g:' + g.id === bellOf), score = g ? g.score : T.score, c = lift ? C.liftCurve(S, lift) : C.scoreCurve(S, score), f = v => lift ? String(Math.round(C.fromKg(v, unit()))) : String(Math.round(v));
     const mine = lift ? est(lift.e1) : String(Math.round(score)), name = opts.find(o => o[0] === bellOf)[1];
     return `<h2>Where you sit</h2><div class="card"><select aria-label="Show on the curve" data-in="bell">${opts.map(([v, n]) => `<option value="${v}"${v === bellOf ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <p style="margin:12px 0 0"><b>${mine}</b> beats about <b>${c.pct}%</b> of ${who === 'men' ? 'men' : 'women'} who log workouts${S.settings.bodyweight ? ' at your bodyweight' : ''}.</p>
+      <p style="margin:12px 0 0"><b>${mine}</b> beats about <b>${c.pct}%</b> of ${who === 'men' ? 'men' : 'women'}${peers()} who log workouts.</p>
       <div class="chart">${Charts.bell(c.z, c.marks.map((m, i) => ({ z: m.z, label: f(m.v), sub: ['5%', '20%', '50%', '80%', '95%'][i] })), w, `${name}: ahead of about ${c.pct}%`, `${name}\n${mine}, ahead of about ${c.pct}%`)}</div>
       <p class="soft small">${lift ? `Estimated 1RM in ${unit()}, with the share of lifters below each mark.` : 'Score, with the share of lifters below each mark. The width is borrowed from single lifts, so this percentile is an estimate.'} People who log workouts are stronger than the general public.${S.settings.bodyweight ? '' : ' Add your bodyweight above to compare with people your size and to see single lifts.'}</p></div>`;
   }
+  // Who "average" is, with the boxes still missing.
+  function avgNote(S) {
+    const { reference: sx, bodyweight: b, age: a } = S.settings; if (sx === 'both') return '<p>Choose men\'s or women\'s medians under Total strength first.</p>';
+    return `<p class="soft small">Each muscle against the median ${sx === 'men' ? 'man' : 'woman'}${peers()} who logs workouts${b || a ? ` (${[b ? wt(b) : '', a ? 'age ' + a : ''].filter(Boolean).join(', ')})` : ''}.${a >= 23 && a <= 40 ? ' From 23 to 40, age makes no difference to what\'s expected.' : ''}</p>${b && a ? '' : `<div class="two">${b ? '' : `<label><span>Bodyweight, ${unit()}</span><input inputmode="decimal" data-set="bodyweight"></label>`}${a ? '' : '<label><span>Age</span><input inputmode="numeric" data-set="age"></label>'}</div>`}`;
+  }
   // ---------- the body
   function bodyCard(S, B, w) {
-    const str = bodyMode === 'strength', M = B.muscles, sc = v => Math.round(v), bin = (v, a, b) => v <= -b ? 'n2' : v <= -a ? 'n1' : v < a ? 'z0' : v < b ? 'p1' : 'p2';
-    const cls = m => { const x = M[m]; return str ? (x.dev == null ? 'na' : bin(x.dev, 0.1, 0.2)) : !x.trend ? 'na' : x.trend.dir !== 'flat' ? (x.trend.slope > 0 ? 'p2' : 'n2') : Math.abs(x.trend.slope) < 0.2 ? 'z0' : x.trend.slope > 0 ? 'p1' : 'n1'; };
-    const say = m => { const x = M[m]; return str ? (x.score ? `Score ${sc(x.score)}, ${whole(x.dev)} against your overall strength` : 'Not rated: no recent lift with a standard') : x.trend ? `${rate(x.trend)}, ${about(x.trend)}` : 'Not enough logged weights in this period'; };
-    const info = m => ({ cls: cls(m), tip: `${cap(m)}\n${say(m)}` }), x = muscle && M[muscle];
-    const key = str ? [['n2', '20%+ weaker'], ['n1', '10–20% weaker'], ['z0', 'In line'], ['p1', '10–20% stronger'], ['p2', '20%+ stronger'], ['na', 'Not rated']] : [['p2', 'Clear gain'], ['n2', 'Clear loss'], ['p1', 'Up, may be noise'], ['n1', 'Down, may be noise'], ['z0', 'Flat'], ['na', 'Too little data']];
-    let h = `<h2>Your body</h2>${segs([['strength', 'Strength'], ['improve', 'Improvement']], bodyMode, 'bodyMode')}<div class="card">${str ? '<p class="soft small">Each muscle against your own overall strength.</p>' : `<p class="soft small">How fast each muscle's lifts are changing. A change is clear when it's more than twice its error.</p>${segs([[182, '6 mo'], [365, '1 yr'], [100000, 'All']], bodyDays, 'bodyDays')}`}
+    const str = bodyMode !== 'improve', avg = bodyMode === 'average', M = B.muscles, sc = v => Math.round(v), bin = (v, a, b) => v <= -b ? 'n2' : v <= -a ? 'n1' : v < a ? 'z0' : v < b ? 'p1' : 'p2';
+    const cls = m => { const x = M[m]; return str ? (x.dev == null ? 'na' : bin(avg ? x.score / 100 - 1 : x.dev, 0.1, 0.2)) : !x.trend ? 'na' : x.trend.dir !== 'flat' ? (x.trend.slope > 0 ? 'p2' : 'n2') : Math.abs(x.trend.slope) < 0.2 ? 'z0' : x.trend.slope > 0 ? 'p1' : 'n1'; };
+    const say = m => { const x = M[m]; return avg && x.score ? `Score ${sc(x.score)}, ${sc(x.score) === 100 ? 'level with' : `${Math.abs(sc(x.score) - 100)}% ${x.score > 100 ? 'above' : 'below'}`} average, ahead of about ${C.scoreCurve(S, x.score).pct}%` : str ? (x.score ? `Score ${sc(x.score)}, ${whole(x.dev)} against your overall strength` : 'Not rated: no recent lift with a standard') : x.trend ? `${rate(x.trend)}, ${about(x.trend)}` : 'Not enough logged weights in this period'; };
+    const info = m => ({ cls: avg && S.settings.reference === 'both' ? 'na' : cls(m), tip: `${cap(m)}\n${say(m)}` }), x = muscle && M[muscle];
+    const key = avg ? [['n2', '20%+ below'], ['n1', '10–20% below'], ['z0', 'About average'], ['p1', '10–20% above'], ['p2', '20%+ above'], ['na', 'Not rated']] : str ? [['n2', '20%+ weaker'], ['n1', '10–20% weaker'], ['z0', 'In line'], ['p1', '10–20% stronger'], ['p2', '20%+ stronger'], ['na', 'Not rated']] : [['p2', 'Clear gain'], ['n2', 'Clear loss'], ['p1', 'Up, may be noise'], ['n1', 'Down, may be noise'], ['z0', 'Flat'], ['na', 'Too little data']];
+    let h = `<h2>Your body</h2>${segs([['strength', 'Vs yourself'], ['average', 'Vs average'], ['improve', 'Improvement']], bodyMode, 'bodyMode')}<div class="card">${avg ? avgNote(S) : str ? '<p class="soft small">Each muscle against your own overall strength.</p>' : `<p class="soft small">How fast each muscle's lifts are changing. A change is clear when it's more than twice its error.</p>${segs([[182, '6 mo'], [365, '1 yr'], [100000, 'All']], bodyDays, 'bodyDays')}`}
       ${Body(info, muscle)}<p class="small keys">${key.map(([c, t]) => `<span><i class="sw ${c}"></i>${t}</span>`).join('')}</p>`;
     h += x ? `<div class="picked"><h3>${cap(muscle)}</h3><p class="small" style="margin:0">${say(muscle)}.${str ? (x.lifts.length ? ` From ${x.lifts.map(l => `${esc(l.label.toLowerCase())} ${est(l.e1)} (${sc(l.score)})`).join(', ')}.` : '') : x.from.length ? ` From ${[...x.from].sort((a, b) => b.n - a.n).slice(0, 5).map(t => `${esc(t.name)} ${t.slope > 0 ? '+' : t.slope < 0 ? '−' : ''}${Math.abs(t.slope).toFixed(1)}%`).join(', ')}${x.from.length > 5 ? ` and ${x.from.length - 5} more` : ''}.` : ''}</p></div>` : '<p class="soft small" style="margin:0">Tap a muscle for its numbers.</p>';
     h += table(['Muscle', 'Score', 'Against overall', 'Change a month'], EX.MUSCLES.map(m => [cap(m), M[m].score ? sc(M[m].score) : '–', M[m].dev == null ? '–' : whole(M[m].dev), M[m].trend ? rate(M[m].trend).replace(' a month', '') : '–'])) + '</div>';
@@ -459,6 +465,7 @@
     <p><b>Sets per muscle.</b> Primary muscles count 1, secondary muscles 0.5, warm-ups 0. The <a href="https://sportrxiv.org/index.php/server/preprint/view/460" target="_blank" rel="noopener">Pelland et al. meta-regression</a> (a preprint) found this weighting had the strongest support of the three it compared. Which muscles are secondary is my assignment, and you can change it per exercise.</p>
     <p><b>Total strength.</b> Each lift's best of the last 12 months is divided by a reference median, so 100 is the median lifter. Lifts are averaged (geometric mean) within five movements, then the five count equally, so doing many chest exercises doesn't raise the score. The history steps back month by month using only lifts present at both ends of each step. Because it looks back a year, it is slow to show a loss.</p>
     <p><b>References.</b> Barbell lifts use <a href="https://gravitus.com/strength-standards/" target="_blank" rel="noopener">Gravitus strength standards</a> (CC BY, accessed December 26, 2026), measured from people who log workouts there. Following their method, these scores use the Brzycki formula, weight × 36 / (37 − reps), with reps capped at 10 and reps in reserve added from RPE. Lifts marked ≈ use ratios from the <a href="https://fitnessvolt.com/strength-standards/" target="_blank" rel="noopener">FitnessVolt model</a>, which is an editorial estimate and not measured data, so they count half.</p>
+    <p><b>Weight and age.</b> Your weight picks the row of the reference table. Age uses the powerlifting coefficients of Foster (14 to 22) and McCulloch (41 and up), as listed by <a href="https://gitlab.com/openpowerlifting/opl-data/-/blob/main/crates/coefficients/src/mcculloch.rs" target="_blank" rel="noopener">OpenPowerlifting</a>; from 23 to 40 there is no adjustment. They were made for whole competition totals, so using them for single muscles is an approximation, and it assumes the reference lifters are mostly 23 to 40. “Average” means the median. Your current weight and age are applied to past scores too.</p>
     <p><b>Bell curve.</b> Single lifts use the measured 5th, 20th, 50th, 80th and 95th percentiles. No one has measured the spread of this combined score, so it uses the average log-spread of the eight measured lifts. People aren't equally strong at everything, so a combined score really varies less than one lift, and your true percentile is probably further from 50% than shown.</p>
     <p><b>Body parts.</b> A muscle's score averages its compared lifts, and a body part averages its rated muscles equally. The body-part groupings are mine: traps and lower back count as back.</p>
     <p><b>Improvement.</b> The slope of estimated 1RM for each exercise with four or more sessions over at least six weeks, averaged with weight by number of sessions. It counts as a change only beyond two standard errors. If you only log weights on record days, it will read high.</p>
@@ -588,7 +595,7 @@
     if (b.dataset.file) { const f = b.files[0]; b.value = ''; if (!f) return; try { await (b.dataset.file === 'strong' ? importStrong : importBackup)(f); } catch (x) { open(`<h2>Can't import this file</h2><p>${esc(x.message)}</p><div class="foot"><button class="main" data-act="close">Close</button></div>`); } return; }
     if (b.tagName === 'SELECT' && b.dataset.in) { if (sheet.contains(b)) { const f = sheetActs[b.dataset.in]; if (f) f(b.value, b); } else if (['picked', 'bell', 'prWin'].includes(b.dataset.in)) { if (b.dataset.in === 'picked') picked = b.value; else if (b.dataset.in === 'bell') bellOf = b.value; else prWin = +b.value; const y = scrollY; draw(); scrollTo(0, y); } return; }
     const k = b.dataset.set; if (!k) return; const s = S.settings;
-    if (setSetting[k]) s[k] = setSetting[k](b.value); else if (k === 'bodyweight') { const v = C.num(b.value); s.bodyweight = v > 0 ? C.toKg(v, s.unit) : null; }
+    if (setSetting[k]) s[k] = setSetting[k](b.value); else if (k === 'age') { const v = C.num(b.value); s.age = v > 0 ? C.clamp(Math.round(v), 14, 100) : null; } else if (k === 'bodyweight') { const v = C.num(b.value); s.bodyweight = v > 0 ? C.toKg(v, s.unit) : null; }
     else { const v = C.num(b.value); if (v != null) s[k] = C.clamp(Math.round(v), ...LIMITS[k]); if (s.repHigh < s.repLow) { if (k === 'repLow') s.repHigh = s.repLow; else s.repLow = s.repHigh; } }
     save(); const y = scrollY; draw(); scrollTo(0, y); toast('Setting saved');
   });
