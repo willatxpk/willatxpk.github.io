@@ -158,3 +158,15 @@ test('paired dumbbells and swapped numbers are found and fixed', () => {
   const c = C.checkData(s); assert.deepEqual(c.map(x => x.type), ['double', 'swap']); assert.equal(c[0].sessions, 5); C.halve(s, D, c[0].date, c[0].before); C.fixSwapped(s, 'Bent Over Row (Barbell)');
   assert.equal(s.workouts[0].ex[0].sets[0].w, 35); assert.equal(s.workouts[6].ex[0].sets[0].w, 35); assert.equal(s.workouts[0].ex[1].sets[0].r, 8); near(s.workouts[0].ex[1].sets[0].w, 145 * C.LB); assert.deepEqual(C.checkData(s), []);
 });
+test("Today's sets count at once: unfinished workout, this week and suggestions", () => {
+  const s = st({ workouts: [W('2026-12-01', [['Lat Pulldown (Cable)', [50, 10], [50, 10]]])] });
+  const A = { id: 'live', start: '2026-12-16T18:00:00', name: 'x', notes: '', ex: [{ name: 'Lat Pulldown (Cable)', notes: '', sets: [{ tag: 'W', w: 20, r: 10, done: true }, ...[1, 2, 3, 4].map(() => ({ tag: '', w: 50, r: 10, done: true })), { tag: '', w: 50, r: 10 }] }, { name: 'Squat (Barbell)', notes: '', sets: [{ tag: '' }] }] };
+  const l = C.withActive(s, A), day = '2026-12-16', back = x => C.muscleReport(x, day).find(r => r.muscle === 'back');
+  assert.equal(s.workouts.length, 1); assert.equal(l.workouts.length, 2); assert.equal(l.workouts[1].ex.length, 1);
+  assert.equal(back(s).today, 0); assert.equal(back(l).today, 4); assert.equal(back(l).week, 4);
+  const want = x => C.suggest({ ...x, settings: { ...x.settings, sessionSets: 999, defaultSets: 4 } }, day).filter(o => o.muscles.includes('back')).length;
+  assert.equal(want(s), 1); assert.equal(want(l), 0);
+  l.plan = s.plan = [item('Lat Pulldown (Cable)', 6, { targets: [{ from: '2026-12-14', n: 6 }] })];
+  assert.equal(C.planWeek(l, day)[0].done, 4); assert.equal(C.planWeek(s, day)[0].done, 0);
+  assert.equal(C.withActive(s, null), s); assert.equal(C.withActive(s, { ...A, edit: true }), s);
+});

@@ -20,6 +20,7 @@
   // ---------- saving
   let failed = false;
   const keep = (k, v) => Store.set(k, v).then(() => { failed = false; }, () => { if (!failed) toast("Couldn't save. Your device may be out of space, so export a backup now."); failed = true; });
+  const live = () => C.withActive(S, A);
   const save = () => keep('main', S), saveA = () => keep('active', A);
   let toastT; function toast(t) { const e = $('#toast'); (sheet.open ? sheet : document.body).append(e); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 3500); }
   function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -34,7 +35,7 @@
   const STATUS = { behind: 'Needs work', strong: 'Overly strong', ok: 'Balanced', unrated: 'Not rated' };
   const dirWord = { up: 'rising', down: 'falling', flat: 'flat' };
   const whole = v => { const x = Math.round(v * 100); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x) + '%'; };
-  const setsWhy = r => r.marks ? `${pl(r.marks, 'day')} ticked off without sets in 4 weeks` : `${n1(r.sets)} of ${n1(r.target)} sets a week`;
+  const setsWhy = r => r.marks ? `${pl(r.marks, 'day')} ticked off without sets in 4 weeks` : `${r.today ? `${pl(r.today, 'set')} today. ` : ''}${n1(r.week)} of ${n1(r.target)} sets this week${r.week >= r.target ? ', target met' : ''}, averaging ${n1(r.sets)} a week`;
   // Strength first, then the lifts it rests on, then sets.
   function muscleWhy(r) {
     if (r.dev == null) return `${setsWhy(r)}. No lift here can be compared with a standard`;
@@ -51,13 +52,15 @@
 
   const stale = day => `<p class="soft">Your last workout was ${date(day)}, so strengths and weaknesses are as of that day.</p>`;
   // ---------- Today
-  function vToday() {
+  function vToday(S = live()) {
     const t = today(), empty = !S.workouts.length;
     let h = `<div class="head"><h1>${new Date().toLocaleDateString(undefined, { weekday: 'long' })}</h1><span class="soft">${date(t)}</span></div>`;
     if (A) h += `<div class="card"><div class="row between"><div><h3>${esc(A.name)} is in progress</h3><span class="soft small">Started ${A.start.slice(11, 16)}</span></div><button class="main" data-act="tab" data-v="log">Continue</button></div></div>`;
     if (empty && !S.plan.length) return h + `<div class="card"><h3>Set up your week</h3><p class="soft">Paste your list of exercises to make a weekly plan. Import your Strong history to fill in the stats and get suggested weights.</p><div class="row wrap"><button class="main" data-act="paste">Paste exercise list</button><button data-act="tab" data-v="data">Import from Strong</button><button data-act="start">Start an empty workout</button></div></div>`;
-    const sug = C.suggest(S, t), day = C.statsDay(S, t), rep = C.muscleReport(S, day);
+    const sug = C.suggest(S, t), day = C.statsDay(S, t), rep = C.muscleReport(S, day, t);
     const left = C.planWeek(S, t).filter(p => p.left > 0);
+    const did = rep.filter(r => r.today).sort((a, b) => b.today - a.today);
+    if (did.length) h += `<div class="card"><h3>Done today</h3><p class="soft small" style="margin:0">${did.map(r => `${cap(r.muscle)} ${n1(r.today)}`).join(', ')}. In sets; a helping muscle counts half.</p></div>`;
     if (sug.length) {
       h += `<h2>Suggested session</h2><p class="soft">${pl(C.sum(sug.map(s => s.sets)), 'set')}, ordered by what's furthest behind.</p><div class="list">${sug.map(s => `<div><div class="row between"><h3>${esc(s.name)}</h3><span>${s.sets} × ${s.load.lo === s.load.hi ? s.load.lo : s.load.lo + '–' + s.load.hi}</span></div><div class="soft small">${s.load.w ? `Try ${wt(s.load.w)}: ` : ''}${esc(s.load.w ? s.load.why : cap(s.load.why))}${s.carry ? `. ${n1(s.carry)} carried over` : ''}${s.fresh ? '' : '. Trained hard in the last two days'}</div></div>`).join('')}</div>${A ? '' : '<button class="main wide" data-act="startSug">Start this session</button><button class="plain wide" data-act="start">Start an empty workout</button>'}`;
     } else h += `<div class="card"><h3>${S.plan.length ? 'This week is done' : 'Nothing is behind'}</h3><p class="soft">${S.plan.length ? 'Every planned set is logged. Anything extra is a bonus.' : 'Every muscle has reached its weekly set target.'}</p>${A ? '' : '<button data-act="start">Start an empty workout</button>'}</div>`;
@@ -65,7 +68,7 @@
     if (ticks.length) h += `<h2>Also this week</h2><div class="list">${ticks.map(p => `<div class="row between"><div><h3>${esc(p.item.name)}</h3><span class="soft small">${amount(p)}</span></div><button data-act="tick" data-id="${p.item.id}">Mark done</button></div>`).join('')}</div>`;
     if (!empty) {
       if (day !== t) h += stale(day);
-      const weak = rep.filter(r => r.status === 'behind').slice(0, 5), strong = rep.filter(r => r.status === 'strong').reverse(), few = rep.filter(r => r.status !== 'behind' && r.few >= 0.7 && !r.marks).slice(0, 5);
+      const weak = rep.filter(r => r.status === 'behind').sort((a, b) => (a.week >= a.target) - (b.week >= b.target)).slice(0, 5), strong = rep.filter(r => r.status === 'strong').reverse(), few = rep.filter(r => r.status !== 'behind' && r.few >= 0.7 && !r.marks && r.week < r.target).slice(0, 5);
       const li = a => `<div class="list">${a.map(r => `<div><h3>${cap(r.muscle)}</h3><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>`;
       if (weak.length) h += `<h2>Weakest for your strength</h2>${li(weak)}`;
       if (strong.length) h += `<h2>Overly strong</h2><p class="soft">Ahead of your other lifts, so extra sets are worth more elsewhere.</p>${li(strong)}`;
@@ -207,7 +210,7 @@
   setInterval(tickTimer, 500);
 
   // ---------- Week
-  function vWeek() {
+  function vWeek(S = live()) {
     const now = C.weekOf(today(), S.settings.weekStart), k = week || now, ps = C.planWeek(S, today(), k), open = ps.filter(p => p.left > 0), done = ps.filter(p => !p.left);
     let h = `<div class="head"><h1>${k === now ? 'This week' : 'Week of ' + date(k)}</h1><div class="row"><button class="ico" data-act="week" data-v="-1" aria-label="Week before">‹</button><button class="ico" data-act="week" data-v="1" aria-label="Week after" ${k >= now ? 'disabled' : ''}>›</button></div></div>`;
     if (!S.plan.some(p => !p.end || p.end > k)) return h + `<div class="card"><h3>No weekly plan yet</h3><p class="soft">Paste a list such as “Bench press 4x8”, “Calves: 12 sets” or “Stretching 2x/week”. What you don't finish rolls into next week.</p><button class="main" data-act="paste">Paste exercise list</button> <button data-act="addItem">Add one item</button></div>`;
@@ -267,7 +270,7 @@
 
   // ---------- Stats
   const width = () => Math.min(720, view.clientWidth || innerWidth) - 32 - 28;
-  function vStats() {
+  function vStats(S = live()) {
     if (!S.workouts.length) return `<h1>Stats</h1><div class="card"><h3>No workouts yet</h3><p class="soft">Import your Strong history to see years of data at once, or log a workout.</p><button class="main" data-act="tab" data-v="data">Import from Strong</button></div>`;
     const now = today(), t = C.statsDay(S, now), first = S.workouts[0].start.slice(0, 10), from = range ? C.dayKey(C.addDays(C.parseDay(t), 1 - range)) : first, w = width();
     const inR = S.workouts.filter(x => x.start.slice(0, 10) >= from && x.start.slice(0, 10) <= t), recs = C.records(S), rr = recs.filter(r => r.date >= from);
@@ -296,7 +299,7 @@
     if (bal.lifts.length) h += `<h2>Strength balance</h2><p class="soft">Each lift's best of the last year against your overall strength. ≈ marks a rougher comparison.</p><div class="card chart">${Charts.diverging(bal.lifts.map(l => ({ label: l.label + (l.modelled ? ' ≈' : ''), value: l.dev, tip: `${l.name}\n${est(l.e1)} on ${date(l.date)}\n${est(l.expected)} would match the rest\nBest ever ${est(l.peak)}` })), w, 'Strength balance by lift')}${table(['Lift', 'Date', '1RM', 'To match', 'Best ever'], bal.lifts.map(l => [l.label, date(l.date), est(l.e1), est(l.expected), est(l.peak)]))}</div>`;
 
     // Muscles
-    const rep = C.muscleReport(S, t), rated = rep.filter(r => r.dev != null), not = rep.filter(r => r.dev == null);
+    const rep = C.muscleReport(S, t, now), rated = rep.filter(r => r.dev != null), not = rep.filter(r => r.dev == null);
     h += `<h2>Where to work</h2>${rated.length ? `<p class="soft">Muscles from weakest to strongest, relative to your own overall strength.</p><div class="list">${rated.map(r => `<div><div class="row between"><h3>${cap(r.muscle)}</h3><span class="tag ${r.status}">${STATUS[r.status]}</span></div><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>` : ''}<details class="card"><summary>${pl(not.length, 'muscle')} not rated for strength</summary><p class="soft small">Machine weights differ between gyms, so they can't be compared with a standard. Sets are shown instead.</p>${not.map(r => `<p class="row between" style="margin:0 0 6px"><span>${cap(r.muscle)}</span><span class="soft small">${setsWhy(r)}</span></p>`).join('')}</details>`;
 
     // Weekly sets per muscle

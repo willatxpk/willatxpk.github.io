@@ -434,7 +434,18 @@
   const MINOR = ['forearms', 'traps', 'lower back'];
   // Ranked by strength. Sets are reported beside it but only break ties, and a muscle with no reference lift is left
   // unrated rather than called weak.
-  function muscleReport(state, today) {
+  // The log plus the sets already marked done in the workout in progress. Unsaved edits to an old workout don't count.
+  function withActive(state, active) {
+    if (!active || active.edit) return state;
+    const ex = active.ex.map(e => ({ name: e.name, notes: e.notes || '', sets: e.sets.filter(s => s.done).map(({ done, aimW, aimR, ...s }) => cleanSet(s)) })).filter(e => e.sets.length);
+    if (!ex.length) return state;
+    const w = { id: active.id, start: active.start, name: active.name, min: null, notes: '', ex };
+    return { ...state, workouts: state.workouts.filter(x => x.id !== w.id).concat(w).sort((a, b) => a.start < b.start ? -1 : 1) };
+  }
+  // `today` is the day strengths are judged on; `now` is the real day, for sets done today and this week.
+  function muscleReport(state, today, now = today) {
+    const week = weekOf(now, state.settings.weekStart), thisWeek = {}, thisDay = {};
+    for (const w of state.workouts) { const d = w.start.slice(0, 10); if (d < week || d > now) continue; for (const e of w.ex) { addSets(thisWeek, e.name, e.sets, state.exercises); if (d === now) addSets(thisDay, e.name, e.sets, state.exercises); } }
     const bal = balance(state, today), plan = planWeek(state, today), names = Object.keys(useCounts(state)).filter(n => !isMarker(n)), got = {}, seen = {}, marks = {};
     const past = state.workouts.filter(w => w.start.slice(0, 10) <= today);
     const span = past.length ? clamp((daysBetween(past[0].start, today) + 1) / 7, 1, 4) : 4;
@@ -451,7 +462,7 @@
       const dir = !ts.length ? null : ups > downs ? 'up' : downs > ups ? 'down' : 'flat';
       const few = marks[m] ? 0 : clamp(1 - sets / target, 0, 1), score = 0.75 * (dev == null ? 0 : clamp(-dev / 0.2, 0, 1)) + 0.25 * few;
       const status = dev == null ? 'unrated' : dev <= -0.1 ? 'behind' : dev >= 0.1 ? 'strong' : 'ok';
-      return { muscle: m, sets, target, dev, lifts, slope, dir, score, few, marks: marks[m] || 0, status, fresh: (seen[m] || 0) < 4 };
+      return { muscle: m, sets, week: thisWeek[m] || 0, today: thisDay[m] || 0, target, dev, lifts, slope, dir, score, few, marks: marks[m] || 0, status, fresh: (seen[m] || 0) < 4 };
     }).sort((a, b) => (a.dev == null) - (b.dev == null) || (a.dev == null ? b.few - a.few : a.dev - b.dev));
   }
 
@@ -504,7 +515,7 @@
       const ms = p.item.kind === 'muscle' ? p.item.muscles : musclesOf(p.item.name, state.exercises).p;
       return { muscles: ms, name: p.item.kind === 'exercise' ? p.item.name : null, left: p.item.unit === 'days' ? 3 : p.left, frac: p.left / p.due, carry: p.carry, reps: p.item.reps };
     });
-    if (!plan.length) want = [...rep].sort((a, b) => b.score - a.score).filter(r => r.status !== 'strong' && r.sets < r.target).map(r => ({ muscles: [r.muscle], name: null, left: Math.min(4, Math.ceil(r.target - r.sets)), frac: 1 - r.sets / r.target, carry: 0, reps: '' }));
+    if (!plan.length) want = [...rep].sort((a, b) => b.score - a.score).filter(r => r.status !== 'strong' && r.week < r.target).map(r => ({ muscles: [r.muscle], name: null, left: Math.min(4, Math.ceil(r.target - r.week)), frac: 1 - r.week / r.target, carry: 0, reps: '' }));
     for (const w of want) {
       const rs = w.muscles.map(m => by[m]).filter(Boolean); w.need = rs.length ? Math.max(...rs.map(r => r.score)) : 0; w.fresh = rs.every(r => r.fresh);
       w.score = (0.6 * w.frac + 0.4 * w.need + (w.carry ? 0.1 : 0)) * (w.fresh ? 1 : 0.5);
@@ -593,6 +604,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
