@@ -1,0 +1,115 @@
+// Run from the repo root:  node --test _tools/tests/carryover/core.test.js
+const test = require('node:test'), assert = require('node:assert/strict');
+const C = require('../../../play/carryover/js/core.js');
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
+const W = (start, ex) => ({ id: C.uid(), start: start + 'T18:00:00', name: 'W', ex: ex.map(([name, ...sets]) => ({ name, notes: '', sets: sets.map(([w, r, tag]) => ({ w, r, tag })) })) });
+const item = (name, n, o = {}) => ({ id: o.id || C.uid(), name, kind: 'exercise', muscles: [], unit: 'sets', reps: '', targets: [{ from: '2026-11-30', n }], end: null, ...o });
+const st = o => Object.assign(C.blankState(), o);
+const lines = (t, s = C.blankState()) => C.readList(t, s).items.map(i => [i.name, i.kind, i.n, i.unit, i.reps]);
+
+test('Strong: comma layout without units, asks for one', () => {
+  const f = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n' +
+    '2024-01-22 12:28:00,"Push, heavy",1h 9m,Bench Press (Barbell),W,95,10,0,0,,,\n2024-01-22 12:28:00,"Push, heavy",1h 9m,Bench Press (Barbell),1,185,8,0,0,"say ""hi""",felt ok,8.5\n2024-01-22 12:28:00,"Push, heavy",1h 9m,Bench Press (Barbell),Rest Timer,0,0,0,120,,,\n';
+  const r = C.readStrong(f, 'lb'); assert.equal(r.needsUnit, true); assert.equal(r.workouts.length, 1);
+  const w = r.workouts[0]; assert.equal(w.name, 'Push, heavy'); assert.equal(w.min, 69); assert.equal(w.notes, 'felt ok');
+  assert.equal(w.ex[0].sets.length, 2); assert.equal(w.ex[0].sets[0].tag, 'W'); near(w.ex[0].sets[1].w, 185 * C.LB); assert.equal(w.ex[0].notes, 'say "hi"');
+});
+test('Strong: quoted semicolon layout in kg ignores the assumed unit', () => {
+  const f = '\uFEFF"Workout #";"Date";"Workout Name";"Duration (sec)";"Exercise Name";"Set Order";"Weight (kg)";"Reps";"RPE";"Distance (meters)";"Seconds";"Notes";"Workout Notes"\r\n"1";"2026-07-27 06:52:00";"Upper";"3480";"Squat (Barbell)";"1";"100.5";"5";"";"";"";"";""\r\n';
+  const r = C.readStrong(f, 'lb'); assert.equal(r.needsUnit, false); assert.equal(r.workouts[0].min, 58); assert.equal(r.workouts[0].ex[0].sets[0].w, 100.5);
+});
+test('Strong: per-row unit layout', () => {
+  const f = 'Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;RPE;Distance;Distance Unit;Seconds;Notes;Workout Notes;Workout Duration\n2021-01-02 10:00:00;A;Running;1;0;lbs;0;;2;mi;900;;;58m\n2021-01-02 10:00:00;A;Curl;1;50;lbs;10;;;;0;;;58m\n';
+  const w = C.readStrong(f, 'kg').workouts[0]; near(w.ex[0].sets[0].dist, 3218.688); near(w.ex[1].sets[0].w, 50 * C.LB);
+});
+test('Strong: other files are refused', () => assert.throws(() => C.readStrong('a,b\n1,2', 'lb'), /Strong/));
+test('CSV export reads back the same, and importing twice adds nothing', () => {
+  const s = st({ workouts: [W('2026-12-01', [['Bench Press (Barbell)', [185 * C.LB, 8, ''], [45 * C.LB, 10, 'W']]])] }); s.workouts[0].notes = 'a, "b"\nc';
+  const r = C.readStrong(C.writeCSV(s), 'kg'); near(r.workouts[0].ex[0].sets[0].w, 185 * C.LB, 1e-3); assert.equal(r.workouts[0].notes, 'a, "b"\nc');
+  assert.deepEqual([C.mergeWorkouts(s.workouts, r.workouts).added, C.mergeWorkouts(s.workouts, r.workouts).skipped], [0, 1]);
+});
+test('backup round trip, bad files refused, unsafe fields dropped', () => {
+  const s = st({ workouts: [W('2026-12-01', [['Squat (Barbell)', [100, 5, 'D']]])], plan: [item('Squat (Barbell)', 6)] }); s.ticks = [{ item: s.plan[0].id, date: '2026-12-01' }];
+  const back = C.cleanState(JSON.parse(JSON.stringify(s))); assert.deepEqual(back.plan, s.plan); assert.deepEqual(back.ticks, s.ticks); assert.deepEqual(back.workouts[0].ex, s.workouts[0].ex);
+  assert.throws(() => C.cleanState({ hello: 1 }));
+  const evil = C.cleanState({ workouts: [{ id: '"><img>', start: '2026-12-01T10:00:00', ex: [{ name: 'x', sets: [{ w: '<b>', r: 5 }] }] }] }); assert.match(evil.workouts[0].id, /^[\w-]+$/); assert.equal(evil.workouts[0].ex[0].sets[0].w, undefined);
+  const m = C.mergeState(s, back); assert.equal(m.added, 0); assert.equal(m.state.plan.length, 1); assert.equal(m.state.ticks.length, 1);
+});
+test('pasted list: common ways of writing it', () => {
+  assert.deepEqual(lines('Push day:\n- [ ] Bench press 4x8-12\n* OHP - 3 sets of 5\n1. Pull-ups 3 x AMRAP\nCalves: 12 sets\nDeadlifts once a week\nStretching\nMonday\nRDL 3x8 @ 185 lbs\nCable lateral raise 4 sets'), [
+    ['Bench Press (Barbell)', 'exercise', 4, 'sets', '8-12'], ['Overhead Press (Barbell)', 'exercise', 3, 'sets', '5'], ['Pull Up', 'exercise', 3, 'sets', 'AMRAP'],
+    ['Calves', 'muscle', 12, 'sets', ''], ['Deadlift (Barbell)', 'exercise', 1, 'days', ''], ['Stretching', 'tick', 1, 'days', ''], ['Romanian Deadlift (Barbell)', 'exercise', 3, 'sets', '8'], ['Lateral Raise (Cable)', 'exercise', 4, 'sets', '']]);
+});
+test('pasted list: one comma line, spreadsheet cells, repeats added up, names with brackets', () => {
+  assert.deepEqual(lines('Bench Press, 4x8, squat 3x5, abs').map(x => x.slice(0, 3)), [['Bench Press (Barbell)', 'exercise', 4], ['Squat (Barbell)', 'exercise', 3], ['Abs', 'muscle', 10]]);
+  assert.deepEqual(lines('Leg Press\t4\t10'), [['Leg Press', 'exercise', 4, 'sets', '10']]);
+  assert.deepEqual(lines('Bench 3x8\nBench 4x5').map(x => x[2]), [7]);
+  assert.deepEqual(lines('Bench Press (Dumbbell) 3x10').map(x => x[0]), ['Bench Press (Dumbbell)']);
+  assert.deepEqual(lines('Back 3x/week').map(x => x.slice(1, 4)), [['muscle', 3, 'days']]);
+  assert.deepEqual(lines('Zercher thing 3x10').map(x => x.slice(0, 3)), [['Zercher thing', 'exercise', 3]]);
+});
+test('pasted list: copying the plan and pasting it back is lossless', () => {
+  const src = 'Bench Press (Barbell): 4 sets of 8-12\nCalves: 12 sets\nDeadlift (Barbell): once a week\nBack: 3 times a week', p = C.readList(src, C.blankState()).items; assert.equal(C.writeList(p), src);
+});
+test('pasted list prefers the version you already log', () => {
+  const s = st({ workouts: [W('2026-12-01', [['Bench Press (Dumbbell)', [30, 8]]])] }); assert.equal(lines('bench press 3x8', s)[0][0], 'Bench Press (Dumbbell)');
+});
+test('muscle rules', () => {
+  const p = n => C.musclesOf(n, {}).p.join();
+  for (const [n, m] of [['Seated Leg Curl (Machine)', 'hamstrings'], ['Bicep Curl (Cable)', 'biceps'], ['Seated Row (Cable)', 'back'], ['Triceps Extension (Cable)', 'triceps'], ['Leg Extension (Machine)', 'quads'], ['Running', ''], ['Walking Lunge (Dumbbell)', 'quads,glutes'], ['Upright Row (Barbell)', 'shoulders,traps'], ['Calf Press on Leg Press', 'calves'], ['Reverse Fly (Machine)', 'shoulders'], ['Bench Press - Close Grip (Barbell)', 'triceps'], ['Back Extension', 'lower back'], ['Lat Pulldown - Wide Grip (Cable)', 'back'], ['Rowing (Machine)', ''], ["Farmer's Walk (Dumbbell)", 'forearms,traps'], ['Lat Pulldown (Cable)', 'back']]) assert.equal(p(n), m, n);
+  const EX = require('../../../play/carryover/js/exercises.js'); for (const n of EX.NAMES) assert.ok(C.musclesOf(n).p.length || C.musclesOf(n).cardio, n);
+});
+test('Epley', () => { assert.equal(C.epley(100, 1), 100); near(C.epley(90, 10), 120); assert.equal(C.epley(100, 11), null); });
+test('lb and kg convert cleanly', () => { for (const v of [45, 137.5, 185, 226.25]) assert.equal(C.fromKg(C.toKg(v, 'lb'), 'lb'), v); assert.equal(C.fromKg(83.91, 'lb'), 185); });
+
+const B = 'Bench Press (Barbell)', sets = n => Array.from({ length: n }, () => [80, 8]);
+test('carry-over: shortfall rolls on, is capped, and clears when done', () => {
+  const s = st({ plan: [item(B, 10)], workouts: [W('2026-12-01', [[B, ...sets(7)]]), W('2026-12-15', [[B, ...sets(15)]])] });
+  const at = d => { const p = C.planWeek(s, d)[0]; return [p.target, p.carry, p.done]; };
+  assert.deepEqual(at('2026-12-02'), [10, 0, 7]); assert.deepEqual(at('2026-12-07'), [10, 3, 0]); assert.deepEqual(at('2026-12-16'), [10, 5, 15]); assert.deepEqual(at('2026-12-21'), [10, 0, 0]);
+  s.settings.carryCap = 0; assert.deepEqual(at('2026-12-07'), [10, 0, 0]);
+});
+test('carry-over: extra sets are not banked, tick items carry one, warm-ups do not count', () => {
+  const t = item('Stretch', 1, { kind: 'tick', unit: 'days' });
+  const s = st({ plan: [item(B, 4), t], workouts: [W('2026-12-01', [[B, ...sets(9), [40, 10, 'W']]])] });
+  assert.equal(C.planWeek(s, '2026-12-01')[0].done, 9); assert.deepEqual(C.planWeek(s, '2026-12-08').map(p => p.carry), [0, 1]);
+  assert.equal(C.planWeek(s, '2026-12-30')[1].carry, 1); s.ticks.push({ item: t.id, date: '2026-12-02' }); assert.equal(C.planWeek(s, '2026-12-08')[1].carry, 0);
+});
+test('carry-over: a new target leaves earlier weeks alone; ended items disappear', () => {
+  const i = item(B, 10); i.targets.push({ from: '2026-12-07', n: 4 }); const s = st({ plan: [i] });
+  assert.equal(C.planWeek(s, '2026-12-01')[0].target, 10); assert.deepEqual([C.planWeek(s, '2026-12-08')[0].target, C.planWeek(s, '2026-12-08')[0].carry], [4, 5]);
+  i.end = '2026-12-14'; assert.equal(C.planWeek(s, '2026-12-13').length, 1); assert.equal(C.planWeek(s, '2026-12-14').length, 0);
+});
+test('carry-over: an item added on Saturday owes two days, not a week', () => {
+  const i = item(B, 14); i.targets[0].from = '2026-12-05'; const s = st({ plan: [i] });
+  assert.equal(C.planWeek(s, '2026-12-05')[0].target, 14); assert.equal(C.planWeek(s, '2026-12-07')[0].carry, 4); assert.equal(C.planWeek(s, '2026-12-14')[0].carry, 7);
+});
+test('muscle items count half for secondary muscles', () => {
+  const s = st({ plan: [item('Triceps', 10, { kind: 'muscle', muscles: ['triceps'] })], workouts: [W('2026-12-01', [[B, ...sets(4)], ['Triceps Pushdown (Cable)', ...sets(3)]])] }); assert.equal(C.planWeek(s, '2026-12-02')[0].done, 5);
+});
+test('weeks survive daylight saving and either start day', () => {
+  assert.equal(C.weekOf('2026-11-01', 1), '2026-10-26'); assert.equal(C.weekOf('2026-11-01', 0), '2026-11-01'); assert.equal(C.nextWeek('2026-10-26'), '2026-11-02'); assert.equal(C.nextWeek('2026-03-02'), '2026-03-09');
+});
+test('balance: proportional lifter is balanced; one boosted lift stands out', () => {
+  const mk = k => st({ settings: { ...C.blankState().settings, reference: 'men' }, workouts: [W('2026-12-01', [[B, [206 * k, 1]], ['Squat (Barbell)', [251, 1]], ['Deadlift (Barbell)', [301, 1]], ['Overhead Press (Barbell)', [122, 1]], ['Bent Over Row (Barbell)', [184, 1]]])] });
+  for (const l of C.balance(mk(1), '2026-12-02').lifts) near(l.dev, 0); const b = C.balance(mk(1.2), '2026-12-02').lifts[0]; assert.equal(b.id, 'bench'); near(b.dev, 0.2);
+  assert.equal(C.muscleReport(mk(1.2), '2026-12-02').find(m => m.muscle === 'chest').status, 'strong');
+  assert.equal(C.balance(st({}), '2026-12-02').lifts.length, 0);
+});
+test('trend recovers a known slope; noise reads as flat', () => {
+  const pt = (d, e1) => ({ date: C.dayKey(C.addDays(new Date(2026, 9, 1), d)), e1 });
+  const t = C.trendOf([0, 10, 20, 30, 40].map(d => pt(d, 100 + d * 0.1))); near(t.slope, 3000 * 0.1 / 102, 1e-6); assert.equal(t.dir, 'up');
+  assert.equal(C.trendOf([0, 10, 20, 30, 40].map((d, i) => pt(d, 100 + (i % 2 ? 4 : -4)))).dir, 'flat'); assert.equal(C.trendOf([pt(0, 1), pt(1, 2)]), null);
+});
+test('records skip the first session; plateau found', () => {
+  const s = st({ workouts: [W('2026-10-01', [[B, [100, 5]]]), W('2026-10-08', [[B, [105, 5]]]), ...['2026-12-01', '2026-12-05', '2026-12-10', '2026-12-15'].map(d => W(d, [[B, [100, 5]]]))] });
+  assert.equal(C.records(s).length, 1); assert.equal(C.plateaus(s, '2026-12-16')[0].name, B);
+});
+test('next load: add weight at the top of the range, else add a rep', () => {
+  const s = st({ workouts: [W('2026-12-01', [[B, [185 * C.LB, 10], [185 * C.LB, 10]]])] }); near(C.nextLoad(s, B, '6-10').w, 190 * C.LB); near(C.nextLoad(s, B, '8-12').w, 185 * C.LB);
+});
+test('suggestion stays within the session size and leads with unfinished work', () => {
+  const s = st({ plan: [item(B, 12), item('Squat (Barbell)', 4), item('Lat Pulldown (Cable)', 12)], workouts: [W('2026-12-07', [['Squat (Barbell)', ...sets(4)]])] }); s.settings.sessionSets = 6;
+  const g = C.suggest(s, '2026-12-10'); assert.ok(g.reduce((n, x) => n + x.sets, 0) <= 6); assert.ok(!g.some(x => x.name === 'Squat (Barbell)' && !x.carry) || g[0].name !== 'Squat (Barbell)');
+});
+test('pull-ups use bodyweight when known', () => { assert.equal(C.loadOf('Pull Up', { w: 10 }, 80), 90); assert.equal(C.loadOf('Pull Up (Assisted)', { w: 20 }, 80), 60); assert.equal(C.loadOf('Pull Up', {}, null), null); });

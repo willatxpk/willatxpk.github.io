@@ -7,3 +7,8 @@ data/
 __pycache__/
 .claude/
 Thumbs.db
+
+# Workout exports (Strong and Carryover)
+strong*.csv
+carryover-backup-*.json
+carryover-workouts-*.csv

@@ -493,6 +493,26 @@
                       "size":  null,
                       "type":  "game",
                       "image":  "img/art/velvet-rope.jpg"
+                  },
+                  {
+                      "id":  "carryover",
+                      "title":  "Carryover",
+                      "tagline":  "A free workout log where unfinished sets roll into next week.",
+                      "description":  "Log every set with last time's numbers beside it. Paste a list of exercises to make a weekly plan, and whatever you don't finish carries over. Each day it suggests a session from what's furthest behind. Import your Strong history to see estimated 1RMs with trends, records, stalled lifts, weekly sets per muscle, and which lifts are ahead of or behind the rest. Export everything whenever you like. Works offline and saves on your device.",
+                      "tags":  ["App", "Fitness", "Phone"],
+                      "icon":  "🏋️",
+                      "accent":  "#257de0",
+                      "source":  "../carryover",
+                      "play":  true,
+                      "download":  false,
+                      "excludeDirs":  [],
+                      "excludeFiles":  [],
+                      "version":  1,
+                      "updated":  "2026-12-26",
+                      "hash":  null,
+                      "size":  null,
+                      "type":  "app",
+                      "image":  "img/art/carryover.jpg"
                   }
               ]
 }
