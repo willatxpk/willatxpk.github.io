@@ -107,10 +107,11 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
 .home-f{position:absolute;bottom:20%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:6px;filter:drop-shadow(0 3px 3px #0008)}
 .note{color:var(--dim);font-size:12px;padding:0 12px 10px}
 </style>
+<link rel="stylesheet" href="world.css?v=2">
 </head>
 <body>
 <div id="app">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="vsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient><filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter></defs></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="vsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient><filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter><clipPath id="lu0"><rect x="-30" y="96" width="80" height="66"/></clipPath><clipPath id="lu1"><rect x="50" y="96" width="80" height="66"/></clipPath><clipPath id="ll0"><rect x="-30" y="155" width="80" height="70"/></clipPath><clipPath id="ll1"><rect x="50" y="155" width="80" height="70"/></clipPath><clipPath id="au0"><rect x="-30" y="40" width="80" height="46"/></clipPath><clipPath id="au1"><rect x="50" y="40" width="80" height="46"/></clipPath><clipPath id="al0"><rect x="-30" y="82" width="80" height="50"/></clipPath><clipPath id="al1"><rect x="50" y="82" width="80" height="50"/></clipPath><clipPath id="pel"><rect x="0" y="84" width="100" height="25"/></clipPath><clipPath id="dup"><rect x="0" y="40" width="100" height="49"/></clipPath><clipPath id="dlo"><rect x="-20" y="86" width="140" height="130"/></clipPath></defs></svg>
   <div id="hud"></div>
   <button id="banner" hidden data-a="toSes"></button>
   <div id="main"></div>
@@ -119,6 +120,10 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px soli
   <div id="modal" hidden></div>
   <div id="toast" style="opacity:0"></div>
 </div>
+<script src="js/rig.js?v=2"></script>
+<script src="js/scenes.js?v=2"></script>
+<script src="js/talk.js?v=2"></script>
+<script src="js/world.js?v=2"></script>
 <script>
 'use strict';
 /* Velvet Rope: an original fame-climbing sim. All names, places and brands are fictional. */
@@ -219,7 +224,7 @@ let S,g0,r0,ov=null,ovD=null,px=innerWidth/2,py=innerHeight/2,tab='look';
 const T=()=>g0+(Date.now()-r0)*SPEED;
 function fresh(){return{v:1,name:'',made:false,av:{skin:1,hair:'bob',hc:1,eyes:0,mouth:0,top:'t_tee',bottom:'b_jeans',dress:null,shoes:'s_sneak',acc:null},
 own:['t_tee','b_jeans','s_sneak'],furn:[],pets:[],cash:120,gems:5,xp:0,lvl:1,fans:0,en:25,enMax:25,enT:0,comebacks:0,hub:'alder',at:'hub',cd:{},npcs:[],npcT:0,
-contacts:{},partner:null,married:false,baby:false,ses:null,offers:[],calls:[],seq:1,gigsDone:0,fiveStars:0,ach:{},rival:{sloane:0,dax:0},beaten:{},ads:{day:'',n:0},nextPR:0,nextAgent:0,nextVip:0,gt:0,rt:0}}
+contacts:{},partner:null,married:false,baby:false,ses:null,offers:[],calls:[],seq:1,gigsDone:0,fiveStars:0,ach:{},rival:{sloane:0,dax:0},beaten:{},ads:{day:'',n:0},nextPR:0,nextAgent:0,nextVip:0,gt:0,rt:0,feed:[]}}
 function load(){try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'null')||{})}catch(e){S=fresh()}
  r0=Date.now();g0=S.gt?S.gt+(r0-S.rt):r0;if(!S.npcs.length)genNPCs()}
 function save(){S.gt=T();S.rt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -233,99 +238,9 @@ function style(){let h=0,s=0;const a=S.av;(a.dress?[a.dress]:[a.top,a.bottom]).c
  S.furn.forEach(id=>{const f=FURN.find(x=>x.id==id);h+=f.h;s+=f.s});return{h,s}}
 const xpNeed=()=>Math.round(20*Math.pow(S.lvl,1.5));
 
-/* ---------- avatar (layered paper doll) ---------- */
-function avatar(av,w){w=w||90;const sk=SKIN[av.skin],hc=HAIRC[av.hc],M=s=>s+`<g transform="translate(100,0) scale(-1,1)">${s}</g>`,it=id=>id?IT[id]:null,
- P=d=>`<path d="${d}"/>`,G=(c,p)=>`<g fill="${c}">${p}</g><g fill="url(#vsh)">${p}</g>`,L=(d,c,sw)=>`<path d="${d}" fill="none" stroke="${c||'#0003'}" stroke-width="${sw||.7}" stroke-linecap="round"/>`;
- const d=it(av.dress),tp=d?null:it(av.top),bt=d?null:it(av.bottom),sh=it(av.shoes),ac=it(av.acc);
- let o=`<svg class="av" viewBox="0 -4 100 218" width="${w}" height="${Math.round(w*2.18)}" xmlns="http://www.w3.org/2000/svg"><ellipse cx="50" cy="208.5" rx="24" ry="3.6" fill="#000" opacity=".3"/>`;
- const HB={long:P('M37 20Q32 50 35 76Q41 81 44 71L44 40L56 40L56 71Q59 81 65 76Q68 50 63 20Z'),bob:P('M37 20Q34 34 37 42Q42 44.5 44 38L56 38Q58 44.5 63 42Q66 34 63 20Z'),
-  curls:'<circle cx="50" cy="18" r="17.5"/><circle cx="36.5" cy="30" r="8"/><circle cx="63.5" cy="30" r="8"/><circle cx="36" cy="41" r="6"/><circle cx="64" cy="41" r="6"/>',bun:'<circle cx="50" cy="3.2" r="6"/>'};
- if(HB[av.hair])o+=G(hc,HB[av.hair]);
- o+=G(sk,M(P('M34.5 106L50 106L49.5 122Q49 150 47.5 165Q46.5 185 46.5 204L41 204Q39.5 185 38.5 165Q35 135 34.5 106Z')+P('M34 51Q29.5 53 29 62L27.5 84Q27 96 26 108Q25 113 27 116Q29.5 117 30.5 113Q32 100 33 86L36 64Z'))
-  +P('M34 51Q42 47 46 47L54 47Q58 47 66 51Q64 62 61.5 72Q59 82 60 88Q64 98 65.5 108L34.5 108Q36 98 40 88Q41 82 38.5 72Q36 62 34 51Z')+P('M46.5 33L46 48Q50 50.5 54 48L53.5 33Z'));
- o+='<path d="M46.4 37.5Q50 41.5 53.6 37.5L53.7 41Q50 44 46.3 41Z" fill="#000" opacity=".14"/><g fill="#f4eee6"><path d="M39.5 60Q50 57 60.5 60L61.6 70Q50 73 38.4 70Z"/><path d="M36.5 98L63.5 98Q65 103 65.5 108L52 112L50 116L48 112L34.5 108Q35 103 36.5 98Z"/></g>';
- if(sh){const SH={sneak:'M39.4 199h8.2v5q0 5-4 5h-8.8q-1.6-5 4.6-7z',loaf:'M40.2 201h7v4q0 4-3.6 4h-8.2q-1-4 4.8-6z',boot:'M38.7 168h9.6l-.7 34q.4 7-3.5 7h-9.2q-1.4-5 4.3-8z',heel:'M40.6 200h6.4l.9 9h-1.8l-1.6-5q-3 1-5.5 5h-3.4q.6-5 5-9z'};
-  o+=G(sh.color,M(P(SH[sh.shape])));if(sh.shape=='sneak')o+='<g fill="#fff" opacity=".85">'+M('<path d="M34.6 206.4h13v1.6q-.6 1-1.6 1h-10.8q-.6-1-.6-2.6z"/>')+'</g>';if(sh.shape=='boot')o+=M(L('M38.9 172h9.2','#fff4',.8))}
- const BOT={jeans:'M39 86L61 86Q64.5 97 66 108Q65 135 61.8 165Q60.6 185 60.4 201L52.8 201Q52.6 185 51.6 165L50 124L48.4 165Q47.4 185 47.2 201L39.6 201Q39.4 185 38.2 165Q35 135 34 108Q35.5 97 39 86Z',
-  shorts:'M39 86L61 86Q64.5 97 66.3 108L65.6 125L51.5 125L50 118L48.5 125L34.4 125L33.7 108Q35.5 97 39 86Z',skirt:'M39 86L61 86Q66 100 70 138Q50 143 30 138Q34 100 39 86Z',wide:'M39 86L61 86Q65 97 66.5 108L70 201L52.5 201L50 124L47.5 201L30 201L33.5 108Q35 97 39 86Z'};
- const TEE='M33.5 51Q42 46.5 45 47Q50 52 55 47Q58 46.5 66.5 51Q64.5 62 62 72Q60 82 61 90L39 90Q40 82 38 72Q35.5 62 33.5 51Z',SLV=M(P('M34 50.5Q29 52.5 28.6 62L28.2 68.5L35.4 69.5L36.4 62Z')),LSLV=M(P('M34 50.5Q28.5 52.5 28 62L26.6 84Q26 96 25.3 106L31.6 107Q32.6 98 33.6 86L36.6 64Z'));
- const TOP={tee:P(TEE)+SLV,tank:P('M41 48L44.5 47Q50 55 55.5 47L59 48Q60 60 62 72Q60 82 61 90L39 90Q40 82 38 72Q40 60 41 48Z'),crop:P('M33.5 51Q42 46.5 45 47Q50 52 55 47Q58 46.5 66.5 51Q64.5 62 62 72L61.3 77L38.7 77L38 72Q35.5 62 33.5 51Z')+SLV,
-  hood:P('M33 51Q42 46 45 47Q50 53 55 47Q58 46 67 51Q65.5 64 64 76Q63 88 64 97L36 97Q37 88 36 76Q34.5 64 33 51Z')+LSLV,blazer:P('M33 51Q42 46 45.5 47L50 71L54.5 47Q58 46 67 51Q65 64 62.5 76Q62 88 64.5 100L35.5 100Q38 88 37.5 76Q35 64 33 51Z')+LSLV};
- const waist=L('M39.2 87Q50 89 60.8 87','#0004',1);
- if(bt){o+=G(bt.color,P(BOT[bt.shape]));if(bt.shape=='jeans'||bt.shape=='wide')o+=L('M50 90V124')+L('M41 90Q44 95 47.5 93')+L('M59 90Q56 95 52.5 93');if(bt.shape=='skirt')o+=L('M44 92Q42 115 39 139')+L('M56 92Q58 115 61 139')+L('M50 92V141');if(bt.shape=='shorts')o+=L('M50 90V118')}
- if(tp){if(tp.shape=='blazer')o+='<path d="M43.5 48L56.5 48L52.5 73L47.5 73Z" fill="#fbf7f0"/>';o+=G(tp.color,TOP[tp.shape]);
-  if(tp.shape=='blazer')o+=L('M45.5 47L50 71L54.5 47','#0006',1.1)+L('M45.5 47Q41 56 46.5 62L50 71','#0003')+L('M54.5 47Q59 56 53.5 62L50 71','#0003')+'<circle cx="50" cy="78" r="1.1" fill="#0007"/><circle cx="50" cy="86" r="1.1" fill="#0007"/>';
-  else if(tp.shape=='hood')o+=`<path d="M43 47.5Q50 41 57 47.5Q50 53.5 43 47.5Z" fill="${tp.color}"/><path d="M43 47.5Q50 41 57 47.5Q50 53.5 43 47.5Z" fill="#000" opacity=".22"/>`+L('M47.5 52V63','#fff9',.9)+L('M52.5 52V63','#fff9',.9)+L('M42 84h16v9h-16z','#0003')+L('M36.5 93h27','#0003',1.2);
-  else o+=L(tp.shape=='crop'?'M38.9 75.5h22.2':'M39.3 88.5h21.4','#0003')+(tp.shape=='tank'?'':L('M28.6 66.8L35.6 67.8')+L('M71.4 66.8L64.4 67.8'))}
- if(d){const DR={slip:P('M42 47L44 47Q45 56 50 57Q55 56 56 47L58 47Q59.5 60 62 72Q60 82 61 88Q66 100 69 142Q50 147 31 142Q34 100 39 88Q40 82 38 72Q40.5 60 42 47Z'),
-   mini:P('M33.5 51Q42 46.5 45 47Q50 52 55 47Q58 46.5 66.5 51Q64.5 62 62 72Q60 82 61 88Q66 100 68 128Q50 132 32 128Q34 100 39 88Q40 82 38 72Q35.5 62 33.5 51Z')+SLV,
-   gown:P('M39.5 60Q45 56 50 60Q55 56 60.5 60Q61 66 62 72Q60 82 61 88Q66 100 68 130Q72 170 80 206Q50 211 20 206Q28 170 32 130Q34 100 39 88Q40 82 38 72Q39 66 39.5 60Z'),jump:P(TEE)+SLV+P(BOT.wide)};
-  o+=G(d.color,DR[d.shape])+waist;if(d.shape=='gown')o+=L('M44 95Q38 150 30 205','#0002',1)+L('M56 95Q62 150 70 205','#0002',1)+L('M50 95Q51 150 50 208','#fff3',1.2);
-  if(d.shape=='slip'||d.shape=='mini')o+=L('M45 95Q42 120 40 '+(d.shape=='slip'?143:129))+L('M55 95Q58 120 60 '+(d.shape=='slip'?143:129));if(d.shape=='jump')o+=L('M50 90V124')+'<rect x="47.5" y="85" width="5" height="3.4" rx=".8" fill="#f2c14e"/>'}
- else if(bt)o+=waist;
- o+=G(sk,M('<ellipse cx="38.4" cy="25.5" rx="1.8" ry="2.6"/>')+P('M38.5 22Q38.5 8 50 8Q61.5 8 61.5 22Q61.5 32 55.5 37Q50 40.5 44.5 37Q38.5 32 38.5 22Z'));
- o+='<g fill="#ff5d73" opacity=".2">'+M('<ellipse cx="43" cy="29.6" rx="2.8" ry="1.9"/>')+'</g>';
- const eye='<ellipse cx="45.2" cy="24.6" rx="2.5" ry="1.7" fill="#fff"/><circle cx="45.3" cy="24.6" r="1.5" fill="#4a2e1d"/><circle cx="45.3" cy="24.6" r=".7" fill="#120b10"/><circle cx="45.9" cy="24" r=".45" fill="#fff"/>';
- o+=[M(eye+L('M42.6 24.2Q45.2 22.2 47.8 24.2','#1b1420',.9)),
-  M(`<path d="M42.2 24.4Q45.2 20.6 48.2 24.4Z" fill="#7a3b5a" opacity=".45"/>`+eye+L('M42.4 24.3Q45.2 21.9 47.9 24.2','#120b10',1.2)+L('M42.5 24.2L40.9 22.8','#120b10',.9)+L('M43.4 23.3L42.4 21.9','#120b10',.7)),
-  M(eye+`<path d="M42.4 24.8Q45.2 20.8 48 24.8Q45.2 23.6 42.4 24.8Z" fill="${sk}"/>`+L('M42.5 24.7Q45.2 23.3 47.9 24.7','#1b1420',1))][av.eyes];
- o+=M(L('M42.6 21Q45 19.4 47.9 20.5',av.hc==6||av.hc==3?'#8a6a3a':hc,1.1))+L('M49 29.6Q50 30.7 51 29.6','#0004',.7);
- o+=['<path d="M46.6 32.8Q50 34.2 53.4 32.8Q50 36.4 46.6 32.8Z" fill="#c4566a"/>'+L('M46.4 32.7Q50 34.2 53.6 32.7','#7a2337',.6),
-  '<path d="M46.2 32.9Q48.5 31.5 50 32.3Q51.5 31.5 53.8 32.9Q50 37 46.2 32.9Z" fill="#d3243f"/>'+L('M46.4 33Q50 33.9 53.6 33','#7d0f22',.5)+'<ellipse cx="50" cy="34.6" rx="1.4" ry=".5" fill="#fff" opacity=".45"/>',
-  '<path d="M46.8 33.4Q50 34 53.8 32Q51 35.6 46.8 33.4Z" fill="#c4566a"/>'+L('M46.6 33.4Q50 34 54 31.9','#7a2337',.6)][av.mouth];
- if(av.hair=='fade')o+=G(hc,P('M39.2 19Q39.5 7.5 50 7Q60.5 7.5 60.8 19Q57 11.5 50 11.5Q43 11.5 39.2 19Z'));
- else if(av.hair=='curls')o+=G(hc,'<circle cx="42" cy="10.5" r="5.6"/><circle cx="50" cy="7.8" r="6.2"/><circle cx="58" cy="10.5" r="5.6"/>');
- else o+=G(hc,P(av.hair=='long'||av.hair=='bob'?'M38 27Q35.5 6 50 5.5Q64.5 6 62 27Q60.5 15.5 47 13Q41 17 38 27Z':'M38.3 24Q36 6 50 5.5Q64 6 61.7 24Q59.5 14 50 13Q40.5 14 38.3 24Z'));
- o+=L('M42.5 9.6Q50 5.6 57.5 9.6','#fff4',1.3);
- if(ac){const c=ac.color,AC={neck:L('M45.6 45.5Q50 55 54.4 45.5',c,1)+`<circle cx="50" cy="50.6" r="1.5" fill="${c}"/><circle cx="49.6" cy="50.2" r=".5" fill="#fff"/>`,
-  shades:`<g fill="${c}"><rect x="41.2" y="22" width="7.6" height="5.2" rx="2.2"/><rect x="51.2" y="22" width="7.6" height="5.2" rx="2.2"/><rect x="48.4" y="23.2" width="3.2" height="1.1"/></g><path d="M42.4 23.2l3 0l-2.6 3z" fill="#fff" opacity=".3"/><path d="M52.4 23.2l3 0l-2.6 3z" fill="#fff" opacity=".3"/>`,
-  hat:G(c,'<ellipse cx="50" cy="11.5" rx="20" ry="4.2"/>'+P('M40 11.5Q40 -2 50 -2Q60 -2 60 11.5Z'))+'<path d="M40.1 9h19.8v2.6h-19.8z" fill="#0005"/>',
-  bag:L('M22 114Q26 106 30 114',c,1.2)+G(c,'<rect x="19" y="113.5" width="14" height="10" rx="2"/>')+'<rect x="24.6" y="115" width="2.8" height="2.4" rx=".6" fill="#f2c14e"/>',
-  ear:`<g fill="${c}">`+M('<circle cx="38.2" cy="28.6" r=".9"/><path d="M38.2 29.4l1.5 5.6h-3z"/>')+'</g>',
-  tiara:G(c,P('M41 9.5L43.5 3L47 7.5L50 .5L53 7.5L56.5 3L59 9.5Z'))+'<circle cx="50" cy="5.6" r="1.2" fill="#fff"/><circle cx="43.8" cy="6.8" r=".7" fill="#fff"/><circle cx="56.2" cy="6.8" r=".7" fill="#fff"/>'};o+=AC[ac.shape]}
- return o+'</svg>'}
+/* ---------- cast looks (rig in js/rig.js, scenery in js/scenes.js) ---------- */
 function npcAv(seed){const r=mulberry(seed),p=a=>a[Math.floor(r()*a.length)],by=s=>ITEMS.filter(i=>i.slot==s&&i.cur!='x').map(i=>i.id);
  const a={skin:Math.floor(r()*5),hair:p(HAIRS),hc:Math.floor(r()*7),eyes:Math.floor(r()*3),mouth:Math.floor(r()*3),top:p(by('top')),bottom:p(by('bottom')),dress:r()<.3?p(by('dress')):null,shoes:p(by('shoes')),acc:r()<.5?p(by('acc')):null};return a}
-
-/* ---------- scenery ---------- */
-function scene(kind){const r=mulberry({alder:3,tin:11,crest:23,cove:31,home:5,stage:7,date:9}[kind]);
- const P={alder:['#22143f','#ff7d5c','#1c1230','#ffd88a','#3a2358'],tin:['#0a1a2c','#3f8f9a','#0b1520','#9ff0d8','#16324a'],crest:['#32184a','#ff9fb8','#24122f','#ffe2a8','#51305f'],cove:['#123a66','#ffb36b','#0d2438','#fff0c0','#1d4a70'],home:['#3b2553','#553672','#241433','#ffd88a',''],stage:['#12081c','#3a1030','#0a0510','#ffd88a',''],date:['#2a0f2c','#7a2748','#1a0a1c','#ffc9a8','']}[kind];
- let o=`<svg class="bg" viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g${kind}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset="1" stop-color="${P[1]}"/></linearGradient></defs><rect width="400" height="250" fill="url(#g${kind})"/>`;
- const glow=(x,y,rr,c,op)=>`<circle cx="${x}" cy="${y}" r="${rr}" fill="${c}" opacity="${op}" filter="url(#blur)"/>`;
- if(kind=='home'){for(let x=0;x<400;x+=26)o+=`<path d="M${x} 0V150" stroke="#fff" opacity=".04" stroke-width="10"/>`;
-  o+=`<rect y="150" width="400" height="48" fill="#2c1a40"/><path d="M0 150h400" stroke="#fff2" stroke-width="2"/><rect x="246" y="30" width="118" height="100" rx="5" fill="#1c1230"/>${glow(332,60,26,P[3],.5)}<circle cx="332" cy="60" r="12" fill="${P[3]}"/>`;
-  for(let x=252;x<356;x+=15)o+=`<rect x="${x}" y="${88+r()*24}" width="11" height="50" fill="#0d0813"/>`;
-  o+=`<rect x="246" y="30" width="118" height="100" rx="5" fill="none" stroke="#e9d3a0" stroke-width="5"/><path d="M305 30v100M246 80h118" stroke="#e9d3a0" stroke-width="3"/><path d="M236 22h26q4 60-6 116h-20z" fill="#a8324a"/><path d="M374 22h-26q-4 60 6 116h20z" fill="#a8324a"/><rect x="230" y="18" width="150" height="6" rx="3" fill="#e9d3a0"/>
-  <rect x="40" y="48" width="56" height="70" rx="3" fill="#1c1230" stroke="#e9d3a0" stroke-width="3"/><circle cx="68" cy="76" r="14" fill="#ff6b5e"/><path d="M48 110l14-18l10 10l8-6l10 14z" fill="#7fe0c3"/>
-  <rect y="196" width="400" height="54" fill="#6a4630"/>`;for(let x=-20;x<400;x+=44)o+=`<path d="M${x} 196l-14 54" stroke="#0003" stroke-width="2"/>`;
-  o+=`<path d="M0 196h400" stroke="#0007" stroke-width="3"/><ellipse cx="200" cy="232" rx="150" ry="15" fill="#8d2f4a"/><ellipse cx="200" cy="232" rx="132" ry="11" fill="none" stroke="#f2c14e" stroke-width="1.5" opacity=".7"/>`;return o+'</svg>'}
- if(kind=='stage'||kind=='date'){if(kind=='stage'){o+='<g fill="#fff" opacity=".1"><path d="M90 0L30 250h130z"/><path d="M200 0L140 250h130z"/><path d="M310 0L250 250h130z"/></g>';
-   o+='<path d="M0 0h70q-16 110-4 205h-66z" fill="#8f1a2e"/><path d="M400 0h-70q16 110 4 205h66z" fill="#8f1a2e"/><g stroke="#000" opacity=".22" stroke-width="5" fill="none"><path d="M18 0q-6 110 2 205M42 0q-10 110-2 205M382 0q6 110-2 205M358 0q10 110 2 205"/></g><path d="M0 0h400v20q-25 16-50 0q-25 16-50 0q-25 16-50 0q-25 16-50 0q-25 16-50 0q-25 16-50 0q-25 16-50 0q-25 16-50 0z" fill="#b3223a"/><path d="M0 26h400" stroke="#f2c14e" stroke-width="2" opacity=".0"/>';
-   for(let x=25;x<400;x+=50)o+=glow(x,30,7,P[3],.7)+`<circle cx="${x}" cy="30" r="2.6" fill="#fff6d8"/>`;
-   o+=`<rect y="205" width="400" height="45" fill="#2a1420"/><ellipse cx="200" cy="222" rx="120" ry="12" fill="#fff" opacity=".1"/>`}
-  else{for(let i=0;i<22;i++){const x=r()*400,y=r()*120,q=2+r()*4;o+=glow(x,y,q*2,P[3],.35)+`<circle cx="${x}" cy="${y}" r="${q*.6}" fill="${P[3]}" opacity="${.4+r()*.5}"/>`}
-   o+=`<path d="M0 120h400v85h-400z" fill="#000" opacity=".25"/><path d="M0 0h46q-12 100-2 205h-44z" fill="#5a1836"/><path d="M400 0h-46q12 100 2 205h44z" fill="#5a1836"/><rect y="205" width="400" height="45" fill="${P[2]}"/>
-   <ellipse cx="200" cy="203" rx="78" ry="11" fill="#fbf4ea"/><path d="M122 203q4 34 20 40h116q16-6 20-40q-78 14-156 0z" fill="#e6d9c8"/><rect x="197.5" y="178" width="3" height="22" fill="#f6ead8"/>${glow(199,174,10,'#ffb347',.7)}<ellipse cx="199" cy="175" rx="2.4" ry="5" fill="#ffc66b"/><ellipse cx="172" cy="200" rx="9" ry="3" fill="#fff"/><ellipse cx="226" cy="200" rx="9" ry="3" fill="#fff"/><path d="M184 200v-12M214 200v-12" stroke="#fff9" stroke-width="1.2"/><path d="M181 182h6l-1 7h-4zM211 182h6l-1 7h-4z" fill="#ff9fb8" opacity=".8"/>`}
-  o+=`<path d="M0 205h400" stroke="${P[3]}" stroke-width="2" opacity=".5"/>`;return o+'</svg>'}
- for(let i=0;i<40;i++)o+=`<circle cx="${r()*400}" cy="${r()*90}" r="${.4+r()*.9}" fill="#fff" opacity="${.2+r()*.6}"/>`;
- const sx=kind=='tin'?80:310,sy=kind=='cove'?148:66,sr=kind=='cove'?36:22;o+=glow(sx,sy,sr*1.9,P[3],.45)+`<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${P[3]}"/>`;
- for(let i=0;i<3;i++){const x=40+r()*300,y=40+r()*60;o+=`<ellipse cx="${x}" cy="${y}" rx="${30+r()*25}" ry="5" fill="#fff" opacity=".08"/>`}
- if(kind=='cove'){o+=`<path d="M0 150h400v60h-400z" fill="#1d6f96"/><path d="M${sx-30} 150h60l22 58h-104z" fill="${P[3]}" opacity=".22"/><g stroke="#fff" opacity=".4" stroke-width="1.6" stroke-linecap="round">`;for(let i=0;i<16;i++){const x=r()*380,y=156+r()*46;o+=`<path d="M${x} ${y}h${8+r()*22}"/>`}o+='</g>';
-  o+='<path d="M0 150q40-14 70-10q20 2 30 10z" fill="#0d2438" opacity=".8"/><path d="M150 166l10-22l10 22z" fill="#fff" opacity=".9"/><path d="M146 167h28l-4 5h-20z" fill="#0d2438"/>';
-  [44,346].forEach(x=>{o+=`<path d="M${x} 208Q${x+7} 150 ${x-4} 104" stroke="#3a2416" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#1f6b4a">`;[-150,-110,-70,-30,-195,15].forEach(a=>{o+=`<path d="M0 0Q16 -9 34 0Q16 -3 0 0Z" transform="translate(${x-4} 104) rotate(${a}) scale(1.05 2.2)"/>`});o+='</g>'});
-  o+='<rect y="205" width="400" height="45" fill="#e6c98f"/><path d="M0 205q50 6 100 0t100 0t100 0t100 0" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>';for(let i=0;i<30;i++)o+=`<circle cx="${r()*400}" cy="${212+r()*36}" r="1" fill="#0002"/>`}
- else{const hills=kind=='crest';
-  for(let x=-10;x<400;){const w=22+r()*30,h=(hills?50:90)+r()*(hills?50:90);o+=`<rect x="${x}" y="${205-h}" width="${w}" height="${h}" fill="${P[4]}" opacity=".75"/>`;x+=w+2+r()*8}
-  if(hills)o+=`<path d="M0 165Q100 95 200 150T400 122V210H0Z" fill="${P[2]}" opacity=".85"/>`;
-  for(let x=-10;x<400;){const w=34+r()*34,h=hills?38+r()*40:64+r()*100,y=205-h;o+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${P[2]}"/><rect x="${x}" y="${y}" width="3" height="${h}" fill="#fff" opacity=".06"/><rect x="${x-1}" y="${y-3}" width="${w+2}" height="4" fill="${P[2]}"/>`;
-   if(hills&&r()<.6)o+=`<path d="M${x-4} ${y}L${x+w/2} ${y-16}L${x+w+4} ${y}Z" fill="#7a2f3e"/>`;
-   for(let wy=y+9;wy<176;wy+=13)for(let wx=x+6;wx<x+w-8;wx+=11)if(r()<.5)o+=`<rect x="${wx}" y="${wy}" width="5.5" height="7.5" rx=".8" fill="${P[3]}" opacity="${.45+r()*.55}"/>`;
-   if(kind=='tin'&&r()<.45)o+=`<rect x="${x+w/2-4}" y="${y-24}" width="8" height="24" fill="${P[2]}"/><ellipse cx="${x+w/2+3}" cy="${y-32}" rx="9" ry="5" fill="#fff" opacity=".1"/>`;
-   if(h>50){const c=['#ff6b5e','#7fe0c3','#f2c14e','#ff9fb8'][Math.floor(r()*4)];o+=`<rect x="${x+5}" y="186" width="${w-10}" height="19" fill="#0d0813"/><rect x="${x+8}" y="189" width="${w-16}" height="13" fill="${P[3]}" opacity=".55"/><path d="M${x+3} 181h${w-6}l3 7h-${w}z" fill="${c}"/>`}
-   x+=w+(hills?16+r()*22:2)}
-  o+='<rect y="205" width="400" height="10" fill="#3b3144"/><path d="M0 215h400" stroke="#0008" stroke-width="2"/><rect y="215" width="400" height="35" fill="#15101c"/><path d="M0 233h400" stroke="#fff3" stroke-width="2" stroke-dasharray="18 14"/>';
-  [70,330].forEach(x=>{o+=glow(x,150,20,P[3],.5)+`<path d="M${x} 212V152" stroke="#0d0813" stroke-width="3"/><rect x="${x-5}" y="144" width="10" height="9" rx="2" fill="#fff3d0"/><path d="M${x-7} 144h14" stroke="#0d0813" stroke-width="2.5"/>`})}
- return o+'</svg>'}
 
 /* ---------- feedback ---------- */
 function fl(t,col){const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText=`left:${px+rnd(-14,14)}px;top:${py-10}px;color:${col||'#fff'}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
@@ -350,7 +265,7 @@ function mkOffer(force){const hubs=HUBS.filter(h=>h.lvl<=S.lvl),type=pick(Object
 const pay=o=>Math.round((60+25*S.lvl)*DM[o.dur].c*o.pm);
 const CALLS={
 intro:{from:'Odile Brandt, agent',text:()=>"You don't know me. I'm Odile Brandt, I represent people. I watched you fold shirts at Second Chance Thrift for ten minutes and you never once looked bored. That's rarer than talent. I have a small shoot in Alder Row this afternoon and the model has food poisoning. One hour. Interested?",
- ch:[["I'll be there.",d=>{S.offers.push({id:S.seq++,type:'shoot',dur:1,hub:'alder',title:'Catalogue fill-in for Lumen & Rye',pm:1,easy:1});return"Good. It's in your offers. Go to Alder Row, open the booking, and tap the actions until the stars fill. Each one costs energy."}],
+ ch:[["I'll be there.",d=>{S.offers.push({id:S.seq++,type:'shoot',dur:1,hub:'alder',title:'Catalogue fill-in for Lumen & Rye',pm:1,easy:1});return"Good. It's in your offers. Tap the Studio on Alder Row, then tap the actions until the stars fill. Each one costs energy."}],
   ["Is this a scam?",d=>{S.offers.push({id:S.seq++,type:'shoot',dur:1,hub:'alder',title:'Catalogue fill-in for Lumen & Rye',pm:1,easy:1});return"Healthy instinct. Keep it. The booking's in your offers anyway; nobody's asking you for money."}]]},
 agent:{from:'Odile Brandt, agent',text:d=>`I have ${d.o.title} in ${HUB[d.o.hub].name}. ${d.o.dur} hour${d.o.dur>1?'s':''} on the clock, pays about $${pay(d.o)} if you fill all five stars.`,
  ch:[["Take it.",d=>{S.offers.push(d.o);return"Booked. It's waiting for you in "+HUB[d.o.hub].name+"."}],
@@ -387,7 +302,7 @@ function rivalNext(){if(hasCall('rv'))return;const ks=Object.keys(RV).filter(k=>
 
 /* ---------- director: runs every second ---------- */
 function director(){regen();const t=T();
- if(S.ses&&t>=S.ses.end)finish();
+ if(S.ses&&(t>=S.ses.end||S.ses.prog>=S.ses.need&&Date.now()>(S.ses.doneAt||0)))finish();
  for(let i=S.calls.length-1;i>=0;i--){const c=S.calls[i];if(t>c.exp&&!(ov=='call'&&ovD==c.id)){S.calls.splice(i,1);const m=CALLS[c.tpl].miss;m&&m(c.d)}}
  if(!S.made)return;
  if(!S.nextPR){S.nextPR=t+20*MIN;S.nextAgent=t;S.nextVip=t+3*HOUR;pushCall('intro',{},240)}
@@ -407,7 +322,7 @@ function startGig(o,co){const m=DM[o.dur],thr=Math.round(m.thr*(1+tierIdx(S.fans
 function startDate(who){const h=HUB[S.hub],fee=h.club[1]*2+20;if(S.ses)return toast('Finish what you are doing first.');if(!spend(fee,'c'))return;const ok=style().h>=h.club[2];
  S.ses={kind:'date',who,hub:S.hub,start:T(),end:T()+HOUR,need:24,prog:0,ok,bub:fourBub(DATEA)};S.at='session';ov=null;render();
  toast(ok?`${NP[who].name} likes how you look tonight.`:`${h.club[0]} expects ${h.club[2]}♥ romance style. You have ${style().h}♥, so tonight counts for half.`)}
-function finish(){const s=S.ses;S.ses=null;if(S.at=='session')S.at='hub';const st=Math.min(5,Math.floor(s.prog/s.need*5+1e-9));const stars='★'.repeat(st)+'☆'.repeat(5-st);let h;
+function finish(){const s=S.ses;S.ses=null;if(S.at=='session')S.at='hub';const st=Math.min(5,Math.floor(s.prog/s.need*5+1e-9));aftermath(st);const stars='★'.repeat(st)+'☆'.repeat(5-st);let h;
  if(s.kind=='gig'){const m=DM[s.o.dur],o=s.o;S.gigsDone++;if(st==5)S.fiveStars++;let extra='';
   s.co.forEach(id=>{S.contacts[id].pro=Math.min(10,S.contacts[id].pro+1)});
   if(o.rv){if(st>=4){S.beaten[o.rv]=1;S.gems+=3;const p=S.npcs.find(p=>p.rv==o.rv);p.f=Math.round(p.f*.6);extra=`<p>${RV[o.rv].n} left before the decision was announced. The feud is over, and you won it. +3 gems.</p>`}
@@ -419,7 +334,7 @@ function finish(){const s=S.ses;S.ses=null;if(S.at=='session')S.at='hub';const s
  else{const c=S.contacts[s.who],n=NP[s.who],g=Math.round(st*6*(s.ok?1:.5));c.love+=g;c.last=T();addXP(st*2);let extra='';
   if(!S.partner&&c.love>=60){S.partner=s.who;extra=`<p>${n.name} wants to make it official. You're a couple.</p>`}
   h=`<h2>Date with ${n.name}</h2><div class="stars" style="color:var(--rose)">${'♥'.repeat(st)+'♡'.repeat(5-st)}</div><p>${st>=4?'A very good night.':st>=2?'Pleasant enough.':'Mostly silence and bread.'}${s.ok?'':' A diner posted that you looked underdressed.'}</p><p><b style="color:var(--rose)">+${g} ♥</b> (now ${c.love})</p>${extra}`}
- save();render();modal(h+okBtn('Collect'))}
+ closeOv();save();render();modal(h+okBtn('Collect'))}
 
 /* ---------- rendering ---------- */
 function hud(){const t=tierIdx(S.fans),rem=S.en<S.enMax?5*MIN-(T()-S.enT):0;
@@ -427,73 +342,41 @@ function hud(){const t=tierIdx(S.fans),rem=S.en<S.enMax?5*MIN-(T()-S.enT):0;
  <div class="tier"><b>${TIERS[t][0]}-List</b> #${rank()}</div><div class="cur"><span class="c">$${fmt(S.cash)}</span><span class="g">◆${S.gems}</span></div>
  <div class="en">⚡<div class="bar"><i style="width:${Math.min(100,S.en/S.enMax*100)}%"></i></div><b>${S.en}/${S.enMax}</b><span style="color:var(--dim);min-width:52px;text-align:right">${rem?'+1 in '+dur(rem/SPEED):'full'}</span></div><div class="en" style="grid-column:3"><div class="bar mint" style="width:70px"><i style="width:${S.xp/xpNeed()*100}%"></i></div></div>`;
  const b=$('#banner');if(S.ses&&S.at!='session'){b.hidden=false;b.innerHTML=`<span>${S.ses.kind=='gig'?'Booking':'Date'} in progress</span><span>${dur((S.ses.end-T())/SPEED)} left · return ›</span>`}else b.hidden=true;
- const n=S.calls.length;$('#nav').innerHTML=[['city','🏙️','City'],['phone','📱','Phone'],['wardrobe','👗','Wardrobe'],['contacts','💬','Contacts'],['ranks','🏆','Ranks']].map(x=>`<button data-a="open" data-v="${x[0]}" class="${ov==x[0]?'on':''}"><span>${x[1]}</span>${x[2]}${x[0]=='phone'&&n?`<i class="badge">${n}</i>`:''}</button>`).join('')}
-const cdBtn=(key,e,label,x,y,act,v)=>{const left=(S.cd[key]||0)-T();return`<button class="node" style="left:${x}%;bottom:${y}%" data-a="${act}" data-v="${v}" ${left>0?'disabled':''}><span>${e}</span><em ${left>0?`data-until="${S.cd[key]}"`:''}>${left>0?dur(left/SPEED):label}</em></button>`};
-function viewHub(){const h=HUB[S.hub],X=[4,22,60,76,88],Y=[9,20,8,22,10];let o=`<div class="scene">${scene(h.id)}<div class="ttl"><h2><small>${h.sub}</small>${h.name}</h2><button class="pill" data-a="open" data-v="city">Travel</button></div>
- <div style="position:absolute;left:38%;bottom:0">${avatar(S.av,98)}</div>${h.nodes.map((n,i)=>cdBtn(h.id+i,n[0],n[1],X[i],Y[i],'node',i)).join('')}</div><div class="list">`;
- S.offers.filter(x=>x.hub==h.id).forEach(x=>{o+=`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${x.dur} h limit · about $${fmt(pay(x))} · ${DM[x.dur].need} effort</small></span><button class="btn gold" data-a="gig" data-v="${x.id}">Start</button></div>`});
- const el=S.offers.filter(x=>x.hub!=h.id);if(el.length)o+=`<div class="note" style="padding:0 4px">${el.length} booking${el.length>1?'s':''} waiting elsewhere: ${el.map(x=>HUB[x.hub].name).join(', ')}.</div>`;
- if(!S.offers.length)o+=`<div class="note" style="padding:0 4px">No bookings yet. Check your phone: your agent calls with work.</div>`;
- o+=`<button class="card" data-a="open" data-v="club"><span class="ic">🍸</span><span class="tx"><b>${h.club[0]}</b><small>Meet people, go on dates · $${h.club[1]} cover</small></span><span class="btn ghost">Enter</span></button>
- <button class="card" data-a="open" data-v="shop"><span class="ic">🛍️</span><span class="tx"><b>${h.shop}</b><small>Clothes that raise your style</small></span><span class="btn ghost">Browse</span></button>`;
- if(h.id=='alder')o+=`<button class="card" data-a="goHome"><span class="ic">🏠</span><span class="tx"><b>Your flat</b><small>Furniture, pets, family</small></span><span class="btn ghost">Go in</span></button>`;
- return o+'</div>'}
-function viewHome(){let o=`<div class="scene">${scene('home')}<div class="ttl"><h2><small>Alder Row, fourth floor</small>Your flat</h2><button class="pill" data-a="leaveHome">Go out</button></div>
- <div class="home-f" style="bottom:22%">${S.furn.map(id=>FURN.find(f=>f.id==id).e).join('')}</div><div style="position:absolute;left:40%;bottom:0">${avatar(S.av,98)}</div>`;
- const xs=[4,20,62,78,90];let i=0;S.pets.forEach(id=>{const p=PETS.find(p=>p.id==id);o+=cdBtn('pet'+id,p.e,p.name,xs[i%5],8+(i%2)*12,'pet',id);i++});
- if(S.baby)o+=cdBtn('baby','👶','Baby',xs[i%5],12,'pet','baby');
- o+=`</div><div class="sec">Home store</div><div class="list">`;
- FURN.forEach(f=>{const own=S.furn.includes(f.id);o+=`<div class="card"><span class="ic">${f.e}</span><span class="tx"><b>${f.name}</b><small>${f.h?'+'+f.h+'♥ ':''}${f.s?'+'+f.s+'★':''}</small></span>${own?'<span class="note" style="padding:0">Owned</span>':`<button class="btn ${f.cur=='g'?'':'mint'}" data-a="buyF" data-v="${f.id}">${f.cur=='g'?'◆'+f.price:'$'+fmt(f.price)}</button>`}</div>`});
- o+=`</div><div class="sec">Pets</div><div class="note">Pets live here and can be tapped every 20 minutes for energy or cash.</div><div class="list">`;
- PETS.forEach(p=>{const own=S.pets.includes(p.id);o+=`<div class="card"><span class="ic">${p.e}</span><span class="tx"><b>${p.name}</b></span>${own?'<span class="note" style="padding:0">Yours</span>':`<button class="btn" data-a="buyP" data-v="${p.id}">◆${p.price}</button>`}</div>`});
- return o+'</div>'}
+ const n=S.calls.length;$('#nav').innerHTML=[['city','M3 21V9l6-3v15M9 21V3l8 3v15M17 10l4 2v9M2 21h20','City'],['phone','M7 2h10a1 1 0 011 1v18a1 1 0 01-1 1H7a1 1 0 01-1-1V3a1 1 0 011-1zM11 19h2','Phone'],['wardrobe','M12 7V5a2 2 0 10-2-2M12 7L2 16v2h20v-2z','Wardrobe'],['contacts','M3 4h18v12H10l-5 5v-5H3z','Contacts'],['ranks','M7 3h10v6a5 5 0 01-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 21h8','Ranks']].map(x=>`<button data-a="open" data-v="${x[0]}" class="${ov==x[0]?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${x[1]}"/></svg>${x[2]}${x[0]=='phone'&&n?`<i class="badge">${n}</i>`:''}</button>`).join('')}
 function starRow(p,need){let o='';for(let i=0;i<5;i++){const f=Math.max(0,Math.min(1,p/need*5-i));o+=`<span class="star" style="--f:${f*100}%">★</span>`}return o}
-function viewSes(){const s=S.ses,g=s.kind=='gig',n=g?null:NP[s.who];
- let o=`<div class="scene">${scene(g?'stage':'date')}<div class="ttl"><h2><small>${g?GIGS[s.o.type].e+' Booking':'Date at '+HUB[s.hub].club[0]}</small>${g?esc(s.o.title):n.name}</h2><button class="pill" data-a="stepOut">Step out</button></div>
- <div class="sesbar ${g?'':'hearts'}"><div class="stars">${starRow(s.prog,s.need)}</div><div><b data-until="${s.end}" data-k="1">${dur((s.end-T())/SPEED)}</b> left · ${Math.floor(s.prog)}/${s.need}</div></div>
- <div style="position:absolute;left:${g?39:12}%;bottom:0">${avatar(S.av,98)}</div>`;
- if(g)s.co.forEach((id,i)=>{const left=(s.coT[id]||0)-T();o+=`<div class="co" style="left:${i?72:8}%"><button data-a="co" data-v="${id}" ${left>0?'disabled':''}>${avatar(npcAv(NP[id].seed),78)}<small ${left>0?`data-until="${s.coT[id]}"`:''}>${left>0?dur(left/SPEED):'Tap: '+NP[id].name.split(' ')[0]}</small></button></div>`});
- else o+=`<div style="position:absolute;left:66%;bottom:0">${avatar(npcAv(n.seed),98)}</div>`;
- o+=`</div><div class="bubbles">${s.bub.map((b,i)=>`<button class="bub ${g?'':'date'}" data-a="bub" data-v="${i}" ${S.en<b.c?'disabled':''}><span>${b.l}</span><i>⚡${b.c}</i></button>`).join('')}</div>
- <div class="note">${S.en<1?'Out of energy. It comes back at 1 per 5 minutes; city objects sometimes drop some. The clock keeps running while you are away.':g?'Each action costs energy and fills the stars. Five stars before the clock runs out pays in full. Under two stars costs you fans.':'Same idea as a booking, but you earn hearts.'}</div>`;
- return o}
-function render(){hud();const m=$('#main');if(!S.made){m.innerHTML='';return openOv('create')}
- if(S.at=='session'&&!S.ses)S.at='hub';m.innerHTML=S.at=='session'?viewSes():S.at=='home'?viewHome():viewHub();if(ov)drawOv();else $('#ov').hidden=true}
+function render(){hud();if(!S.made)return openOv('create');if(S.at=='session'&&!S.ses)S.at='hub';const k=sceneKey();if(k!=Wd.key||!$('#wl')){Wd.key=k;buildWorld()}else syncWorld();if(ov)drawOv();else $('#ov').hidden=true}
 
 /* ---------- overlays ---------- */
-function openOv(k,d){ov=k;ovD=d;drawOv();hud()}
+function openOv(k,d){if(k=='talk'||k=='call')$('#toast').style.opacity=0;ov=k;ovD=d;drawOv();hud()}
 function closeOv(){ov=null;$('#ov').hidden=true;hud()}
 function head(t,noClose){return`<header><h2>${t}</h2>${noClose?'':'<button class="pill" data-a="close">Close</button>'}</header>`}
-function drawOv(){const e=$('#ov');e.hidden=false;const sc=e.querySelector('.body')?e.querySelector('.body').scrollTop:0;e.innerHTML=OV[ov]();const b=e.querySelector('.body');if(b)b.scrollTop=sc}
+function drawOv(){const e=$('#ov');e.hidden=false;e.classList.toggle('talk',ov=='talk'||ov=='call');const sc=e.querySelector('.body')?e.querySelector('.body').scrollTop:0;e.innerHTML=OV[ov]();const b=e.querySelector('.body');if(b)b.scrollTop=sc}
 function lookUI(){const a=S.av;return`<div class="sec">Skin</div><div class="row">${SKIN.map((c,i)=>`<button class="sw2 ${a.skin==i?'on':''}" style="background:${c}" data-a="look" data-v="skin:${i}"></button>`).join('')}</div>
  <div class="sec">Hair</div><div class="row">${HAIRS.map(h=>`<button class="opt ${a.hair==h?'on':''}" data-a="look" data-v="hair:${h}">${h}</button>`).join('')}</div>
  <div class="row">${HAIRC.map((c,i)=>`<button class="sw2 ${a.hc==i?'on':''}" style="background:${c}" data-a="look" data-v="hc:${i}"></button>`).join('')}</div>
  <div class="sec">Face</div><div class="row">${['Round eyes','Lashes','Sleepy'].map((n,i)=>`<button class="opt ${a.eyes==i?'on':''}" data-a="look" data-v="eyes:${i}">${n}</button>`).join('')}</div>
  <div class="row">${['Smile','Lipstick','Smirk'].map((n,i)=>`<button class="opt ${a.mouth==i?'on':''}" data-a="look" data-v="mouth:${i}">${n}</button>`).join('')}</div>`}
-const dressTop=()=>{const s=style();return`<div class="dress">${avatar(S.av,96)}<div class="sty"><b style="color:var(--gold)">${s.s}★</b> career style<br><b style="color:var(--rose)">${s.h}♥</b> romance style<br><small style="color:var(--dim)">Worn clothes and owned<br>furniture both count.</small></div></div>`};
-const itemCard=(i,mode)=>{const own=S.own.includes(i.id),on=S.av[i.slot]==i.id;return`<button class="it ${on?'on':''}" data-a="${own?'wear':'buy'}" data-v="${i.id}"><div class="sw" style="background:${i.color}"></div>${i.name}<small>${i.h}♥ ${i.s}★</small><div class="p">${own?(on?'Wearing':'Wear'):i.cur=='g'?'◆'+i.price:'$'+fmt(i.price)}</div></button>`};
+const dressTop=()=>{const s=style();return`<div class="dress"><div class="actor" style="position:relative;width:96px;height:210px;transform:none"><div>${avatar(S.av,96)}</div></div><div class="sty"><b style="color:var(--gold)">${s.s}★</b> career style<br><b style="color:var(--rose)">${s.h}♥</b> romance style<br><small style="color:var(--dim)">Worn clothes and owned<br>furniture both count.</small></div></div>`};
+const itemCard=(i,mode)=>{const own=S.own.includes(i.id),on=S.av[i.slot]==i.id;return`<button class="it ${on?'on':''}" data-a="${own?'wear':'buy'}" data-v="${i.id}"><div class="sw" style="background-color:${i.color}"></div>${i.name}<small>${i.h}♥ ${i.s}★</small><div class="p">${own?(on?'Wearing':'Wear'):i.cur=='g'?'◆'+i.price:'$'+fmt(i.price)}</div></button>`};
 const OV={
-create:()=>head('Velvet Rope',1)+`<div class="body"><div class="dress">${avatar(S.av,110)}<div class="sty" style="max-width:190px">You fold shirts at a thrift shop in Alder Row. Nobody knows your name. Start by choosing one.</div></div>
+create:()=>head('Velvet Rope',1)+`<div class="body"><div class="dress"><div class="actor" style="position:relative;width:110px;height:240px"><div>${avatar(S.av,110)}</div></div><div class="sty" style="max-width:190px">You fold shirts at a thrift shop in Alder Row. Nobody knows your name. Start by choosing one.</div></div>
  <div class="row"><input type="text" id="nm" maxlength="18" placeholder="Stage name" value="${esc(S.name)}"></div>${lookUI()}<div class="row"><button class="btn gold" data-a="begin" style="width:100%;padding:12px">Start at the bottom of the E-List</button></div></div>`,
-city:()=>head('Port Solace')+`<div class="body"><div class="list">${HUBS.map(h=>{const open=S.lvl>=h.lvl;return`<button class="card" data-a="travel" data-v="${h.id}" ${open?'':'disabled'}><span class="ic">${h.nodes[0][0]}</span><span class="tx"><b>${h.name}</b><small>${h.sub} · ${open?h.club[0]+', '+h.shop:'opens at level '+h.lvl}</small></span>${S.hub==h.id&&S.at=='hub'?'<span class="note" style="padding:0">Here</span>':open?'<span class="btn ghost">Go</span>':'🔒'}</button>`}).join('')}
+city:()=>head('Port Solace')+`<div class="body"><div class="list">${HUBS.map(h=>{const open=S.lvl>=h.lvl;return`<button class="card" data-a="travel" data-v="${h.id}" ${open?'':'disabled'}><span class="ic">${propSvg(h.nodes[0][1],.45)}</span><span class="tx"><b>${h.name}</b><small>${h.sub} · ${open?h.club[0]+', '+h.shop:'opens at level '+h.lvl}</small></span>${S.hub==h.id&&S.at=='hub'?'<span class="note" style="padding:0">Here</span>':open?'<span class="btn ghost">Go</span>':'🔒'}</button>`}).join('')}
  <button class="card" data-a="goHome"><span class="ic">🏠</span><span class="tx"><b>Your flat</b><small>Furniture, pets, family</small></span><span class="btn ghost">Go</span></button></div></div>`,
 phone:()=>{let o=head('Phone')+'<div class="body"><div class="sec">Calls waiting</div><div class="list">';
  if(!S.calls.length)o+='<div class="note" style="padding:0 4px">Nothing right now. Your agent rings with bookings; your publicist rings when there is a story to manage. Unanswered publicity calls cost fans.</div>';
  S.calls.forEach(c=>{const t=CALLS[c.tpl],f=typeof t.from=='function'?t.from(c.d):t.from;o+=`<button class="card" data-a="call" data-v="${c.id}"><span class="ic">📞</span><span class="tx"><b>${f}</b><small>Expires in <span data-until="${c.exp}">${dur((c.exp-T())/SPEED)}</span></small></span><span class="btn">Answer</span></button>`});
- o+='</div><div class="sec">Accepted bookings</div><div class="list">'+(S.offers.map(x=>`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${HUB[x.hub].name} · ${x.dur} h · $${fmt(pay(x))}</small></span></div>`).join('')||'<div class="note" style="padding:0 4px">None.</div>')+'</div></div>';return o},
+ o+='</div><div class="sec">The feed</div><div class="list">'+(S.feed.slice(0,6).map(p=>`<div class="post"><b>${esc(p.who)}</b> <small>${p.t>T()-MIN?'now':fmt((T()-p.t)/MIN)+' min ago'}</small><br>${esc(p.txt)}</div>`).join('')||'<div class="note" style="padding:0 4px">Nobody is talking about you yet.</div>')+'</div><div class="sec">Accepted bookings</div><div class="list">'+(S.offers.map(x=>`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${HUB[x.hub].name} · ${x.dur} h · $${fmt(pay(x))}</small></span></div>`).join('')||'<div class="note" style="padding:0 4px">None.</div>')+'</div></div>';return o},
 call:()=>{const c=S.calls.find(x=>x.id==ovD);if(!c)return OV.phone();const t=CALLS[c.tpl],f=typeof t.from=='function'?t.from(c.d):t.from,ch=typeof t.ch=='function'?t.ch(c.d):t.ch;
- return head(f)+`<div class="body" style="padding:12px"><div class="msg">${t.text(c.d)}</div><div class="choices">${ch.map((x,i)=>`<button data-a="answer" data-v="${i}">${x[0]}</button>`).join('')}</div></div>`},
+ return stage(STAFF[f]||npcAv(NP[c.d.who].seed),f,t.text(c.d),ch.map(x=>[x[0]]),{a:'answer'})},
+talk:()=>TK?stage(TK.av,TK.name,TK.text,TK.ch,{pose:TK.pose}):'',
+studio:()=>head('Studio, '+HUB[S.hub].name)+`<div class="body"><div class="list">${S.offers.filter(x=>x.hub==S.hub).map(x=>`<div class="card"><span class="ic">${GIGS[x.type].e}</span><span class="tx"><b>${esc(x.title)}</b><small>${x.dur} h limit · about $${fmt(pay(x))} · ${x.easy?18:DM[x.dur].need} effort</small></span><button class="btn gold" data-a="gig" data-v="${x.id}">Start</button></div>`).join('')||'<div class="note" style="padding:0 4px">Nothing booked here. Your agent calls with work, so check your phone.</div>'}</div>${S.offers.some(x=>x.hub!=S.hub)?`<div class="note">Booked elsewhere: ${S.offers.filter(x=>x.hub!=S.hub).map(x=>HUB[x.hub].name).join(', ')}.</div>`:''}</div>`,
+homeshop:()=>head('Furnish the flat')+`<div class="body"><div class="list">${FURN.map(f=>`<div class="card"><span class="ic">${propSvg(f.id,.5)}</span><span class="tx"><b>${f.name}</b><small>${f.h?'+'+f.h+'♥ ':''}${f.s?'+'+f.s+'★':''}</small></span>${S.furn.includes(f.id)?'<span class="note" style="padding:0">Owned</span>':`<button class="btn ${f.cur=='g'?'':'mint'}" data-a="buyF" data-v="${f.id}">${f.cur=='g'?'◆'+f.price:'$'+fmt(f.price)}</button>`}</div>`).join('')}</div><div class="sec">Pets</div><div class="note">Pets live at the flat. Tap one every 20 minutes for energy or cash.</div><div class="list">${PETS.map(p=>`<div class="card"><span class="ic">${propSvg(p.id,.5)}</span><span class="tx"><b>${p.name}</b></span>${S.pets.includes(p.id)?'<span class="note" style="padding:0">Yours</span>':`<button class="btn" data-a="buyP" data-v="${p.id}">◆${p.price}</button>`}</div>`).join('')}</div></div>`,
 wardrobe:()=>{const tabs=[['look','Look'],['top','Tops'],['bottom','Bottoms'],['dress','Dresses & suits'],['shoes','Shoes'],['acc','Extras']];
  let o=head('Wardrobe')+dressTop()+`<div class="tabs">${tabs.map(t=>`<button class="${tab==t[0]?'on':''}" data-a="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div><div class="body">`;
  if(tab=='look')return o+lookUI()+'</div>';const its=ITEMS.filter(i=>i.slot==tab&&S.own.includes(i.id));
  o+=`<div class="grid">${its.map(i=>itemCard(i)).join('')}${tab=='dress'||tab=='acc'?`<button class="it" data-a="unwear" data-v="${tab}"><div class="sw">✕</div>None<small>&nbsp;</small><div class="p">Take off</div></button>`:''}</div><div class="note">Boutiques in each district sell more. A dress or suit replaces top and bottom.</div></div>`;return o},
 shop:()=>{const h=HUB[S.hub];return head(h.shop)+dressTop()+`<div class="body"><div class="grid">${ITEMS.filter(i=>i.hub==h.id).map(i=>itemCard(i)).join('')}</div><div class="note">◆ pieces cost gems. Tap an owned piece to wear it.</div></div>`},
-club:()=>{const h=HUB[S.hub],paid=S.cd['club'+h.id]>T();let o=head(h.club[0])+'<div class="body">';
- if(!paid)return o+`<div class="list"><div class="card"><span class="ic">🚪</span><span class="tx"><b>$${h.club[1]} cover</b><small>Good for one hour inside.</small></span><button class="btn mint" data-a="cover">Pay</button></div></div></div>`;
- o+='<div class="sec">In the room tonight</div><div class="list">';NPCS.filter(n=>n.hub==h.id).forEach(n=>{const c=S.contacts[n.id],fee=h.club[1]*3+20;
-  o+=`<div class="card"><span class="cav">${avatar(npcAv(n.seed),100)}</span><span class="tx"><b>${n.name}</b><small>${n.job}${c?' · in your contacts':''}</small></span>${c?(c.rom?`<button class="btn" data-a="date" data-v="${n.id}">Date · $${h.club[1]*2+20}</button>`:'<span class="note" style="padding:0">Say hi ✓</span>'):`<button class="btn mint" data-a="network" data-v="${n.id}">Network · $${fee}</button>`}</div>`});
- const far=Object.keys(S.contacts).filter(id=>S.contacts[id].rom&&NP[id].hub!=h.id);if(far.length){o+='</div><div class="sec">Invite someone here</div><div class="list">'+far.map(id=>`<div class="card"><span class="cav">${avatar(npcAv(NP[id].seed),100)}</span><span class="tx"><b>${NP[id].name}</b><small>${S.contacts[id].love}♥</small></span><button class="btn" data-a="date" data-v="${id}">Date · $${h.club[1]*2+20}</button></div>`).join('')}
- return o+`</div><div class="note">Dates here expect ${h.club[2]}♥ romance style; below that the evening only counts for half.</div></div>`},
 contacts:()=>{let o=head('Contacts')+'<div class="body"><div class="list">';const ids=Object.keys(S.contacts);
  if(!ids.length)o+='<div class="note" style="padding:0 4px">Nobody yet. Pay the cover at a club and network. Contacts can co-star in bookings, and you can flirt with them.</div>';
  ids.forEach(id=>{const n=NP[id],c=S.contacts[id],isP=S.partner==id;let act='';
@@ -521,35 +404,48 @@ profile:()=>{const s=style(),today=new Date().toDateString(),ads=S.ads.day==toda
 
 /* ---------- actions ---------- */
 const A={
-open(v){if(v=='shop'||v=='club'){if(S.at!='hub')return}openOv(v)},close(){closeOv()},closeModal(){closeModal()},
+open(v){openOv(v)},openAt(v){const p=Wd.props.find(p=>p.v==v);doAt(p?p.x:Wd.me.x,()=>openOv(v))},
+pan(v){const vis=Wd.vw/Wd.k;Wd.pan=Wd.cam+v*vis*.7},
+door(k){const d=DOORS[S.hub].find(d=>d[0]==k);doAt(d[1],()=>{if(k=='home')return A.goHome();if(k=='club')return A.enterClub();openOv(k)})},
+enterClub(){const h=HUB[S.hub];if((S.cd['club'+h.id]||0)>T()){S.at='club';return render()}modal(`<h2>${h.club[0]}</h2><p>The cover is $${h.club[1]} and lasts an hour.</p><div class="choices"><button data-a="cover" style="text-align:center;background:var(--coral);font-weight:700">Pay $${h.club[1]} and go in</button><button data-a="closeModal" style="text-align:center">Not tonight</button></div>`)},
+leaveClub(){S.at='hub';render()},
+club1(v){doAt(v=='bar'?150:520,()=>{if(v=='dance'){busy(1500);act(Wd.me,'dance',2600);Wd.actors.forEach(a=>a!=Wd.me&&Math.abs(a.x-520)<200&&act(a,'dance',2400));return}const c=(S.cd.bar||0)>T();act(Wd.me,'toast',1500);busy(900);if(c)return say(Wd.me,'Just the one.');const f=HUB[S.hub].club[1]+5;if(!spend(f,'c'))return;S.cd.bar=T()+10*MIN;addXP(2);burst(Wd.me.x,360,[['x','+2 XP']]);hud()})},
+chat(id){const a=Wd.actors.find(a=>a.o.v==id&&a.o.tap=='chat');doAt(a.x+(Wd.me.x<a.x?-62:62),()=>{face(Wd.me,a.x);face(a,Wd.me.x);npcTalk(id)})},
+rival(k){const a=Wd.actors.find(a=>a.o.v==k);doAt(a.x+(Wd.me.x<a.x?-66:66),()=>{face(Wd.me,a.x);rivalTalk(k)})},
+tk(i){const r=TK.ch[i][1]();if(r==null){if(ov=='talk')closeOv();render();save()}else reply(r)},
+ped(v){const a=Wd.actors.find(a=>a.ped==v);if(!a)return;a.hold=1;a.tx=a.x;a.cb=null;a.rest='';setPose(a,'');doAt(a.x+(Wd.me.x<a.x?-60:60),()=>{face(Wd.me,a.x);face(a,Wd.me.x);busy(1200);const k='fan'+S.hub+v%3,ok=a.fan&&S.gigsDone>0&&(S.cd[k]||0)<T();
+  if(ok){S.cd[k]=T()+25*MIN;a.fan=false;say(a,pick(FANL));act(a,'wave',1300);setTimeout(()=>{if(!Wd.actors.includes(a))return;act(Wd.me,'pose2',1100);act(a,'pose',1100);flash();const f=Math.round(4+S.fans*.002);S.fans+=f;addXP(1);burst(a.x,340,[['f','+'+fmt(f)+' fans'],['x','+1 XP']]);hud()},900)}
+  else{act(Wd.me,'wave',900);act(a,'talk',1500);say(a,pick(STREET))}
+  setTimeout(()=>{a.hold=0;if(Wd.actors.includes(a))roam(a)},2800)})},close(){closeOv()},closeModal(){closeModal()},
 tab(v){tab=v;drawOv()},
 look(v){const[k,x]=v.split(':');S.av[k]=k=='hair'?x:+x;const n=$('#nm');if(n)S.name=n.value;drawOv();hud()},
-begin(){const n=$('#nm').value.trim();if(!n)return toast('Pick a stage name first.');S.name=n;S.made=true;S.enT=T();closeOv();director();render();save();toast('Your phone is ringing.')},
+begin(){const n=$('#nm').value.trim();if(!n)return toast('Pick a stage name first.');S.name=n;S.made=true;S.enT=T();closeOv();director();render();save();toast('Your phone is ringing. Tap Phone below.')},
 travel(v){if(S.lvl<HUB[v].lvl)return;S.hub=v;S.at='hub';closeOv();render()},
 goHome(){S.at='home';closeOv();render()},leaveHome(){S.at='hub';render()},
 toSes(){if(S.ses){S.at='session';closeOv();render()}},stepOut(){S.at='hub';render()},
-node(i){const h=HUB[S.hub],k=h.id+i;if((S.cd[k]||0)>T())return;S.cd[k]=T()+h.nodes[i][2]*MIN;drop();render()},
-pet(id){const k=id=='baby'?'baby':'pet'+id;if((S.cd[k]||0)>T())return;S.cd[k]=T()+(id=='baby'?30:20)*MIN;if(Math.random()<.5){const n=id=='baby'?2:1;S.en+=n;fl('+'+n+' ⚡','#f2c14e')}else{const c=rnd(10,25);S.cash+=c;fl('+$'+c,'#7fe0c3')}render()},
+node(i){const h=HUB[S.hub],k=h.id+i,p=Wd.props.find(p=>p.cd==k);if((S.cd[k]||0)>T())return toast('Give it '+dur((S.cd[k]-T())/SPEED)+'.');doAt(p.x+(Wd.me.x<p.x?-46:46),()=>{if((S.cd[k]||0)>T())return;face(Wd.me,p.x);act(Wd.me,'reach',650);busy(550);S.cd[k]=T()+h.nodes[i][2]*MIN;const f=p.n=='Pigeon'||p.n=='Gull';p.e.classList.add(f?'fly':'shake');setTimeout(()=>p.e.classList.remove('shake'),500);burst(p.x,p.y-60,[drop()]);syncWorld();hud()})},
+pet(id){const k=id=='baby'?'baby':'pet'+id,p=Wd.props.find(p=>p.cd==k);doAt(p.x+(Wd.me.x<p.x?-50:50),()=>{face(Wd.me,p.x);act(Wd.me,'reach',800);busy(600);p.e.classList.add('shake');setTimeout(()=>p.e.classList.remove('shake'),500);if((S.cd[k]||0)>T())return say(Wd.me,id=='baby'?'Who is a small person?':'Good creature.');S.cd[k]=T()+(id=='baby'?30:20)*MIN;let d;if(Math.random()<.5){const n=id=='baby'?2:1;S.en+=n;d=['e','+'+n+' ⚡']}else{const c=rnd(10,25);S.cash+=c;d=['c','+$'+c]}burst(p.x,p.y-50,[d]);syncWorld();hud()})},
 gig(v){if(S.ses)return toast('You are already committed elsewhere. Finish that first.');const o=S.offers.find(x=>x.id==v);if(!o)return;if(Object.keys(S.contacts).length)openOv('pickco',{id:o.id,co:[]});else startGig(o,[])},
 pickco(id){const c=ovD.co,i=c.indexOf(id);if(i>=0)c.splice(i,1);else if(c.length<2)c.push(id);else return toast('Two at most.');drawOv()},
 gigGo(){const o=S.offers.find(x=>x.id==ovD.id);if(o)startGig(o,ovD.co)},
-bub(i){const s=S.ses;if(!s)return;const b=s.bub[i];if(S.en<b.c)return toast('Not enough energy.');S.en-=b.c;if(S.en<S.enMax&&S.en+b.c>=S.enMax)S.enT=T();
- const crit=Math.random()<.12,g=b.c+(crit?1:0);s.prog+=g;fl((crit?'Great! ':'')+'+'+g+(s.kind=='gig'?' ★':' ♥'),s.kind=='gig'?'#f2c14e':'#ff9fb8');
- if(Math.random()<.35){if(s.kind=='gig'&&Math.random()<.5){const c=rnd(2,6)*b.c;S.cash+=c;setTimeout(()=>fl('+$'+c,'#7fe0c3'),150)}else addXP(1)}
- s.bub[i]=newBub(s.kind=='gig'?GIGS[s.o.type].a:DATEA,s.bub);if(s.prog>=s.need)finish();else render()},
-co(id){const s=S.ses;if(!s||(s.coT[id]||0)>T())return;const c=S.contacts[id],g=3+Math.min(5,c.pro);s.prog+=g;s.coT[id]=T()+8*MIN;fl(`${NP[id].name.split(' ')[0]}: +${g} ★`,'#f2c14e');if(s.prog>=s.need)finish();else render()},
+bub(i){const s=S.ses;if(!s||s.prog>=s.need)return;const ty=s.kind=='gig'?s.o.type:'date',list=s.kind=='gig'?GIGS[ty].a:DATEA,b=s.bub[i],k=list.findIndex(a=>a[0]==b.l),sp=SPOTS[ty];if(S.en<b.c)return toast('Not enough energy.');
+ const x=sp.x[k];if(ty=='date'){const d=Wd.ex[0],tx=x+(x>820?-62:62);if(Wd.busy<Date.now())walk(d,tx,()=>face(d,x))}
+ doAt(x,()=>{if(S.ses!=s||s.bub[i]!=b||S.en<b.c||s.prog>=s.need)return;if(S.en>=S.enMax)S.enT=T();S.en-=b.c;const crit=Math.random()<.12,g=b.c+(crit?1:0);s.prog+=g;s.doneAt=Date.now()+1700;busy(1050);
+  const other=ty=='date'?Wd.ex[0]:sp.who[k]!=null?Wd.ex[sp.who[k]]:null;if(ty=='date'&&other.tx!=other.x){other.x=other.tx;setPose(other,'');place(other)}
+  act(Wd.me,sp.p[k],1250);if(other){face(Wd.me,other.x);face(other,Wd.me.x);act(other,(ty=='date'?sp.np[k]:sp.np[k])||'talk',1500);say(other,sp.say[k])}if(ty=='shoot'&&k!=3||ty=='party'&&k==3)setTimeout(()=>$('#scn')&&flash(),350);
+  const dr=[[s.kind=='gig'?'s':'h',(crit?'Great! ':'')+'+'+g+(s.kind=='gig'?' ★':' ♥')]];if(Math.random()<.45){if(s.kind=='gig'&&Math.random()<.55){const c=rnd(2,6)*b.c;S.cash+=c;dr.push(['c','+$'+c])}else{addXP(1);dr.push(['x','+1 XP'])}}
+  burst(x,330,dr);s.bub[i]=newBub(list,s.bub);syncWorld();hud()})},
+co(id){const s=S.ses;if(!s||(s.coT[id]||0)>T())return;const c=S.contacts[id],g=3+Math.min(5,c.pro);if(s.prog>=s.need)return;s.prog+=g;s.coT[id]=T()+8*MIN;s.doneAt=Date.now()+1500;const a=Wd.actors.find(a=>a.co==id);act(a,pick(['wave','pose2','dance']),1400);say(a,pick(['Watch this.','With me!','We rehearsed this.']));burst(a.x,330,[['s',`+${g} ★`]]);syncWorld();hud()},
 call(v){openOv('call',+v)},
 answer(i){const c=S.calls.find(x=>x.id==ovD);if(!c)return;const t=CALLS[c.tpl],ch=typeof t.ch=='function'?t.ch(c.d):t.ch,reply=ch[i][1](c.d);S.calls=S.calls.filter(x=>x.id!=c.id);
- const f=typeof t.from=='function'?t.from(c.d):t.from;save();render();openOv('phone');modal(`<h3>${f}</h3><div class="msg">${reply}</div>`+okBtn('Hang up'))},
+ const f=typeof t.from=='function'?t.from(c.d):t.from;talk({av:STAFF[f]||npcAv(NP[c.d.who].seed),name:f,text:reply,ch:[['Hang up',()=>{openOv('phone');return null}]]});render();save()},
 buy(v){const i=IT[v];if(!spend(i.price,i.cur))return;S.own.push(v);fl('Bought','#7fe0c3');A.wear(v)},
 wear(v){const i=IT[v];if(i.slot=='dress'){S.av.dress=v}else if(i.slot=='top'||i.slot=='bottom'){S.av.dress=null;S.av[i.slot]=v}else S.av[i.slot]=v;render()},
 unwear(v){S.av[v]=null;render()},
 buyF(v){const f=FURN.find(x=>x.id==v);if(!spend(f.price,f.cur))return;S.furn.push(v);render()},
 buyP(v){const p=PETS.find(x=>x.id==v);if(!spend(p.price,'g'))return;S.pets.push(v);render()},
-cover(){const h=HUB[S.hub];if(!spend(h.club[1],'c'))return;S.cd['club'+h.id]=T()+HOUR;drawOv();hud()},
-network(v){const h=HUB[S.hub];if(!spend(h.club[1]*3+20,'c'))return;S.contacts[v]={pro:1,love:0,rom:false,last:0};addXP(3);toast(NP[v].name+' saved your number.');render()},
-flirt(v){if(!spend(40,'c'))return;const c=S.contacts[v];c.rom=true;c.love+=5;toast(NP[v].name+' is interested. Take them on a date at a club.');render()},
-date(v){startDate(v)},
+cover(){const h=HUB[S.hub];if(!spend(h.club[1],'c'))return;closeModal();S.cd['club'+h.id]=T()+HOUR;S.at='club';render()},
+flirt(v){if(!spend(40,'c'))return;const c=S.contacts[v];c.rom=true;c.love+=5;toast(NP[v].name+' is interested. Find them at '+HUB[NP[v].hub].club[0]+' and ask them out.');render()},
 propose(){if(!spend(2000,'c'))return;S.married=true;const f=fansPct(.08);render();modal(`<h2>Married</h2><p>${NP[S.partner].name} said yes before you finished the sentence. The photos sold for more than the ring. ${sgn(f)} fans.</p>`+okBtn())},
 family(){if(!spend(5000,'c'))return;S.baby=true;const f=fansPct(.1);render();modal(`<h2>A new arrival</h2><p>Your family has grown by one. They live at the flat and can be tapped for energy every 30 minutes, which is not how babies work, but here we are. ${sgn(f)} fans.</p>`+okBtn())},
 refill(){if(S.en>=S.enMax)return toast('Already full.');if(!spend(5,'g'))return;S.en=S.enMax;render()},
@@ -560,13 +456,13 @@ comebackGo(){const piece=ENCORE[S.comebacks%ENCORE.length];S.comebacks++;S.enMax
  modal(`<h2>Second act</h2><p>You vanished for a season and came back unrecognisable. Energy cap is now ${S.enMax}. "${IT[piece].name}" is in your wardrobe.</p>`+okBtn())},
 wipe(){modal(`<h2>Erase everything?</h2><p>This deletes your save on this device.</p><div class="choices"><button data-a="wipeGo" style="text-align:center;background:var(--coral);font-weight:700">Erase</button><button data-a="closeModal" style="text-align:center">Cancel</button></div>`)},
 wipeGo(){localStorage.removeItem(KEY);location.reload()}};
-function drop(){const r=Math.random();if(r<.3){S.en++;fl('+1 ⚡','#f2c14e')}else if(r<.75){const c=rnd(5,15);S.cash+=c;fl('+$'+c,'#7fe0c3')}else{addXP(1);fl('+1 XP','#fff')}}
+function drop(){const r=Math.random();if(r<.3){S.en++;return['e','+1 ⚡']}if(r<.75){const c=rnd(5,15);S.cash+=c;return['c','+$'+c]}addXP(1);return['x','+1 XP']}
 
 /* ---------- boot ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;px=e.clientX||px;py=e.clientY||py;const f=A[b.dataset.a];if(f)f(b.dataset.v,b)});
 let saveN=0;
 function tick(){director();hud();let need=false;document.querySelectorAll('[data-until]').forEach(el=>{const left=(+el.dataset.until-T())/SPEED;el.textContent=dur(left);if(left<=0&&!el.dataset.k)need=true});
- if(S.at=='session'&&S.ses){const en=S.en;document.querySelectorAll('.bub').forEach((b,i)=>{b.disabled=en<S.ses.bub[i].c})}
+ if(S.made)syncWorld();
  if(need){if(ov=='create')return;render()}if(++saveN%10==0)save()}
 load();director();render();setInterval(tick,1000);
 addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);

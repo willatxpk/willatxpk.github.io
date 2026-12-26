@@ -470,7 +470,7 @@
                       "id":  "velvet-rope",
                       "title":  "Velvet Rope",
                       "tagline":  "Start at the bottom of the E-List and work your way to number one.",
-                      "description":  "A fame-climbing sim set in the fictional city of Port Solace. Your agent rings with bookings that run one, three or eight real hours; spend energy on actions to fill five stars before the clock runs out. Dress a layered paper-doll avatar, buy clothes and furniture for career and romance style, network in clubs, bring co-stars, date, marry, keep pets, manage publicity calls and see off two rivals on a moving leaderboard of 300 other names. Reach number one and stage a comeback for a permanent energy bonus. Saves on your device. Plays on a phone.",
+                      "description":  "A fame-climbing sim set in the fictional city of Port Solace. Walk scrolling streets, tap things and people, and step into studios and clubs. Your agent rings with bookings that run one, three or eight real hours; spend energy on actions to fill five stars before the clock runs out. Dress a layered paper-doll avatar, buy clothes and furniture for career and romance style, network in clubs, bring co-stars, date, marry, keep pets, manage publicity calls and see off two rivals on a moving leaderboard of 300 other names. Reach number one and stage a comeback for a permanent energy bonus. Saves on your device. Plays on a phone.",
                       "tags":  [
                                    "Sim",
                                    "Idle",
@@ -487,8 +487,8 @@
                       "excludeFiles":  [
 
                                        ],
-                      "version":  1,
-                      "updated":  "2026-12-25",
+                      "version":  2,
+                      "updated":  "2026-12-26",
                       "hash":  null,
                       "size":  null,
                       "type":  "game",
