@@ -49,7 +49,7 @@
       id: id(w.id), start: (w.start + 'T12:00:00').slice(0, 19), name: str(w.name) || 'Workout', min: pos(w.min), notes: str(w.notes, 5000),
       ex: list(w.ex).filter(e => str(e.name).trim()).map(e => ({
         name: str(e.name).trim(), notes: str(e.notes, 5000),
-        sets: list(e.sets).map(x => cleanSet({ w: pos(x.w), r: pos(x.r), rpe: pos(x.rpe), tag: 'WDF'.includes(x.tag || '-') ? x.tag : '', sec: pos(x.sec), dist: pos(x.dist) })),
+        sets: list(e.sets).map(x => cleanSet({ w: pos(x.w), r: pos(x.r), rpe: pos(x.rpe), tag: 'WDF'.includes(x.tag || '-') ? x.tag : '', sec: pos(x.sec), dist: pos(x.dist), ok: x.ok === true ? true : null })),
       })),
     }));
     s.plan = list(raw.plan).filter(p => str(p.name).trim()).map(p => {
@@ -163,7 +163,8 @@
       const weight = num(g(c.weight)), dist = num(g(c.dist));
       const distUnit = c.du >= 0 ? g(c.du).toLowerCase() : dh.includes('km') ? 'km' : dh.includes('miles') ? 'mi' : dh.includes('meters') ? 'm' : assumeUnit === 'lb' ? 'mi' : 'km';
       const s = cleanSet({ w: weight ? toKg(weight, u) : null, r: num(g(c.reps)) || null, rpe: num(g(c.rpe)) || null, sec: num(g(c.sec)) || null, dist: dist ? dist * (metres[distUnit] || 1) : null, tag: /^[WDF]$/i.test(order) ? order.toUpperCase() : '' });
-      if (!s.r && !s.sec && !s.dist) continue;
+      if (/^C$/i.test(order) && !s.r && !s.sec && !s.dist) s.ok = true;
+      if (!s.r && !s.sec && !s.dist && !s.ok) continue;
       e.sets.push(s); sets++;
     }
     const workouts = [...map.values()].map(w => ({ ...w, ex: w.ex.filter(e => e.sets.length) })).filter(w => w.ex.length);
@@ -175,7 +176,7 @@
     const rows = [['Date', 'Workout Name', 'Duration', 'Exercise Name', 'Set Order', 'Weight', 'Weight Unit', 'Reps', 'RPE', 'Distance', 'Distance Unit', 'Seconds', 'Notes', 'Workout Notes']];
     for (const w of state.workouts) for (const e of w.ex) {
       let n = 0;
-      e.sets.forEach((s, i) => rows.push([w.start.replace('T', ' '), w.name, w.min ? w.min + 'm' : '', e.name, s.tag || ++n, s.w ? +(+fromKg(s.w, u)).toFixed(2) : 0, u === 'lb' ? 'lbs' : 'kg', s.r || 0, s.rpe || '', s.dist ? +s.dist.toFixed(1) : 0, 'm', s.sec || 0, i ? '' : e.notes, w.notes]));
+      e.sets.forEach((s, i) => rows.push([w.start.replace('T', ' '), w.name, w.min ? w.min + 'm' : '', e.name, s.ok ? 'C' : s.tag || ++n, s.w ? +(+fromKg(s.w, u)).toFixed(2) : 0, u === 'lb' ? 'lbs' : 'kg', s.r || 0, s.rpe || '', s.dist ? +s.dist.toFixed(1) : 0, 'm', s.sec || 0, i ? '' : e.notes, w.notes]));
     }
     return rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
   }
@@ -270,8 +271,8 @@
   // ---------- sets and strength
   const isWork = s => s.tag !== 'W' && s.r > 0;
   const isTimed = name => EX.TIMED.test(name);
-  // Sets that count towards volume: reps, or time held for planks and carries.
-  const hardSets = (name, sets, custom) => isMarker(name) || musclesOf(name, custom).cardio ? 0 : sets.filter(s => isWork(s) || (s.tag !== 'W' && s.sec > 0)).length;
+  // Sets that count towards volume: reps, time held for planks and carries, or a set checked off without numbers.
+  const hardSets = (name, sets, custom) => isMarker(name) || musclesOf(name, custom).cardio ? 0 : sets.filter(s => isWork(s) || (s.tag !== 'W' && (s.sec > 0 || s.ok))).length;
   const volumeOf = sets => sum(sets.filter(isWork).map(s => (s.w || 0) * s.r));
   const bodyLift = name => /pull ?-?up|chin ?-?up|\bdips?\b/i.test(name) && !/machine|cable|seated/i.test(name);
   // Load that was actually lifted. Pull-ups and dips add bodyweight; assisted ones subtract the help.
@@ -334,7 +335,7 @@
     for (const w of state.workouts) {
       const d = w.start.slice(0, 10); if (d < week || d >= end) continue;
       for (const e of w.ex) {
-        const cardio = musclesOf(e.name, state.exercises).cardio, c = cardio ? e.sets.filter(s => s.sec || s.dist || s.r).length : isMarker(e.name) ? (item.unit === 'days' ? 1 : 0) : hardSets(e.name, e.sets, state.exercises); if (!c) continue;
+        const cardio = musclesOf(e.name, state.exercises).cardio, c = cardio ? e.sets.filter(s => s.sec || s.dist || s.r || s.ok).length : isMarker(e.name) ? (item.unit === 'days' ? 1 : 0) : hardSets(e.name, e.sets, state.exercises); if (!c) continue;
         let k = 0;
         if (item.kind === 'exercise') k = norm(e.name) === norm(item.name) ? 1 : 0;
         else { const m = musclesOf(e.name, state.exercises); k = item.muscles.some(x => m.p.includes(x)) ? 1 : item.muscles.some(x => m.s.includes(x)) ? 0.5 : 0; }
@@ -434,10 +435,39 @@
   const MINOR = ['forearms', 'traps', 'lower back'];
   // Ranked by strength. Sets are reported beside it but only break ties, and a muscle with no reference lift is left
   // unrated rather than called weak.
+  // The finished sets of a workout in progress. A checked-off set that was given numbers after all is a normal set.
+  const doneSets = active => active.ex.map(e => ({ name: e.name, notes: e.notes || '', sets: e.sets.filter(s => s.done).map(({ done, aimW, aimR, ok, ...s }) => cleanSet({ ...s, ok: ok && !s.r && !s.sec && !s.dist ? true : null })) })).filter(e => e.sets.length);
+
+  // ---------- checking off without numbers. `host` is a workout; `active` means it is still in progress.
+  const entry = (host, name) => { let e = host.ex.find(x => x.name === name); if (!e) host.ex.push(e = { name, notes: '', sets: [] }); return e; };
+  function checkOff(host, name, n, active) {
+    const e = entry(host, name);
+    if (active) for (const s of e.sets) if (!s.done && s.tag !== 'W' && n > 0) { s.done = true; if (!s.r && !s.sec && !s.dist) s.ok = true; n--; }
+    for (; n > 0; n--) e.sets.push(active ? { tag: '', ok: true, done: true } : { ok: true });
+  }
+  function uncheck(host, name) {
+    const e = host.ex.find(x => x.name === name); if (!e) return false;
+    let i = e.sets.length - 1; while (i >= 0 && !(e.sets[i].ok && !e.sets[i].r)) i--; if (i < 0) return false;
+    e.sets.splice(i, 1); if (!e.sets.length) host.ex.splice(host.ex.indexOf(e), 1); return true;
+  }
+  // Sets with numbers take the place of checked-off ones, so logging a record afterwards doesn't count it twice.
+  function logSets(host, name, set, n, active) {
+    const e = entry(host, name);
+    for (let k = 0; k < n; k++) { const x = active ? { tag: '', ...set, done: true } : { ...set }, i = e.sets.findIndex(s => s.ok && !s.r); if (i >= 0) e.sets.splice(i, 1, x); else e.sets.push(x); }
+  }
+  // How many sets you did the last time, or 3 for something new.
+  function usualSets(state, name) { for (let i = state.workouts.length - 1; i >= 0; i--) { const e = state.workouts[i].ex.find(x => x.name === name); if (e) { const n = e.sets.filter(s => s.tag !== 'W').length; if (n) return Math.min(10, n); } } return 3; }
+  // Heaviest set, most volume in one session, best 1RM estimate and most reps, optionally leaving one workout out.
+  function bests(state, name, except) {
+    const o = {}, up = (k, v, date, s) => { if (v > 0 && (!o[k] || v > o[k].v)) o[k] = { v, date, s }; };
+    for (const p of historyOf(state, name)) { if (p.id === except) continue; for (const s of p.sets) if (isWork(s)) { up('w', s.w || 0, p.date, s); up('reps', s.r, p.date, s); } up('vol', p.vol, p.date); up('total', sum(p.sets.filter(isWork).map(s => s.r)), p.date); if (p.e1) up('e1', p.e1, p.date, p.best); }
+    return o;
+  }
+
   // The log plus the sets already marked done in the workout in progress. Unsaved edits to an old workout don't count.
   function withActive(state, active) {
     if (!active || active.edit) return state;
-    const ex = active.ex.map(e => ({ name: e.name, notes: e.notes || '', sets: e.sets.filter(s => s.done).map(({ done, aimW, aimR, ...s }) => cleanSet(s)) })).filter(e => e.sets.length);
+    const ex = doneSets(active);
     if (!ex.length) return state;
     const w = { id: active.id, start: active.start, name: active.name, min: null, notes: '', ex };
     return { ...state, workouts: state.workouts.filter(x => x.id !== w.id).concat(w).sort((a, b) => a.start < b.start ? -1 : 1) };
@@ -492,12 +522,12 @@
 
   // ---------- today's suggestion
   function nextLoad(state, name, reps, today) {
-    const h = historyOf(state, name), last = h[h.length - 1], u = state.settings.unit, m = /^(\d+)(?:-(\d+))?$/.exec(reps || '');
+    const all = historyOf(state, name), h = all.filter(p => p.sets.some(isWork)), last = h[h.length - 1], u = state.settings.unit, m = /^(\d+)(?:-(\d+))?$/.exec(reps || '');
     let lo = m ? +m[1] : state.settings.repLow, hi = m ? +(m[2] || m[1]) : state.settings.repHigh; if (hi < lo) hi = lo;
     const work = last ? last.sets.filter(isWork) : []; if (!work.length) return { lo, hi, w: null, why: `first time, so pick a weight you can lift ${lo} to ${hi} times` };
     const top = Math.max(...work.map(s => s.w || 0)), at = work.filter(s => (s.w || 0) === top), low = Math.min(...at.map(s => s.r));
     if (!top) return { lo, hi, w: null, why: `beat ${last.reps} reps` };
-    const gap = today ? daysBetween(last.date, today) : 0;
+    const gap = today ? daysBetween(all[all.length - 1].date, today) : 0;
     const assisted = /assist/i.test(name), step = u === 'lb' ? 5 : 2.5, shown = fromKg(top, u);
     if (gap > 28 && !assisted) return { lo, hi, w: toKg(Math.max(step, Math.floor(shown * 0.9 / step) * step), u), why: `about 10% lighter after ${Math.round(gap / 7)} weeks away` };
     if (low >= hi) { const v = assisted ? Math.max(0, shown - step) : Math.max(shown + step, Math.round(shown * 1.025 / step) * step); return { lo, hi, w: toKg(v, u), why: `all sets reached ${hi} reps last time` }; }
@@ -505,13 +535,15 @@
   }
   function suggest(state, today) {
     const rep = muscleReport(state, today), by = Object.fromEntries(rep.map(r => [r.muscle, r])), used = useCounts(state), plan = planWeek(state, today);
+    // Anything trained today is finished for today, even when the week still owes sets of it.
+    const didToday = new Set(state.workouts.filter(w => w.start.slice(0, 10) === today).flatMap(w => w.ex.map(e => e.name))), didNorm = new Set([...didToday].map(norm));
     const latest = {}, last = {}; for (const w of state.workouts) for (const e of w.ex) last[e.name] = w.start;
     for (const w of state.workouts) if (daysBetween(w.start, today) < 120) for (const e of w.ex) latest[e.name] = (latest[e.name] || 0) + 1;
     const pick = (muscles, taken) => {
       const ok = n => !taken.has(n) && !isMarker(n) && musclesOf(n, state.exercises).p.some(x => muscles.includes(x));
       return Object.keys(latest).filter(ok).sort((a, b) => latest[b] - latest[a])[0] || Object.keys(last).filter(ok).sort((a, b) => last[a] < last[b] ? 1 : -1)[0] || EX.NAMES.find(n => ok(n) && musclesOf(n, state.exercises).p.length === 1) || EX.NAMES.find(ok);
     };
-    let want = plan.filter(p => p.left > 0 && p.item.kind !== 'tick').map(p => {
+    let want = plan.filter(p => p.left > 0 && p.item.kind !== 'tick' && !(p.item.kind === 'exercise' && didNorm.has(norm(p.item.name)))).map(p => {
       const ms = p.item.kind === 'muscle' ? p.item.muscles : musclesOf(p.item.name, state.exercises).p;
       return { muscles: ms, name: p.item.kind === 'exercise' ? p.item.name : null, left: p.item.unit === 'days' ? 3 : p.left, frac: p.left / p.due, carry: p.carry, reps: p.item.reps };
     });
@@ -521,7 +553,7 @@
       w.score = (0.6 * w.frac + 0.4 * w.need + (w.carry ? 0.1 : 0)) * (w.fresh ? 1 : 0.5);
     }
     want.sort((a, b) => b.score - a.score);
-    let room = state.settings.sessionSets; const out = [], taken = new Set(want.filter(w => w.name).map(w => w.name));
+    let room = state.settings.sessionSets; const out = [], taken = new Set([...didToday, ...want.filter(w => w.name).map(w => w.name)]);
     for (const w of want) {
       if (room < 1) break;
       const name = w.name || pick(w.muscles, taken); if (!name || out.some(o => o.name === name)) continue; taken.add(name);
@@ -604,6 +636,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

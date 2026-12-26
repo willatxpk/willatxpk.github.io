@@ -170,3 +170,27 @@ test("Today's sets count at once: unfinished workout, this week and suggestions"
   assert.equal(C.planWeek(l, day)[0].done, 4); assert.equal(C.planWeek(s, day)[0].done, 0);
   assert.equal(C.withActive(s, null), s); assert.equal(C.withActive(s, { ...A, edit: true }), s);
 });
+test('Checked-off sets count as sets, never as strength', () => {
+  const s = st({ workouts: [W('2026-12-01', [['Bench Press (Barbell)', [100, 5], [100, 5], [100, 5]]])] }), n = 'Bench Press (Barbell)', day = '2026-12-16';
+  const h = { id: 'h', start: day + 'T10:00:00', name: 'x', min: null, notes: '', ex: [] }; s.workouts.push(h);
+  assert.equal(C.usualSets(s, n), 3); C.checkOff(h, n, 4);
+  assert.equal(C.hardSets(n, h.ex[0].sets), 4); assert.equal(C.volumeOf(h.ex[0].sets), 0);
+  const chest = C.muscleReport(s, day).find(r => r.muscle === 'chest'); assert.equal(chest.today, 4);
+  s.plan = [item(n, 6, { targets: [{ from: '2026-12-14', n: 6 }] })]; assert.equal(C.planWeek(s, day)[0].done, 4); assert.equal(C.records(s).length, 0);
+  assert.ok(!C.suggest(s, day).some(x => x.name === n)); assert.ok(C.suggest(s, '2026-12-17').some(x => x.name === n));
+  assert.equal(C.nextLoad(s, n, '5', '2027-01-08').w > 100, true, 'checked sessions keep it from reading as time away');
+  assert.deepEqual(C.cleanState(JSON.parse(JSON.stringify(s))).workouts[1].ex, h.ex);
+  const back = C.readStrong(C.writeCSV(s), 'lb').workouts[1].ex[0].sets; assert.equal(back.length, 4); assert.ok(back.every(x => x.ok));
+  C.logSets(h, n, { w: 110, r: 3 }, 1); assert.equal(C.hardSets(n, h.ex[0].sets), 4); assert.equal(C.records(s).length, 1);
+  for (let i = 0; i < 3; i++) C.uncheck(h, n); assert.equal(h.ex[0].sets.length, 1); assert.equal(C.uncheck(h, n), false);
+});
+test('Personal bests: weight, session volume and 1RM', () => {
+  const n = 'Bench Press (Barbell)', s = st({ workouts: [W('2026-12-01', [[n, [100, 5], [100, 5], [140, 1, 'W']]]), W('2026-12-08', [[n, [120, 1]]])] }), b = C.bests(s, n);
+  assert.equal(b.w.v, 120); assert.equal(b.w.date, '2026-12-08'); assert.equal(b.vol.v, 1000); assert.equal(C.bests(s, n, s.workouts[0].id).vol.v, 120);
+});
+test('Checking off inside a workout in progress', () => {
+  const A = { id: 'a', start: '2026-12-16T18:00:00', name: 'x', notes: '', ex: [{ name: 'Squat (Barbell)', notes: '', sets: [{ tag: '', aimW: 100 }, { tag: '', w: 90, r: 5 }] }] };
+  C.checkOff(A, 'Squat (Barbell)', 3, true); const l = C.withActive(st({}), A).workouts[0].ex[0].sets;
+  assert.deepEqual(l, [{ ok: true }, { w: 90, r: 5 }, { ok: true }]);
+  A.ex[0].sets[0].r = 5; assert.equal(C.withActive(st({}), A).workouts[0].ex[0].sets[0].ok, undefined);
+});

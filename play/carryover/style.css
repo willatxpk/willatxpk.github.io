@@ -98,3 +98,9 @@ dialog input, dialog select, dialog textarea { background: var(--card); } dialog
 body:has(#timer:not([hidden]), #mini:not([hidden])) #toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
 @media (min-width: 700px) { dialog { margin: auto; border-radius: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Checking off */
+.acts { margin: 10px 0; } .acts button:not(.main) { background: var(--card); }
+button.tickoff { color: var(--act); box-shadow: inset 0 0 0 2px var(--act); } .list button.tickoff, .card button.tickoff { background: none; } .card button.tickoff.on { background: var(--blue); color: #fff; box-shadow: none; }
+.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; }
+button:disabled { opacity: .4; }
