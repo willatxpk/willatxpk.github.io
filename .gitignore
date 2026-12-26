@@ -12,3 +12,7 @@ Thumbs.db
 strong*.csv
 carryover-backup-*.json
 carryover-workouts-*.csv
+
+# Body data (RENPHO and other scales)
+*RENPHO*.csv
+*renpho*.csv

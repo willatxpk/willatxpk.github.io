@@ -249,3 +249,16 @@ test('Age adjusts what is expected, and only outside 23 to 40', () => {
   const l = c.lifts[0]; s.settings.age = 50; near(C.liftCurve(s, l).marks[2].v, l.median);
   assert.equal(C.cleanState({ ...s, settings: { ...s.settings, age: 27 } }).settings.age, 27); assert.equal(C.cleanState({ ...s, settings: { ...s.settings, age: 'x' } }).settings.age, null);
 });
+const REN = 'No.,Date,Time,Weight(lb),BMI,Body Fat Percentage(%),Body Fat Mass(lb),Skeletal Muscle Percentage(%),Skeletal Muscle Mass(lb),Remarks\n1,2026.12.14,11:28:03,190.0,25,15.0,28,55,103.0,--\n2,2026.12.04,01:21:32,180.0,25,14.0,25,55,100.0,--\n3,2026.12.04,01:21:08,170.0,24,13.0,22,56,97.0,--\n4,2026.11.24,00:06:44,180.0,25,14.0,25,55,100.0,--\n5,bad,x,1\n';
+test('RENPHO: reads weigh-ins, skips repeats, ignores a misreading on the same day', () => {
+  const r = C.readRenpho('\uFEFF' + REN); assert.equal(r.body.length, 4); assert.equal(r.bad, 1); assert.equal(r.body[0].t, '2026-11-24T00:06:44'); near(r.body[3].kg, 190 * C.LB, 1e-3); assert.equal(r.body[3].fat, 15); near(r.body[3].mus, 103 * C.LB, 1e-3);
+  assert.equal(C.mergeBody(r.body, C.readRenpho(REN).body).added, 0); assert.equal(C.mergeBody(r.body, r.body.map(b => ({ ...b, t: b.t.replace(/T(\d\d)/, (_, h) => 'T' + C.pad(+h + 8)) }))).added, 0);
+  const s = st({ body: r.body }), d = C.dailyBody(s); assert.equal(d.length, 3); near(d[1].kg, 180 * C.LB, 1e-3);
+  near(C.weightOn(s, '2026-12-09'), 185 * C.LB, 1e-3); near(C.weightOn(s, '2020-01-01'), 180 * C.LB, 1e-3); near(C.weightOn(s, '2027-01-01'), 190 * C.LB, 1e-3); near(C.latestWeight(s), 190 * C.LB, 1e-3);
+  assert.deepEqual(C.cleanState(JSON.parse(JSON.stringify(s))).body, r.body); assert.equal(C.mergeState(st({}), s).state.body.length, 4); assert.equal(C.cleanState({ workouts: [] }).body.length, 0);
+  assert.throws(() => C.readRenpho('a,b\n1,2'), /RENPHO/); const kg = C.readRenpho('Time of Measurement,Weight(kg),Body Fat(%)\n2026/01/02 08:00:00,80.5,12\n').body[0]; assert.equal(kg.kg, 80.5); assert.equal(kg.fat, 12);
+});
+test('Pull-ups use the bodyweight of the day', () => {
+  const s = st({ workouts: [W('2026-11-24', [['Pull Up', [null, 5]]]), W('2026-12-14', [['Pull Up', [null, 5]]])], body: C.readRenpho(REN).body }), h = C.historyOf(s, 'Pull Up');
+  near(h[1].e1 / h[0].e1, 190 / 180, 1e-4); s.body = []; s.settings.bodyweight = 80; const g = C.historyOf(s, 'Pull Up'); near(g[0].e1, g[1].e1);
+});

@@ -2,7 +2,7 @@
 (async function () {
   const C = Core, { esc } = Charts, $ = s => document.querySelector(s);
   const view = $('#view'), sheet = $('#sheet');
-  let S, A = null, tab = 'today', range = 84, picked = null, week = null, shown = 2, sub = 'start', exq = '', checkOpen = false, stat = 'strength', bellOf = 'total', bodyMode = 'strength', bodyDays = 365, muscle = null, prKind = 'e1', prWin = 56, pieOf = null, sheetState = null, sheetActs = {}, timerEnd = 0, timerOf = 0, audio = null;
+  let S, A = null, tab = 'today', range = 84, picked = null, week = null, shown = 2, sub = 'start', exq = '', checkOpen = false, stat = 'strength', bellOf = 'total', bodyMode = 'strength', bodyDays = 365, muscle = null, prKind = 'e1', prWin = 56, bodyOf = 'kg', pieOf = null, sheetState = null, sheetActs = {}, timerEnd = 0, timerOf = 0, audio = null;
 
   // ---------- words and numbers
   const today = () => C.dayKey(new Date()), unit = () => S.settings.unit;
@@ -109,7 +109,7 @@
     return `${checkCard()}<input type="search" aria-label="Search your exercises" placeholder="Search your exercises" data-in="exq" value="${esc(exq)}" style="background:var(--card)"><div id="exlist">${exList()}</div>`;
   }
   function exList() {
-    const info = {}; for (const w of S.workouts) for (const e of w.ex) { const o = info[e.name] = info[e.name] || { n: 0, e1: 0 }; o.n++; o.last = w.start; const b = C.bestSet(e.name, e.sets, S.settings.bodyweight); if (b && b.e > o.e1) o.e1 = b.e; }
+    const info = {}; for (const w of S.workouts) for (const e of w.ex) { const o = info[e.name] = info[e.name] || { n: 0, e1: 0 }; o.n++; o.last = w.start; const b = C.bestSet(e.name, e.sets, C.weightOn(S, w.start.slice(0, 10))); if (b && b.e > o.e1) o.e1 = b.e; }
     const q = C.norm(exq).split(' ').filter(Boolean), groups = {};
     for (const n of Object.keys(info)) { if (!q.every(x => C.norm(n).includes(x))) continue; const m = C.musclesOf(n, S.exercises), g = m.marker ? 'trackers' : m.cardio ? 'cardio' : m.p[0] || 'no muscles set'; (groups[g] = groups[g] || []).push(n); }
     const order = [...EX.MUSCLES, 'cardio', 'trackers', 'no muscles set'].filter(g => groups[g]);
@@ -240,7 +240,7 @@
     const before = C.bests(L, name, now && now.id), sofar = now ? now.ex.filter(e => e.name === name).flatMap(e => e.sets) : [], vol0 = C.volumeOf(sofar), reps0 = C.sum(sofar.filter(C.isWork).map(s => s.r));
     const read = () => { const v = C.num($('#pw').value), r = Math.round(C.num($('#pr').value) || 0), n = C.clamp(Math.round(C.num($('#pn').value) || 1), 1, 20); return { w: v > 0 ? C.toKg(v, unit()) : null, r, n }; };
     const rows = x => {
-      const set = C.cleanSet({ w: x.w, r: x.r || null }), e = x.r ? C.bestSet(name, [set], S.settings.bodyweight) : null, out = [];
+      const set = C.cleanSet({ w: x.w, r: x.r || null }), e = x.r ? C.bestSet(name, [set], C.weightOn(S, t)) : null, out = [];
       const add = (label, v, best, f) => out.push({ label, v: v ? f(v) : '–', best: best ? `${f(best.v)}, ${date(best.date)}` : 'None yet', win: v > 0 && !!best && v > best.v * 1.0001 });
       if (!assist && (all.w || x.w)) { add('Heaviest set', x.r ? x.w : 0, all.w, wt); add('Session volume', x.r ? vol0 + (x.w || 0) * x.r * x.n : vol0, before.vol, est); }
       else { add('Reps in a set', x.r, all.reps, String); add('Session reps', x.r ? reps0 + x.r * x.n : reps0, before.total, String); }
@@ -374,7 +374,7 @@
 
     }
     if (stat === 'progress') {
-    h += prCard(S, first, from, t, w);
+    h += prCard(S, first, from, t, w) + weightCard(S, w);
     // One exercise
     const used = C.useCounts(S), names = Object.keys(used).filter(n => used[n]).sort((a, b) => used[b] - used[a]); if (!names.includes(picked)) picked = names[0];
     h += `<h2 id="one">One exercise</h2><select aria-label="Exercise" data-in="picked" style="background:var(--card)">${names.map(n => `<option${n === picked ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>${oneExercise(picked, from, w)}`;
@@ -433,6 +433,18 @@
       ${pts.length > 1 ? `<div class="chart">${Charts.line(pts.map(p => ({ t: Math.round(C.parseDay(p.date) / 864e5), y: p.rate, label: date(p.date), tip: `${date(p.date)}\n${n1(p.rate)} a month\n${pl(p.n, 'record')} in the ${prWin === 182 ? '6 months' : prWin / 7 + ' weeks'} before` })), w, 'Records a month, running rate')}</div>${table(['Date', 'A month', 'In window'], [...pts].reverse().map(p => [date(p.date), n1(p.rate), p.n]))}` : '<p class="soft">Your log is shorter than this window. Pick a shorter one.</p>'}
       <p class="soft small" style="margin:10px 0 0">A record here is ${what} for an exercise, counted from its fourth session. The rate also falls when you train less, log fewer weights, or have trained an exercise for years.</p></div>`;
   }
+  // ---------- bodyweight
+  function weightCard(S, w) {
+    const all = C.dailyBody(S), now = today(); if (!all.length) return `<h2>Bodyweight</h2><div class="card"><p class="soft" style="margin:0">Import your scale readings or add a weigh-in under Data to see your weight over time.</p></div>`;
+    const kinds = [['kg', 'Weight'], ...(all.some(b => b.fat) ? [['fat', 'Body fat']] : []), ...(all.some(b => b.mus) ? [['mus', 'Muscle']] : [])], k = kinds.some(x => x[0] === bodyOf) ? bodyOf : 'kg', from = range ? C.dayKey(C.addDays(C.parseDay(now), 1 - range)) : '0000';
+    const val = b => k === 'fat' ? b.fat : C.fromKg(b[k], unit()), u = k === 'fat' ? '%' : ' ' + unit(), f = v => v.toFixed(1) + u, pts = all.filter(b => b.date >= from && b[k]).map(b => ({ date: b.date, e1: val(b) })), last = all.filter(b => b[k]).pop();
+    const tr = pts.length > 3 ? C.trendOf(pts) : null, m = C.mean(pts.map(p => p.e1)), sl = tr && tr.slope * m / 100, se = tr && tr.se * m / 100, big3 = C.totalStrength(S, C.statsDay(S, now)).big3, day = p => Math.round(C.parseDay(p.date) / 864e5);
+    return `<h2>Bodyweight</h2>${segs(kinds, k, 'bodyOf')}<div class="card"><p class="total"><b>${val(last).toFixed(1)}</b><span>${k === 'fat' ? '% body fat' : unit() + (k === 'mus' ? ' of skeletal muscle' : '')} on ${date(last.date)}</span></p>
+      ${pts.length > 1 ? `<div class="chart">${Charts.line(pts.map(p => ({ t: day(p), y: p.e1, label: date(p.date), tip: `${date(p.date)}\n${f(p.e1)}` })), w, kinds.find(x => x[0] === k)[1] + ' over time')}</div>` : '<p class="soft">Fewer than two weigh-ins in this period. Pick a longer one above.</p>'}
+      ${tr ? `<p style="margin-top:12px">Trend: <b>${sl > 0 ? '+' : sl < 0 ? '−' : ''}${Math.abs(sl).toFixed(2)} ± ${se.toFixed(2)}${u} a month</b>, ${tr.dir === 'flat' ? 'no clear change' : tr.dir === 'up' ? 'rising' : 'falling'} (${pl(pts.length, 'day')} weighed).</p>` : ''}
+      ${k === 'kg' && big3 ? `<p>Your bench, squat and deadlift add up to <b>${(big3 / last.kg).toFixed(2)} times</b> your bodyweight.</p>` : ''}
+      <p class="soft small" style="margin:10px 0 0">${k === 'kg' ? 'Weight can swing a few pounds within a day with food and water, so weigh in at the same time of day.' : 'Home scales work this out mostly from your weight, height and age. It is an estimate, and it can\'t show whether you gained muscle or fat.'}</p></div>`;
+  }
   // ---------- what you train
   function pieCard(S, from, t) {
     const B = C.bodyShare(S, from, t), G = B.groups, days = range || 0, P = days ? C.bodyShare(S, C.dayKey(C.addDays(C.parseDay(from), -days)), C.dayKey(C.addDays(C.parseDay(from), -1))) : null; if (!B.total) return '<h2>What you train</h2><p class="soft">No sets in this period.</p>';
@@ -461,7 +473,8 @@
   }
   const method = () => `<h2>How these are worked out</h2><details class="card" style="margin-top:10px"><summary>Assumptions and sources</summary>
     <p><b>Estimated 1RM.</b> Epley: weight × (1 + reps / 30), for sets of 1 to 10 reps. Longer sets are left out because the error grows quickly.</p>
-    <p><b>Pull-ups and dips</b> add your current bodyweight to every past session, which is wrong if your weight has changed.</p>
+    <p><b>Pull-ups and dips</b> add your bodyweight. With weigh-ins, that is your weight on the day, read off a straight line between the two nearest readings; before the first or after the last it is that reading. Without them, your current weight is used for every session.</p>
+    <p><b>Weigh-ins.</b> One reading counts per day. If a day has several, the one closest to the days around it is used, which drops misreadings.</p>
     <p><b>Sets per muscle.</b> Primary muscles count 1, secondary muscles 0.5, warm-ups 0. The <a href="https://sportrxiv.org/index.php/server/preprint/view/460" target="_blank" rel="noopener">Pelland et al. meta-regression</a> (a preprint) found this weighting had the strongest support of the three it compared. Which muscles are secondary is my assignment, and you can change it per exercise.</p>
     <p><b>Total strength.</b> Each lift's best of the last 12 months is divided by a reference median, so 100 is the median lifter. Lifts are averaged (geometric mean) within five movements, then the five count equally, so doing many chest exercises doesn't raise the score. The history steps back month by month using only lifts present at both ends of each step. Because it looks back a year, it is slow to show a loss.</p>
     <p><b>References.</b> Barbell lifts use <a href="https://gravitus.com/strength-standards/" target="_blank" rel="noopener">Gravitus strength standards</a> (CC BY, accessed December 26, 2026), measured from people who log workouts there. Following their method, these scores use the Brzycki formula, weight × 36 / (37 − reps), with reps capped at 10 and reps in reserve added from RPE. Lifts marked ≈ use ratios from the <a href="https://fitnessvolt.com/strength-standards/" target="_blank" rel="noopener">FitnessVolt model</a>, which is an editorial estimate and not measured data, so they count half.</p>
@@ -485,6 +498,7 @@
   function vData() {
     const s = S.settings, sel = (k, opts) => `<select data-set="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(s[k]) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`, inp = (k, v = s[k]) => `<input inputmode="decimal" data-set="${k}" value="${v ?? ''}">`;
     return `<h1>Data</h1><h2>Import</h2><div class="card"><h3>From Strong</h3><p class="soft">In Strong, open Settings and export your data, then choose the CSV here. Workouts you already have are skipped.</p><label class="file main">Choose Strong CSV<input type="file" data-file="strong" accept=".csv,text/csv,text/plain"></label></div>
+      <div class="card"><h3>From a RENPHO scale</h3><p class="soft">Export your data from RENPHO Health as a CSV, then choose it here. ${S.body.length ? `You have ${pl(S.body.length, 'weigh-in')}. ` : ''}Readings you already have are skipped.</p><label class="file main">Choose RENPHO CSV<input type="file" data-file="renpho" accept=".csv,text/csv,text/plain"></label><label><span>Or add today's weight, ${unit()}</span><span class="row"><input id="weigh" inputmode="decimal" aria-label="Today's weight"><button data-act="weigh">Add</button></span></label></div>
       <div class="card"><h3>From a Carryover backup</h3><p class="soft">Bring back everything, including your plan and settings.</p><label class="file">Choose backup file<input type="file" data-file="backup" accept=".json,application/json"></label></div>
       <div class="card"><h3>From a pasted list</h3><p class="soft">Turn a list of exercises into a weekly plan or a workout template.</p><button data-act="paste">Paste exercise list</button></div>
       <h2>Export</h2><div class="card"><p class="soft">Everything is stored only in this browser. Clearing its data deletes your log, so save a backup now and then.</p><div class="row wrap"><button class="main" data-act="backup">Save full backup</button><button data-act="csv">Export workouts as CSV</button><button data-act="copyPlan">Copy plan as text</button></div></div>
@@ -496,6 +510,15 @@
     const paint = () => { const m = C.mergeWorkouts(S.workouts, r.workouts), names = new Set(r.workouts.flatMap(w => w.ex.map(e => e.name))), un = [...names].filter(n => { const x = C.musclesOf(n, S.exercises); return !x.p.length && !x.cardio; }); let top = null; for (const w of r.workouts) for (const e of w.ex) for (const s of e.sets) if (s.w && !/leg press|calf|machine|assist/i.test(e.name) && (!top || s.w > top.s.w)) top = { e, s };
       open(`<h2>Import from Strong</h2><p>${pl(r.workouts.length, 'workout')}, ${pl(r.sets, 'set')}, ${pl(names.size, 'exercise')}, from ${date(r.workouts.map(w => w.start).sort()[0], { year: 'numeric', month: 'short', day: 'numeric' })}.</p>${r.needsUnit ? `<label><span>This file doesn't say its unit. Strong was set to</span><select data-in="u"><option value="lb"${u === 'lb' ? ' selected' : ''}>Pounds</option><option value="kg"${u === 'kg' ? ' selected' : ''}>Kilograms</option></select></label>` : ''}${top ? `<p class="soft">Check: heaviest set is ${esc(top.e.name)}, ${wt(top.s.w)}.</p>` : ''}${m.skipped ? `<p>${pl(m.skipped, 'workout')} already here will be skipped.</p>` : ''}${r.bad ? `<p class="err">${pl(r.bad, 'row')} had no date or exercise and can't be read.</p>` : ''}${un.length ? `<p class="soft">No muscles known for: ${esc(un.join(', '))}. You can set them after importing.</p>` : ''}<div class="foot"><button data-act="close">Cancel</button><button class="main" data-act="ok">Import ${pl(m.added, 'workout')}</button></div>`, { u(v) { u = v; r = C.readStrong(text, u); paint(); }, ok() { S.workouts = C.mergeWorkouts(S.workouts, r.workouts).workouts; save(); close(); tab = 'log'; sub = C.checkData(S).length ? 'exercises' : 'history'; checkOpen = true; draw(true); toast(`Imported ${pl(m.added, 'workout')}`); } }); };
     paint();
+  }
+  // Once there are weigh-ins, the current bodyweight is always the latest one.
+  function addWeight(kg) { const d = today(); S.body = C.mergeBody(S.body.filter(b => b.t.slice(0, 10) !== d), [{ t: C.stamp(new Date()), kg }]).body; S.settings.bodyweight = C.latestWeight(S); }
+  async function importRenpho(file) {
+    const r = C.readRenpho(await file.text()); if (!r.body.length) return toast('No weigh-ins found in that file');
+    const m = C.mergeBody(S.body, r.body), days = new Set(r.body.map(b => b.t.slice(0, 10))).size, last = r.body[r.body.length - 1];
+    open(`<h2>Import from RENPHO</h2><p>${pl(r.body.length, 'weigh-in')} on ${pl(days, 'day')}, from ${date(r.body[0].t, { year: 'numeric', month: 'short', day: 'numeric' })}. The latest is ${wt(last.kg)} on ${date(last.t)}.</p>${m.skipped ? `<p>${pl(m.skipped, 'weigh-in')} already here will be skipped.</p>` : ''}${r.bad ? `<p class="err">${pl(r.bad, 'row')} can't be read.</p>` : ''}<p class="soft">Your latest weight becomes your bodyweight for strength scores, and pull-ups and dips use your weight on the day.</p><div class="foot"><button data-act="close">Cancel</button><button class="main" data-act="ok">Import ${pl(m.added, 'weigh-in')}</button></div>`, {
+      ok() { S.body = m.body; S.settings.bodyweight = C.latestWeight(S); save(); close(); tab = 'stats'; stat = 'progress'; range = 0; draw(true); toast(`Added ${pl(m.added, 'weigh-in')}`); },
+    });
   }
   async function importBackup(file) {
     let raw; try { raw = JSON.parse(await file.text()); } catch (e) { throw new Error("This file isn't a Carryover backup."); }
@@ -567,7 +590,7 @@
     tick(b) { const p = S.plan.find(x => x.id === b.dataset.id); if (p.kind === 'exercise') { const l = C.planWeek(live(), today()).find(x => x.item === p), n = Object.keys(C.useCounts(live())).find(n => C.norm(n) === C.norm(p.name)) || p.name; return check(n, p.unit === 'sets' && l ? Math.max(1, Math.min(C.usualSets(S, n), Math.ceil(l.left))) : null); } S.ticks.push({ item: p.id, date: today() }); save(); draw(); toast(`Added one to ${p.name}. Tap its name under Week to undo.`); },
     addItem() { open(`<h2>Add one item</h2><label><span>Exercise, muscle or anything else</span><input id="one1" placeholder="Bench press 4x8"></label><div class="foot"><button data-act="close">Cancel</button><button class="main" data-act="ok">Next</button></div>`, { ok() { const v = $('#one1').value, r = C.readList(v, S); if (!r.items.length) return toast('Type a name first'); previewList(r, 'plan', v); } }); },
     async copyPlan() { const wk = C.weekOf(today(), S.settings.weekStart), t = C.writeList(S.plan.filter(p => !p.end).map(p => ({ ...p, n: C.targetAt(p, wk) }))); if (!t) return toast('Your plan is empty'); try { await navigator.clipboard.writeText(t); toast('Plan copied'); } catch (e) { open(`<h2>Your plan</h2><textarea readonly>${esc(t)}</textarea><div class="foot"><button class="main" data-act="close">Close</button></div>`); } },
-    range(b) { range = +b.dataset.v; draw(); }, stat(b) { stat = b.dataset.v; draw(); }, bodyMode(b) { bodyMode = b.dataset.v; draw(); }, bodyDays(b) { bodyDays = +b.dataset.v; draw(); }, muscle(b) { muscle = muscle === b.dataset.v ? null : b.dataset.v; draw(); }, prKind(b) { prKind = b.dataset.v; draw(); }, pieOf(b) { pieOf = b.dataset.v; draw(); },
+    range(b) { range = +b.dataset.v; draw(); }, stat(b) { stat = b.dataset.v; draw(); }, bodyOf(b) { bodyOf = b.dataset.v; draw(); }, weigh() { const v = C.num($('#weigh').value), k = v > 0 ? C.toKg(v, unit()) : 0; if (!(k >= 20 && k <= 400)) return toast('Enter your weight first'); addWeight(k); save(); draw(); toast('Weigh-in added'); }, bodyMode(b) { bodyMode = b.dataset.v; draw(); }, bodyDays(b) { bodyDays = +b.dataset.v; draw(); }, muscle(b) { muscle = muscle === b.dataset.v ? null : b.dataset.v; draw(); }, prKind(b) { prKind = b.dataset.v; draw(); }, pieOf(b) { pieOf = b.dataset.v; draw(); },
     see(b) { stat = 'progress'; picked = b.dataset.v; draw(); $('#one').scrollIntoView(); },
     backup() { download(`carryover-backup-${today()}.json`, JSON.stringify({ app: 'carryover', exported: C.stamp(new Date()), ...S }), 'application/json'); toast('Backup saved'); },
     csv() { download(`carryover-workouts-${today()}.csv`, C.writeCSV(S), 'text/csv'); toast('CSV exported'); },
@@ -592,10 +615,10 @@
   });
   document.addEventListener('change', async e => {
     const b = e.target;
-    if (b.dataset.file) { const f = b.files[0]; b.value = ''; if (!f) return; try { await (b.dataset.file === 'strong' ? importStrong : importBackup)(f); } catch (x) { open(`<h2>Can't import this file</h2><p>${esc(x.message)}</p><div class="foot"><button class="main" data-act="close">Close</button></div>`); } return; }
+    if (b.dataset.file) { const f = b.files[0]; b.value = ''; if (!f) return; try { await ({ strong: importStrong, renpho: importRenpho }[b.dataset.file] || importBackup)(f); } catch (x) { open(`<h2>Can't import this file</h2><p>${esc(x.message)}</p><div class="foot"><button class="main" data-act="close">Close</button></div>`); } return; }
     if (b.tagName === 'SELECT' && b.dataset.in) { if (sheet.contains(b)) { const f = sheetActs[b.dataset.in]; if (f) f(b.value, b); } else if (['picked', 'bell', 'prWin'].includes(b.dataset.in)) { if (b.dataset.in === 'picked') picked = b.value; else if (b.dataset.in === 'bell') bellOf = b.value; else prWin = +b.value; const y = scrollY; draw(); scrollTo(0, y); } return; }
     const k = b.dataset.set; if (!k) return; const s = S.settings;
-    if (setSetting[k]) s[k] = setSetting[k](b.value); else if (k === 'age') { const v = C.num(b.value); s.age = v > 0 ? C.clamp(Math.round(v), 14, 100) : null; } else if (k === 'bodyweight') { const v = C.num(b.value); s.bodyweight = v > 0 ? C.toKg(v, s.unit) : null; }
+    if (setSetting[k]) s[k] = setSetting[k](b.value); else if (k === 'age') { const v = C.num(b.value); s.age = v > 0 ? C.clamp(Math.round(v), 14, 100) : null; } else if (k === 'bodyweight') { const v = C.num(b.value), k = v > 0 ? C.toKg(v, s.unit) : null; if (k && S.body.length) addWeight(k); else if (!S.body.length) s.bodyweight = k; }
     else { const v = C.num(b.value); if (v != null) s[k] = C.clamp(Math.round(v), ...LIMITS[k]); if (s.repHigh < s.repLow) { if (k === 'repLow') s.repHigh = s.repLow; else s.repLow = s.repHigh; } }
     save(); const y = scrollY; draw(); scrollTo(0, y); toast('Setting saved');
   });

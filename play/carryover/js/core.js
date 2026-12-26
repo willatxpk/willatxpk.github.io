@@ -32,7 +32,7 @@
   // ---------- state
   function blankState() {
     return {
-      v: 1, workouts: [], plan: [], ticks: [], routines: [], exercises: {},
+      v: 1, workouts: [], plan: [], ticks: [], routines: [], exercises: {}, body: [],
       settings: { unit: 'lb', weekStart: 1, carryCap: 50, sessionSets: 18, rest: 120, bodyweight: null, age: null, reference: 'both', repLow: 6, repHigh: 10, defaultSets: 10 },
     };
   }
@@ -69,6 +69,7 @@
       const ms = a => Array.isArray(a) ? a.filter(m => EX.MUSCLES.includes(m)) : null;
       s.exercises[k.slice(0, 300)] = ms(v.p) ? { p: ms(v.p), s: ms(v.s) || [] } : {};
     }
+    s.body = sortBody(list(raw.body).filter(b => date(b.t) && pos(b.kg) >= 20 && pos(b.kg) <= 400).map(b => cleanSet({ t: (b.t + 'T12:00:00').slice(0, 19), kg: pos(b.kg), fat: pos(b.fat), mus: pos(b.mus) })));
     const o = raw.settings || {}, t = s.settings;
     if (o.unit === 'kg') t.unit = 'kg';
     if (o.weekStart === 0) t.weekStart = 0;
@@ -133,8 +134,42 @@
     state.workouts = state.workouts.filter(w => !gone.has(w)).map(w => split && born(w) >= lo && born(w) <= hi ? moveBy(w, nearest(shifts, at(w)).s) : w).sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
     return pairs.length;
   }
+  // ---------- weigh-ins: { t, kg, fat (%), mus (kg of skeletal muscle) }
+  const sortBody = a => [...a].sort((x, y) => x.t < y.t ? -1 : x.t > y.t ? 1 : 0);
+  // The same reading can come back with its clock shifted, so equal numbers a whole number of quarter hours apart match.
+  const sameReading = (a, b) => { const d = Math.abs(at({ start: a.t }) - at({ start: b.t })); return Math.abs(a.kg - b.kg) < 0.02 && (a.fat ?? 0) === (b.fat ?? 0) && d <= 26 * HOURS && d % 9e5 === 0; };
+  function mergeBody(have, add) { const out = [...have]; let added = 0; for (const b of add) if (!out.some(x => x.t === b.t || sameReading(x, b))) { out.push(b); added++; } return { body: sortBody(out), added, skipped: add.length - added }; }
+  function readRenpho(text) {
+    text = text.replace(/^\uFEFF/, ''); const first = text.split(/\r?\n/, 1)[0], delim = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+    const rows = parseCSV(text, delim), head = (rows.shift() || []).map(h => h.trim().toLowerCase()), find = re => head.findIndex(h => re.test(h));
+    const d = find(/^(date|time of measurement)/), tm = head.indexOf('time'), w = find(/^weight ?\(/), f = find(/^body ?fat( percentage)? ?\(%\)/), m = find(/^skeletal muscle mass ?\(/);
+    if (d < 0 || w < 0) throw new Error("This file doesn't have RENPHO's columns (Date and Weight). Set RENPHO Health to English and export again without editing the file.");
+    const mass = i => { const h = head[i] || '', k = /\(kg\)/.test(h) ? 1 : /\(lbs?\)/.test(h) ? LB : null; return r => { const v = num(r[i]); return k && v > 0 ? Math.round(v * k * 1e4) / 1e4 : null; }; }, kg = mass(w), mus = mass(m);
+    if (!/\((kg|lbs?)\)/.test(head[w])) throw new Error('Set RENPHO Health to pounds or kilograms and export again.');
+    const body = []; let bad = 0;
+    for (const r of rows) {
+      const x = /^\s*(\d{4})[.\/-](\d\d?)[.\/-](\d\d?)(?:[ T,]+(\d\d?:\d\d(?::\d\d)?))?/.exec(r[d] || ''), c = /^\s*(\d\d?):(\d\d)(?::(\d\d))?/.exec((x && x[4]) || (tm >= 0 && r[tm]) || '12:00'), v = kg(r);
+      if (!x || !c || !(v >= 20 && v <= 400)) { if (r.some(q => q.trim())) bad++; continue; }
+      body.push(cleanSet({ t: `${x[1]}-${pad(+x[2])}-${pad(+x[3])}T${pad(+c[1])}:${c[2]}:${c[3] || '00'}`, kg: v, fat: f >= 0 && num(r[f]) > 0 ? num(r[f]) : null, mus: m >= 0 ? mus(r) : null }));
+    }
+    return { body: mergeBody([], body).body, bad };
+  }
+  // One reading a day. When a day has several, keep the one closest to its neighbours, which drops misreadings.
+  function dailyBody(state) {
+    const days = {}; for (const b of state.body || []) (days[b.t.slice(0, 10)] = days[b.t.slice(0, 10)] || []).push(b);
+    const keys = Object.keys(days).sort(), mid = keys.map(k => median(days[k].map(b => b.kg)));
+    return keys.map((k, i) => { const near = [mid[i - 1], mid[i + 1]].filter(v => v != null), aim = near.length ? mean(near) : mid[i]; return { date: k, ...[...days[k]].sort((a, b) => Math.abs(a.kg - aim) - Math.abs(b.kg - aim))[0] }; });
+  }
+  // Bodyweight on a day: between weigh-ins in proportion to the date, beyond them the nearest one.
+  let memo = {};
+  function weightOn(state, day) {
+    const b = state.body; if (!b || !b.length) return state.settings.bodyweight; if (memo.b !== b || memo.n !== b.length) memo = { b, n: b.length, d: dailyBody(state) };
+    const d = memo.d; if (day <= d[0].date) return d[0].kg; const z = d[d.length - 1]; if (day >= z.date) return z.kg;
+    let i = 1; while (d[i].date < day) i++; const p = d[i - 1], q = d[i]; return p.kg + (q.kg - p.kg) * daysBetween(p.date, day) / daysBetween(p.date, q.date);
+  }
+  const latestWeight = state => { const d = dailyBody(state); return d.length ? d[d.length - 1].kg : state.settings.bodyweight; };
   function mergeState(cur, inc) {
-    const m = mergeWorkouts(cur.workouts, inc.workouts), out = { ...cur, workouts: m.workouts, plan: [...cur.plan], ticks: [...cur.ticks], routines: [...cur.routines], exercises: { ...inc.exercises, ...cur.exercises } };
+    const m = mergeWorkouts(cur.workouts, inc.workouts), out = { ...cur, workouts: m.workouts, plan: [...cur.plan], ticks: [...cur.ticks], routines: [...cur.routines], body: mergeBody(cur.body || [], inc.body || []).body, exercises: { ...inc.exercises, ...cur.exercises } };
     const idMap = {};
     for (const p of inc.plan) {
       const same = cur.plan.find(q => q.id === p.id) || cur.plan.find(q => !q.end && !p.end && norm(q.name) === norm(p.name));
@@ -334,7 +369,7 @@
   function historyOf(state, name) {
     const out = [];
     for (const w of state.workouts) for (const e of w.ex) if (e.name === name) {
-      const b = bestSet(name, e.sets, state.settings.bodyweight), work = e.sets.filter(isWork);
+      const b = bestSet(name, e.sets, weightOn(state, w.start.slice(0, 10))), work = e.sets.filter(isWork);
       out.push({ id: w.id, date: w.start.slice(0, 10), start: w.start, sets: e.sets, e1: b && b.e, best: b && b.s, reps: Math.max(0, ...work.map(s => s.r)), vol: volumeOf(e.sets), sec: Math.max(0, ...e.sets.filter(s => s.tag !== 'W').map(s => s.sec || 0)) });
     }
     return out;
@@ -599,10 +634,10 @@
   // One event per exercise, session and kind: best 1RM estimate, heaviest set or most volume. An exercise's first three
   // sessions only set its baseline, since almost any early session beats the ones before it.
   function prEvents(state) {
-    const best = {}, seen = {}, out = [], bw = state.settings.bodyweight;
+    const best = {}, seen = {}, out = [];
     for (const w of state.workouts) for (const e of w.ex) {
       const work = e.sets.filter(isWork); if (!work.length || musclesOf(e.name, state.exercises).cardio || isMarker(e.name)) continue;
-      const b = bestSet(e.name, e.sets, bw), now = { e1: b ? b.e : 0, w: /assist/i.test(e.name) ? 0 : Math.max(...work.map(s => s.w || 0)), vol: volumeOf(e.sets) }, old = best[e.name] = best[e.name] || {}, n = seen[e.name] = (seen[e.name] || 0) + 1;
+      const b = bestSet(e.name, e.sets, weightOn(state, w.start.slice(0, 10))), now = { e1: b ? b.e : 0, w: /assist/i.test(e.name) ? 0 : Math.max(...work.map(s => s.w || 0)), vol: volumeOf(e.sets) }, old = best[e.name] = best[e.name] || {}, n = seen[e.name] = (seen[e.name] || 0) + 1;
       for (const k in now) { if (n > 3 && old[k] && now[k] > old[k] * 1.0005) out.push({ kind: k, name: e.name, date: w.start.slice(0, 10), id: w.id, old: old[k], v: now[k] }); old[k] = Math.max(old[k] || 0, now[k]); }
     }
     return out;
@@ -632,7 +667,7 @@
   function records(state) {
     const best = {}, out = [];
     for (const w of state.workouts) for (const e of w.ex) {
-      const b = bestSet(e.name, e.sets, state.settings.bodyweight); if (!b) continue;
+      const b = bestSet(e.name, e.sets, weightOn(state, w.start.slice(0, 10))); if (!b) continue;
       const old = best[e.name];
       if (old && b.e > old * 1.0005) out.push({ name: e.name, date: w.start.slice(0, 10), id: w.id, e1: b.e, old, set: b.s });
       if (!old || b.e > old) best[e.name] = b.e;
@@ -687,7 +722,7 @@
   function review(state, workout) {
     const d = workout.start.slice(0, 10), bal = balance(state, d), rec = new Set(records(state).filter(r => r.id === workout.id).map(r => r.name));
     return workout.ex.map(e => {
-      const b = bestSet(e.name, e.sets, state.settings.bodyweight), n = hardSets(e.name, e.sets, state.exercises);
+      const b = bestSet(e.name, e.sets, weightOn(state, d)), n = hardSets(e.name, e.sets, state.exercises);
       const prev = historyOf(state, e.name).filter(p => p.start < workout.start && p.e1 && daysBetween(p.date, d) <= 56).map(p => p.e1);
       const change = b && prev.length ? b.e / Math.max(...prev) - 1 : null, l = bal.lifts.find(x => x.name === e.name);
       const rpe = mean(e.sets.filter(s => isWork(s) && s.rpe).map(s => s.rpe));
@@ -758,6 +793,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { ageFactor, findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { mergeBody, readRenpho, dailyBody, weightOn, latestWeight, ageFactor, findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
