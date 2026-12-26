@@ -52,5 +52,31 @@
     const cw = (w - l) / cols.length, ch = Math.min(24, Math.max(12, cw)), h = rows.length * (ch + 2) + 20;
     return svg(w, h, label, rows.map((r, i) => `<text class="lab" x="0" y="${i * (ch + 2) + ch / 2 + 5}">${esc(r.label)}</text>` + r.cells.map((c, j) => c ? `<rect class="q${c.level}" x="${l + j * cw}" y="${i * (ch + 2)}" width="${Math.max(1, cw - 2)}" height="${ch}" rx="2"${tip(c.tip)}/>` : '').join('')).join('') + xLabels(cols, j => l + (j + 0.5) * cw, w, h - 4));
   }
-  window.Charts = { esc, columns, line, diverging, heat, compact };
+  // A normal curve in standard deviations, shaded up to z. marks: [{z, label}]
+  function bell(z, marks, w, label, tipText) {
+    const h = 200, b = 40, lim = 3, x = v => 8 + (w - 16) * (v + lim) / (2 * lim), y = v => 34 + (h - b - 34) * (1 - Math.exp(-v * v / 2)), at = Math.max(-lim, Math.min(lim, z)), base = h - b;
+    const path = (a, c) => { const n = 60, p = []; for (let i = 0; i <= n; i++) { const v = a + (c - a) * i / n; p.push(`${x(v).toFixed(1)},${y(v).toFixed(1)}`); } return p.join('L'); };
+    const tx = Math.max(24, Math.min(w - 24, x(at)));
+    return svg(w, h, label, `<path class="q0" d="M${x(-lim)},${base}L${path(-lim, lim)}V${base}Z"/>` + (at > -lim ? `<path class="q2" d="M${x(-lim)},${base}L${path(-lim, at)}V${base}Z"/>` : '') + `<path class="line" d="M${path(-lim, lim)}"/><line class="base" x1="8" x2="${w - 8}" y1="${base}" y2="${base}"/>` +
+      marks.map(m => `<line class="grid" x1="${x(m.z)}" x2="${x(m.z)}" y1="${base}" y2="${base + 5}"/><text class="ax" x="${x(m.z)}" y="${base + 19}" text-anchor="middle">${esc(m.label)}</text><text class="ax" x="${x(m.z)}" y="${base + 35}" text-anchor="middle">${esc(m.sub)}</text>`).join('') +
+      `<line class="you" x1="${x(at)}" x2="${x(at)}" y1="20" y2="${base}"/><text class="val" x="${tx}" y="14" text-anchor="middle">You</text><rect class="hit" x="0" y="0" width="${w}" height="${base}"${tip(tipText)}/>`);
+  }
+
+  // Shares of a whole: [{value, cls, tip, act}]. The legend beside it carries the names and numbers.
+  function pie(data, size, label) {
+    const total = data.reduce((a, d) => a + d.value, 0), r = size / 2 - 1; let a = -Math.PI / 2; const pt = t => `${(size / 2 + r * Math.cos(t)).toFixed(2)},${(size / 2 + r * Math.sin(t)).toFixed(2)}`;
+    return svg(size, size, label, data.filter(d => d.value > 0).map(d => {
+      const f = d.value / total, z = a + f * 2 * Math.PI, at = `class="slice ${d.cls}"${tip(d.tip)}${d.act || ''}`, s = f > 0.9999 ? `<circle ${at} cx="${size / 2}" cy="${size / 2}" r="${r}"/>` : `<path ${at} d="M${size / 2},${size / 2}L${pt(a)}A${r},${r} 0 ${f > 0.5 ? 1 : 0} 1 ${pt(z)}Z"/>`; a = z; return s;
+    }).join(''));
+  }
+
+  // Bars from zero with a dashed line at each reference: data [{label, value or null, tip, note}], refs [{value, label}]
+  function bars(data, w, label, refs) {
+    const row = 36, top = 22, l = 88, h = top + data.length * row, max = Math.max(...data.map(d => d.value || 0), ...refs.map(r => r.value)) * 1.02, k = (w - l - 42) / max;
+    return svg(w, h, label, data.map((d, i) => {
+      const y = top + i * row + 7, L = (d.value || 0) * k;
+      return `<text class="lab" x="0" y="${y + 15}">${esc(d.label)}</text>` + (d.value ? `<path class="s1" d="M${l},${y}h${L - 4}q4,0 4,4v14q0,4 -4,4H${l}Z"/><text class="val" x="${w}" y="${y + 16}" text-anchor="end">${Math.round(d.value)}</text>` : `<text class="ax" x="${l + 4}" y="${y + 15}">${esc(d.note)}</text>`) + `<rect class="hit" x="0" y="${y - 7}" width="${w}" height="${row}"${tip(d.tip)}/>`;
+    }).join('') + refs.map(r => `<line class="ref" x1="${l + r.value * k}" x2="${l + r.value * k}" y1="${top - 4}" y2="${h}"/><text class="ax" x="${l + r.value * k}" y="13" text-anchor="${r.end ? 'end' : 'start'}">${esc(r.label)}</text>`).join(''));
+  }
+  window.Charts = { esc, bell, pie, bars, columns, line, diverging, heat, compact };
 })();

@@ -62,36 +62,36 @@ test('muscle rules', () => {
 test('Epley', () => { assert.equal(C.epley(100, 1), 100); near(C.epley(90, 10), 120); assert.equal(C.epley(100, 11), null); });
 test('lb and kg convert cleanly', () => { for (const v of [45, 137.5, 185, 226.25]) assert.equal(C.fromKg(C.toKg(v, 'lb'), 'lb'), v); assert.equal(C.fromKg(83.91, 'lb'), 185); });
 
-const B = 'Bench Press (Barbell)', sets = n => Array.from({ length: n }, () => [80, 8]);
+const BP = 'Bench Press (Barbell)', sets = n => Array.from({ length: n }, () => [80, 8]);
 test('carry-over: shortfall rolls on, is capped, and clears when done', () => {
-  const s = st({ plan: [item(B, 10)], workouts: [W('2026-12-01', [[B, ...sets(7)]]), W('2026-12-15', [[B, ...sets(15)]])] });
+  const s = st({ plan: [item(BP, 10)], workouts: [W('2026-12-01', [[BP, ...sets(7)]]), W('2026-12-15', [[BP, ...sets(15)]])] });
   const at = d => { const p = C.planWeek(s, d)[0]; return [p.target, p.carry, p.done]; };
   assert.deepEqual(at('2026-12-02'), [10, 0, 7]); assert.deepEqual(at('2026-12-07'), [10, 3, 0]); assert.deepEqual(at('2026-12-16'), [10, 5, 15]); assert.deepEqual(at('2026-12-21'), [10, 0, 0]);
   s.settings.carryCap = 0; assert.deepEqual(at('2026-12-07'), [10, 0, 0]);
 });
 test('carry-over: extra sets are not banked, tick items carry one, warm-ups do not count', () => {
   const t = item('Stretch', 1, { kind: 'tick', unit: 'days' });
-  const s = st({ plan: [item(B, 4), t], workouts: [W('2026-12-01', [[B, ...sets(9), [40, 10, 'W']]])] });
+  const s = st({ plan: [item(BP, 4), t], workouts: [W('2026-12-01', [[BP, ...sets(9), [40, 10, 'W']]])] });
   assert.equal(C.planWeek(s, '2026-12-01')[0].done, 9); assert.deepEqual(C.planWeek(s, '2026-12-08').map(p => p.carry), [0, 1]);
   assert.equal(C.planWeek(s, '2026-12-30')[1].carry, 1); s.ticks.push({ item: t.id, date: '2026-12-02' }); assert.equal(C.planWeek(s, '2026-12-08')[1].carry, 0);
 });
 test('carry-over: a new target leaves earlier weeks alone; ended items disappear', () => {
-  const i = item(B, 10); i.targets.push({ from: '2026-12-07', n: 4 }); const s = st({ plan: [i] });
+  const i = item(BP, 10); i.targets.push({ from: '2026-12-07', n: 4 }); const s = st({ plan: [i] });
   assert.equal(C.planWeek(s, '2026-12-01')[0].target, 10); assert.deepEqual([C.planWeek(s, '2026-12-08')[0].target, C.planWeek(s, '2026-12-08')[0].carry], [4, 5]);
   i.end = '2026-12-14'; assert.equal(C.planWeek(s, '2026-12-13').length, 1); assert.equal(C.planWeek(s, '2026-12-14').length, 0);
 });
 test('carry-over: an item added on Saturday owes two days, not a week', () => {
-  const i = item(B, 14); i.targets[0].from = '2026-12-05'; const s = st({ plan: [i] });
+  const i = item(BP, 14); i.targets[0].from = '2026-12-05'; const s = st({ plan: [i] });
   assert.equal(C.planWeek(s, '2026-12-05')[0].target, 14); assert.equal(C.planWeek(s, '2026-12-07')[0].carry, 4); assert.equal(C.planWeek(s, '2026-12-14')[0].carry, 7);
 });
 test('muscle items count half for secondary muscles', () => {
-  const s = st({ plan: [item('Triceps', 10, { kind: 'muscle', muscles: ['triceps'] })], workouts: [W('2026-12-01', [[B, ...sets(4)], ['Triceps Pushdown (Cable)', ...sets(3)]])] }); assert.equal(C.planWeek(s, '2026-12-02')[0].done, 5);
+  const s = st({ plan: [item('Triceps', 10, { kind: 'muscle', muscles: ['triceps'] })], workouts: [W('2026-12-01', [[BP, ...sets(4)], ['Triceps Pushdown (Cable)', ...sets(3)]])] }); assert.equal(C.planWeek(s, '2026-12-02')[0].done, 5);
 });
 test('weeks survive daylight saving and either start day', () => {
   assert.equal(C.weekOf('2026-11-01', 1), '2026-10-26'); assert.equal(C.weekOf('2026-11-01', 0), '2026-11-01'); assert.equal(C.nextWeek('2026-10-26'), '2026-11-02'); assert.equal(C.nextWeek('2026-03-02'), '2026-03-09');
 });
 test('balance: proportional lifter is balanced; one boosted lift stands out', () => {
-  const mk = k => st({ settings: { ...C.blankState().settings, reference: 'men' }, workouts: [W('2026-12-01', [[B, [206 * k, 1]], ['Squat (Barbell)', [251, 1]], ['Deadlift (Barbell)', [301, 1]], ['Overhead Press (Barbell)', [122, 1]], ['Bent Over Row (Barbell)', [184, 1]]])] });
+  const mk = k => st({ settings: { ...C.blankState().settings, reference: 'men' }, workouts: [W('2026-12-01', [[BP, [206 * k, 1]], ['Squat (Barbell)', [251, 1]], ['Deadlift (Barbell)', [301, 1]], ['Overhead Press (Barbell)', [122, 1]], ['Bent Over Row (Barbell)', [184, 1]]])] });
   for (const l of C.balance(mk(1), '2026-12-02').lifts) near(l.dev, 0); const b = C.balance(mk(1.2), '2026-12-02').lifts[0]; assert.equal(b.id, 'bench'); near(b.dev, 1.2 ** 0.8 - 1);
   assert.equal(C.muscleReport(mk(1.2), '2026-12-02').find(m => m.muscle === 'chest').status, 'strong');
   assert.equal(C.balance(st({}), '2026-12-02').lifts.length, 0);
@@ -102,14 +102,14 @@ test('trend recovers a known slope; noise reads as flat', () => {
   assert.equal(C.trendOf([0, 10, 20, 30, 40].map((d, i) => pt(d, 100 + (i % 2 ? 4 : -4)))).dir, 'flat'); assert.equal(C.trendOf([pt(0, 1), pt(1, 2)]), null);
 });
 test('records skip the first session; plateau found', () => {
-  const s = st({ workouts: [W('2026-10-01', [[B, [100, 5]]]), W('2026-10-08', [[B, [105, 5]]]), ...['2026-12-01', '2026-12-05', '2026-12-10', '2026-12-15'].map(d => W(d, [[B, [100, 5]]]))] });
-  assert.equal(C.records(s).length, 1); assert.equal(C.plateaus(s, '2026-12-16')[0].name, B);
+  const s = st({ workouts: [W('2026-10-01', [[BP, [100, 5]]]), W('2026-10-08', [[BP, [105, 5]]]), ...['2026-12-01', '2026-12-05', '2026-12-10', '2026-12-15'].map(d => W(d, [[BP, [100, 5]]]))] });
+  assert.equal(C.records(s).length, 1); assert.equal(C.plateaus(s, '2026-12-16')[0].name, BP);
 });
 test('next load: add weight at the top of the range, else add a rep', () => {
-  const s = st({ workouts: [W('2026-12-01', [[B, [185 * C.LB, 10], [185 * C.LB, 10]]])] }); near(C.nextLoad(s, B, '6-10').w, 190 * C.LB); near(C.nextLoad(s, B, '8-12').w, 185 * C.LB);
+  const s = st({ workouts: [W('2026-12-01', [[BP, [185 * C.LB, 10], [185 * C.LB, 10]]])] }); near(C.nextLoad(s, BP, '6-10').w, 190 * C.LB); near(C.nextLoad(s, BP, '8-12').w, 185 * C.LB);
 });
 test('suggestion stays within the session size and leads with unfinished work', () => {
-  const s = st({ plan: [item(B, 12), item('Squat (Barbell)', 4), item('Lat Pulldown (Cable)', 12)], workouts: [W('2026-12-07', [['Squat (Barbell)', ...sets(4)]])] }); s.settings.sessionSets = 6;
+  const s = st({ plan: [item(BP, 12), item('Squat (Barbell)', 4), item('Lat Pulldown (Cable)', 12)], workouts: [W('2026-12-07', [['Squat (Barbell)', ...sets(4)]])] }); s.settings.sessionSets = 6;
   const g = C.suggest(s, '2026-12-10'); assert.ok(g.reduce((n, x) => n + x.sets, 0) <= 6); assert.ok(!g.some(x => x.name === 'Squat (Barbell)' && !x.carry) || g[0].name !== 'Squat (Barbell)');
 });
 test('pull-ups use bodyweight when known', () => { assert.equal(C.loadOf('Pull Up', { w: 10 }, 80), 90); assert.equal(C.loadOf('Pull Up (Assisted)', { w: 20 }, 80), 60); assert.equal(C.loadOf('Pull Up', {}, null), null); });
@@ -118,35 +118,35 @@ test('planks count as sets though they have no reps; cardio never does', () => {
   assert.equal(C.planWeek(s, '2026-12-02')[0].done, 2); const w = C.weeklySets(s, ['2026-11-30'])['2026-11-30']; assert.equal(w.sets, 2); assert.equal(w.vol, 0);
 });
 test('two back-dated sessions at the same time are both kept', () => {
-  const a = W('2026-12-01', [[B, [80, 5]]]), b = { ...W('2026-12-01', [['Squat (Barbell)', [80, 5]]]), name: 'Legs' };
+  const a = W('2026-12-01', [[BP, [80, 5]]]), b = { ...W('2026-12-01', [['Squat (Barbell)', [80, 5]]]), name: 'Legs' };
   const m = C.mergeWorkouts([], [a, b]); assert.equal(m.added, 2); assert.equal(C.mergeWorkouts(m.workouts, [a, b]).added, 0);
 });
 test('data check finds unknown muscles, twin names and a typo; a clean log is clean', () => {
-  const days = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05'], clean = st({ workouts: days.map((d, i) => W(d, [[B, [80 + i, 8]]])) }); assert.deepEqual(C.checkData(clean), []);
-  const s = st({ workouts: days.map((d, i) => W(d, [[B, [i === 3 ? 180 : 80, 8]], ...(i === 5 ? [['Bench Press', [80, 8]], ['Mystery', [10, 8]]] : [])])) }), c = C.checkData(s);
-  assert.deepEqual(c.map(x => x.type).sort(), ['high', 'muscles', 'twin']); assert.equal(c.find(x => x.type === 'high').date, days[3]); assert.equal(c.find(x => x.type === 'twin').into, B);
-  s.plan = [item('Bench Press', 4)]; C.renameExercise(s, 'Bench Press', B); assert.equal(s.workouts[5].ex.length, 2); assert.equal(s.workouts[5].ex[0].sets.length, 2); assert.equal(s.plan[0].name, B); assert.equal('was' in s.workouts[5].ex[0], false);
+  const days = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05'], clean = st({ workouts: days.map((d, i) => W(d, [[BP, [80 + i, 8]]])) }); assert.deepEqual(C.checkData(clean), []);
+  const s = st({ workouts: days.map((d, i) => W(d, [[BP, [i === 3 ? 180 : 80, 8]], ...(i === 5 ? [['Bench Press', [80, 8]], ['Mystery', [10, 8]]] : [])])) }), c = C.checkData(s);
+  assert.deepEqual(c.map(x => x.type).sort(), ['high', 'muscles', 'twin']); assert.equal(c.find(x => x.type === 'high').date, days[3]); assert.equal(c.find(x => x.type === 'twin').into, BP);
+  s.plan = [item('Bench Press', 4)]; C.renameExercise(s, 'Bench Press', BP); assert.equal(s.workouts[5].ex.length, 2); assert.equal(s.workouts[5].ex[0].sets.length, 2); assert.equal(s.plan[0].name, BP); assert.equal('was' in s.workouts[5].ex[0], false);
 });
 test('an old export is analysed from its last workout', () => {
-  const s = st({ workouts: [W('2026-06-01', [[B, [80, 8]]])] }); assert.equal(C.statsDay(s, '2026-12-26'), '2026-06-01'); assert.equal(C.statsDay(s, '2026-06-10'), '2026-06-10');
-  near(C.nextLoad(s, B, '6-10', '2026-12-26').w, 155 * C.LB);
+  const s = st({ workouts: [W('2026-06-01', [[BP, [80, 8]]])] }); assert.equal(C.statsDay(s, '2026-12-26'), '2026-06-01'); assert.equal(C.statsDay(s, '2026-06-10'), '2026-06-10');
+  near(C.nextLoad(s, BP, '6-10', '2026-12-26').w, 155 * C.LB);
 });
 test('repeats use workout names, or the latest sessions when names are generic', () => {
-  const n = (d, name) => ({ ...W(d, [[B, [80, 8]]]), name }); assert.deepEqual(C.repeats(st({ workouts: [n('2026-12-01', 'Push'), n('2026-12-03', 'Pull'), n('2026-12-08', 'Push'), n('2026-12-10', 'pull')] })).map(o => [o.w.start.slice(8, 10), o.n]), [['10', 2], ['08', 2]]);
+  const n = (d, name) => ({ ...W(d, [[BP, [80, 8]]]), name }); assert.deepEqual(C.repeats(st({ workouts: [n('2026-12-01', 'Push'), n('2026-12-03', 'Pull'), n('2026-12-08', 'Push'), n('2026-12-10', 'pull')] })).map(o => [o.w.start.slice(8, 10), o.n]), [['10', 2], ['08', 2]]);
   assert.equal(C.repeats(st({ workouts: [n('2026-12-01', 'Evening Workout'), n('2026-12-03', 'Evening Workout')] })).length, 2);
 });
 test('total strength: 100 at the median, all movements equal, percentile matches the table', () => {
-  const s = st({ workouts: [W('2026-12-01', [[B, [206 * C.LB, 1]], ['Squat (Barbell)', [251 * C.LB, 1]], ['Deadlift (Barbell)', [301 * C.LB, 1]], ['Overhead Press (Barbell)', [122 * C.LB, 1]], ['Bent Over Row (Barbell)', [184 * C.LB, 1]]])] }); s.settings.reference = 'men';
+  const s = st({ workouts: [W('2026-12-01', [[BP, [206 * C.LB, 1]], ['Squat (Barbell)', [251 * C.LB, 1]], ['Deadlift (Barbell)', [301 * C.LB, 1]], ['Overhead Press (Barbell)', [122 * C.LB, 1]], ['Bent Over Row (Barbell)', [184 * C.LB, 1]]])] }); s.settings.reference = 'men';
   near(C.totalStrength(s, '2026-12-02').score, 100, 1e-9); s.workouts[0].ex[0].sets[0].w *= 2; near(C.totalStrength(s, '2026-12-02').score, 100 * 2 ** 0.2, 1e-9);
   const EX = require('../../../play/carryover/js/exercises.js'), bench = EX.REFERENCE[0]; for (const [w, p] of [[135, 5], [180, 20], [225, 50], [265, 80], [310, 95]]) assert.equal(C.percentileOf(bench, 'men', 180 * C.LB, w * C.LB), p);
   near(C.medianFor(bench, 'men', 180 * C.LB), 225 * C.LB, 1e-9); assert.equal(C.percentileOf(bench, 'both', 80, 100), null);
 });
 test('strength history ignores lifts that come and go', () => {
-  const five = [[B, [100, 5]], ['Squat (Barbell)', [120, 5]], ['Deadlift (Barbell)', [150, 5]]], s = st({ workouts: [W('2025-01-05', five), W('2025-06-05', five), W('2025-12-05', [...five, ['Overhead Press (Barbell)', [150, 5]]])] }), h = C.strengthHistory(s, '2025-12-20');
+  const five = [[BP, [100, 5]], ['Squat (Barbell)', [120, 5]], ['Deadlift (Barbell)', [150, 5]]], s = st({ workouts: [W('2025-01-05', five), W('2025-06-05', five), W('2025-12-05', [...five, ['Overhead Press (Barbell)', [150, 5]]])] }), h = C.strengthHistory(s, '2025-12-20');
   assert.ok(h.length > 5); for (const p of h) near(p.score, h[0].score, 1e-9);
 });
 test('a muscle is judged on strength, not on sets, and unmeasured muscles are not called weak', () => {
-  const s = st({ workouts: [W('2026-06-01', [['Squat (Barbell)', [140, 1]], ['Deadlift (Barbell)', [110, 1]], ['Bent Over Row (Barbell)', [84, 1]]]), W('2026-12-01', [[B, ...Array.from({ length: 12 }, () => [94, 1])]])] }); s.settings.reference = 'men'; const m = Object.fromEntries(C.muscleReport(s, '2026-12-02').map(x => [x.muscle, x]));
+  const s = st({ workouts: [W('2026-06-01', [['Squat (Barbell)', [140, 1]], ['Deadlift (Barbell)', [110, 1]], ['Bent Over Row (Barbell)', [84, 1]]]), W('2026-12-01', [[BP, ...Array.from({ length: 12 }, () => [94, 1])]])] }); s.settings.reference = 'men'; const m = Object.fromEntries(C.muscleReport(s, '2026-12-02').map(x => [x.muscle, x]));
   assert.equal(m.quads.status, 'strong'); assert.equal(m.quads.sets, 0); assert.equal(m.hamstrings.status, 'behind'); assert.equal(m.calves.status, 'unrated');
 });
 test('trackers are ticks: no sets, never suggested, still a training day', () => {
@@ -193,4 +193,35 @@ test('Checking off inside a workout in progress', () => {
   C.checkOff(A, 'Squat (Barbell)', 3, true); const l = C.withActive(st({}), A).workouts[0].ex[0].sets;
   assert.deepEqual(l, [{ ok: true }, { w: 90, r: 5 }, { ok: true }]);
   A.ex[0].sets[0].r = 5; assert.equal(C.withActive(st({}), A).workouts[0].ex[0].sets[0].ok, undefined);
+});
+const BENCH = 'Bench Press (Barbell)', dayN = i => C.dayKey(C.addDays(C.parseDay('2026-01-05'), i));
+test('Personal record rate: skips the first three sessions and uses a trailing window', () => {
+  const s = st({ workouts: [100, 105, 110, 115, 115, 120, 90].map((w, i) => W(dayN(i * 7), [[BENCH, [w, 5]]])) });
+  const p = C.prEvents(s); assert.deepEqual(p.filter(x => x.kind === 'e1').map(x => x.date), [dayN(21), dayN(35)]);
+  assert.deepEqual(p.filter(x => x.kind === 'w').length, 2); assert.deepEqual(p.filter(x => x.kind === 'vol').length, 2);
+  const r = C.prRate(p.filter(x => x.kind === 'e1'), dayN(0), dayN(0), dayN(42), 28);
+  assert.equal(r[0].date, dayN(27)); assert.equal(r.at(-1).date, dayN(42)); assert.equal(r.at(-1).n, 2); near(r.at(-1).rate, 2 * 30 / 28);
+  assert.equal(C.prRate(p, dayN(0), dayN(0), dayN(10), 28).length, 0);
+  assert.equal(C.countIn(p.filter(x => x.kind === 'w'), dayN(21), dayN(34)), 1);
+});
+test('Body-part shares add up to every set, helping muscles at half', () => {
+  const s = st({ workouts: [W('2026-12-01', [[BENCH, [100, 5], [100, 5]], ['Squat (Barbell)', [100, 5]]])] }), r = C.bodyShare(s, '2026-11-01', '2026-12-02');
+  const m = {}; for (const w of s.workouts) for (const e of w.ex) { const x = C.musclesOf(e.name); for (const k of x.p) m[k] = (m[k] || 0) + e.sets.length; for (const k of x.s) m[k] = (m[k] || 0) + e.sets.length / 2; }
+  near(r.total, C.sum(Object.values(m))); near(C.sum(r.groups.map(g => g.share)), 1); assert.equal(r.groups.find(g => g.id === 'chest').sets, 2); assert.equal(r.groups.find(g => g.id === 'legs').days, 1);
+  assert.equal(C.bodyShare(s, '2020-01-01', '2020-02-01').total, 0);
+  assert.deepEqual(Object.values(C.BODY).flatMap(g => g.muscles).sort(), [...require('../../../play/carryover/js/exercises.js').MUSCLES].sort());
+});
+test('Score and percentile share one bell curve; the median lifter is at the middle', () => {
+  const s = st({}); s.settings.reference = 'men'; s.settings.bodyweight = 180 * C.LB; const f = C.spread(s);
+  near(C.scoreZ(100, f), 0); near(C.scoreZ(C.zScore(1.3, f), f), 1.3, 1e-9); near(C.scoreZ(C.zScore(-0.7, f), f), -0.7, 1e-9); assert.ok(f.up > 0.1 && f.up < 0.6 && f.down > 0.1 && f.down < 0.8);
+  near(C.normCdf(0), 0.5, 1e-6); near(C.normCdf(1.645), 0.95, 1e-3); near(C.normCdf(-0.842), 0.2, 1e-3);
+});
+test('Muscle groups: strength is the mean of rated muscles, improvement comes from real trends', () => {
+  const lift = (i, k) => [[BENCH, [100 * k, 5]], ['Squat (Barbell)', [120, 5]], ['Bent Over Row (Barbell)', [80, 5]], ['Deadlift (Barbell)', [150, 5]], ['Overhead Press (Barbell)', [50, 5]]];
+  const s = st({ workouts: Array.from({ length: 12 }, (_, i) => W(dayN(i * 7), lift(i, 1 + i * 0.01))) }); s.settings.reference = 'men';
+  const r = C.bodyStrength(s, dayN(80), 365), g = id => r.groups.find(x => x.id === id);
+  near(g('chest').score, r.muscles.chest.score); const legs = ['quads', 'hamstrings', 'glutes', 'calves'].map(m => r.muscles[m].score).filter(Boolean); near(g('legs').score, Math.exp(C.mean(legs.map(Math.log))));
+  assert.ok(g('legs').missing.includes('calves')); assert.equal(g('core').score, null);
+  assert.ok(r.muscles.chest.trend.slope > 3); assert.equal(r.muscles.chest.trend.dir, 'up'); near(r.muscles.quads.trend.slope, 0, 1e-6); assert.equal(r.muscles.quads.trend.dir, 'flat'); assert.equal(r.muscles.calves.trend, null);
+  near(r.muscles.chest.dev, r.muscles.chest.score / r.total - 1);
 });

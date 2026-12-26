@@ -2,7 +2,7 @@
 (async function () {
   const C = Core, { esc } = Charts, $ = s => document.querySelector(s);
   const view = $('#view'), sheet = $('#sheet');
-  let S, A = null, tab = 'today', range = 84, picked = null, week = null, shown = 2, sub = 'start', exq = '', checkOpen = false, sheetState = null, sheetActs = {}, timerEnd = 0, timerOf = 0, audio = null;
+  let S, A = null, tab = 'today', range = 84, picked = null, week = null, shown = 2, sub = 'start', exq = '', checkOpen = false, stat = 'strength', bellOf = 'total', bodyMode = 'strength', bodyDays = 365, muscle = null, prKind = 'e1', prWin = 56, pieOf = null, sheetState = null, sheetActs = {}, timerEnd = 0, timerOf = 0, audio = null;
 
   // ---------- words and numbers
   const today = () => C.dayKey(new Date()), unit = () => S.settings.unit;
@@ -321,8 +321,9 @@
     const mins = inR.filter(x => x.min && x.min <= 300).map(x => x.min);
     let streak = 0; { const has = new Set(S.workouts.map(x => C.weekOf(x.start, S.settings.weekStart))); let k = C.weekOf(now, S.settings.weekStart); if (!has.has(k)) k = C.dayKey(C.addDays(C.parseDay(k), -7)); while (has.has(k)) { streak++; k = C.dayKey(C.addDays(C.parseDay(k), -7)); } }
     let h = `<div class="head"><h1>Stats</h1></div>${t !== now ? stale(t) : ''}${C.checkData(S).length ? `<button class="plain" style="margin-bottom:8px" data-act="check">Some entries in your data may be skewing these. Check now</button>` : ''}${segs([[28, '4 wk'], [84, '12 wk'], [182, '6 mo'], [365, '1 yr'], [0, 'All']], range, 'range')}
-      <div class="card nums">${[[inR.length, 'workouts'], [n1(inR.length / Math.max(1, (C.daysBetween(from < first ? first : from, t) + 1) / 7)), 'a week'], [Charts.compact(tot.sets), 'working sets'], [`${big(tot.vol)}`, `${unit()} lifted`], [rr.length, 'records'], [mins.length ? Math.round(C.median(mins)) : '–', 'min, typical'], [streak, 'weeks in a row']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
+      <div class="card nums">${[[inR.length, 'workouts'], [n1(inR.length / Math.max(1, (C.daysBetween(from < first ? first : from, t) + 1) / 7)), 'a week'], [Charts.compact(tot.sets), 'working sets'], [`${big(tot.vol)}`, `${unit()} lifted`], [rr.length, 'records'], [mins.length ? Math.round(C.median(mins)) : '–', 'min, typical'], [streak, 'weeks in a row']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>${segs([['strength', 'Strength'], ['progress', 'Progress'], ['training', 'Training']], stat, 'stat')}`;
 
+    if (stat === 'strength') {
     // Total strength
     const bal = C.balance(S, t), T = bal.total, sx = S.settings.reference, bwt = S.settings.bodyweight;
     const who = `the median ${sx === 'men' ? 'man' : 'woman'}${bwt ? ' at your bodyweight' : ''} who logs workouts`;
@@ -338,6 +339,8 @@
     if (T.big3) h += `<p style="margin-top:12px"><b>${est(T.big3)}</b> estimated for bench, squat and deadlift combined: ${T.big.map(l => est(l.e1)).join(', ')}</p>`;
     h += `<div class="two"><label><span>Compare with</span><select data-set="reference">${[['both', 'Choose'], ['men', "Men's medians"], ['women', "Women's medians"]].map(([v, x]) => `<option value="${v}"${sx === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label><span>Bodyweight, ${unit()}</span><input inputmode="decimal" data-set="bodyweight" value="${bwt ? C.fromKg(bwt, unit()) : ''}"></label></div>${!bwt ? '<p class="soft small">Add your bodyweight for a score matched to your size and a percentile for each barbell lift.</p>' : ''}</div>`;
 
+    if (T.score && sx !== 'both') h += bellCard(S, bal, C.bodyStrength(S, t, bodyDays), w);
+    if (T.score) h += bodyCard(S, C.bodyStrength(S, t, bodyDays), w);
     // Strength balance
     if (bal.lifts.length) h += `<h2>Strength balance</h2><p class="soft">Each lift's best of the last year against your overall strength. ≈ marks a rougher comparison.</p><div class="card chart">${Charts.diverging(bal.lifts.map(l => ({ label: l.label + (l.modelled ? ' ≈' : ''), value: l.dev, tip: `${l.name}\n${est(l.e1)} on ${date(l.date)}\n${est(l.expected)} would match the rest\nBest ever ${est(l.peak)}` })), w, 'Strength balance by lift')}${table(['Lift', 'Date', '1RM', 'To match', 'Best ever'], bal.lifts.map(l => [l.label, date(l.date), est(l.e1), est(l.expected), est(l.peak)]))}</div>`;
 
@@ -345,6 +348,9 @@
     const rep = C.muscleReport(S, t, now), rated = rep.filter(r => r.dev != null), not = rep.filter(r => r.dev == null);
     h += `<h2>Where to work</h2>${rated.length ? `<p class="soft">Muscles from weakest to strongest, relative to your own overall strength.</p><div class="list">${rated.map(r => `<div><div class="row between"><h3>${cap(r.muscle)}</h3><span class="tag ${r.status}">${STATUS[r.status]}</span></div><span class="soft small">${muscleWhy(r)}</span></div>`).join('')}</div>` : ''}<details class="card"><summary>${pl(not.length, 'muscle')} not rated for strength</summary><p class="soft small">Machine weights differ between gyms, so they can't be compared with a standard. Sets are shown instead.</p>${not.map(r => `<p class="row between" style="margin:0 0 6px"><span>${cap(r.muscle)}</span><span class="soft small">${setsWhy(r)}</span></p>`).join('')}</details>`;
 
+    }
+    if (stat === 'training') {
+    h += pieCard(S, from, t);
     // Weekly sets per muscle
     const hw = wks.slice(-(w < 500 ? 12 : 20)), lv = v => v <= 0 ? 0 : v < 4 ? 1 : v < 8 ? 2 : v < 12 ? 3 : v < 18 ? 4 : 5;
     h += `<h2>Sets per muscle each week</h2><p class="soft small">${[['0', 0], ['under 4', 1], ['4–8', 2], ['8–12', 3], ['12–18', 4], ['18+', 5]].map(([a, q]) => `<span class="key" style="background:var(--q${q})"></span>${a}`).join(' &nbsp;')}</p><div class="card chart">${Charts.heat(EX.MUSCLES.map(m => ({ label: cap(m), cells: hw.map(k => ({ level: lv(wd[k].muscles[m] || 0), tip: `${cap(m)}, week of ${date(k)}\n${pl(wd[k].muscles[m] || 0, 'set')}` })) })), hw.map(k => date(k)), w, 'Weekly sets per muscle')}${table(['Muscle', ...hw.map(k => date(k))], EX.MUSCLES.map(m => [cap(m), ...hw.map(k => n1(wd[k].muscles[m] || 0))]))}</div>`;
@@ -364,6 +370,9 @@
     for (const x of S.workouts) { const d = x.start.slice(0, 10); byDay[d] = (byDay[d] || 0) + C.sum(x.ex.map(e => C.hardSets(e.name, e.sets, S.exercises))); }
     h += `<h2>Training days</h2><p class="soft small">${[['rest', 0], ['1–7 sets', 2], ['8–14', 3], ['15–21', 4], ['22+', 5]].map(([a, q]) => `<span class="key" style="background:var(--q${q})"></span>${a}`).join(' &nbsp;')}</p><div class="card chart">${Charts.heat(Array.from({ length: 7 }, (_, d) => ({ label: C.addDays(C.parseDay(cs[0]), d).toLocaleDateString(undefined, { weekday: 'short' }), cells: cs.map(k => { const x = C.dayKey(C.addDays(C.parseDay(k), d)), n = byDay[x]; return x > t ? null : { level: n == null ? 0 : n < 8 ? 2 : n < 15 ? 3 : n < 22 ? 4 : 5, tip: `${date(x)}\n${n == null ? 'Rest' : n ? pl(n, 'set') : 'Trained, no sets logged'}` }; }) })), cs.map(k => date(k)), w, 'Training days', 44)}</div>`;
 
+    }
+    if (stat === 'progress') {
+    h += prCard(S, first, from, t, w);
     // One exercise
     const used = C.useCounts(S), names = Object.keys(used).filter(n => used[n]).sort((a, b) => used[b] - used[a]); if (!names.includes(picked)) picked = names[0];
     h += `<h2 id="one">One exercise</h2><select aria-label="Exercise" data-in="picked" style="background:var(--card)">${names.map(n => `<option${n === picked ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>${oneExercise(picked, from, w)}`;
@@ -372,7 +381,58 @@
     const pls = C.plateaus(S, t);
     h += `<h2>Stalled lifts</h2>${pls.length ? `<p class="soft">Four or more sessions in six weeks without beating the earlier best.</p><div class="list">${pls.slice(0, 12).map(p => `<button class="link" data-act="see" data-v="${esc(p.name)}">${esc(p.name)}<span class="soft small" style="display:block;font-weight:400">${est(p.now)} now, best ${est(p.best)} on ${date(p.since)}</span></button>`).join('')}</div>` : '<p class="soft">None right now.</p>'}`;
     h += `<h2>Records</h2>${rr.length ? `<div class="list">${[...rr].reverse().slice(0, 15).map(r => `<button class="link" data-act="see" data-v="${esc(r.name)}">${esc(r.name)}<span class="soft small" style="display:block;font-weight:400">${date(r.date)}: ${esc(setText(r.set))}, estimated 1RM ${est(r.e1)} (${pct((r.e1 / r.old - 1) * 100)})</span></button>`).join('')}</div>` : '<p class="soft">None in this period.</p>'}`;
+    }
     return h + method();
+  }
+  const rate = t => `${t.slope > 0 ? '+' : t.slope < 0 ? '−' : ''}${Math.abs(t.slope).toFixed(1)} ± ${t.se.toFixed(1)}% a month`;
+  const about = t => t.dir === 'flat' ? 'no clear change' : t.dir === 'up' ? 'improving' : 'declining';
+  // ---------- the bell curve
+  function bellCard(S, bal, body, w) {
+    const T = bal.total, lifts = T.lifts.filter(l => C.liftCurve(S, l)), gs = body.groups.filter(g => g.score), who = S.settings.reference;
+    const opts = [['total', 'Total strength'], ...gs.map(g => ['g:' + g.id, g.label]), ...lifts.map(l => ['l:' + l.id, l.label])]; if (!opts.some(o => o[0] === bellOf)) bellOf = 'total';
+    const lift = bellOf[0] === 'l' && lifts.find(l => 'l:' + l.id === bellOf), g = gs.find(g => 'g:' + g.id === bellOf), score = g ? g.score : T.score, c = lift ? C.liftCurve(S, lift) : C.scoreCurve(S, score), f = v => lift ? String(Math.round(C.fromKg(v, unit()))) : String(Math.round(v));
+    const mine = lift ? est(lift.e1) : String(Math.round(score)), name = opts.find(o => o[0] === bellOf)[1];
+    return `<h2>Where you sit</h2><div class="card"><select aria-label="Show on the curve" data-in="bell">${opts.map(([v, n]) => `<option value="${v}"${v === bellOf ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <p style="margin:12px 0 0"><b>${mine}</b> beats about <b>${c.pct}%</b> of ${who === 'men' ? 'men' : 'women'} who log workouts${S.settings.bodyweight ? ' at your bodyweight' : ''}.</p>
+      <div class="chart">${Charts.bell(c.z, c.marks.map((m, i) => ({ z: m.z, label: f(m.v), sub: ['5%', '20%', '50%', '80%', '95%'][i] })), w, `${name}: ahead of about ${c.pct}%`, `${name}\n${mine}, ahead of about ${c.pct}%`)}</div>
+      <p class="soft small">${lift ? `Estimated 1RM in ${unit()}, with the share of lifters below each mark.` : 'Score, with the share of lifters below each mark. The width is borrowed from single lifts, so this percentile is an estimate.'} People who log workouts are stronger than the general public.${S.settings.bodyweight ? '' : ' Add your bodyweight above to compare with people your size and to see single lifts.'}</p></div>`;
+  }
+  // ---------- the body
+  function bodyCard(S, B, w) {
+    const str = bodyMode === 'strength', M = B.muscles, sc = v => Math.round(v), bin = (v, a, b) => v <= -b ? 'n2' : v <= -a ? 'n1' : v < a ? 'z0' : v < b ? 'p1' : 'p2';
+    const cls = m => { const x = M[m]; return str ? (x.dev == null ? 'na' : bin(x.dev, 0.1, 0.2)) : !x.trend ? 'na' : x.trend.dir !== 'flat' ? (x.trend.slope > 0 ? 'p2' : 'n2') : Math.abs(x.trend.slope) < 0.2 ? 'z0' : x.trend.slope > 0 ? 'p1' : 'n1'; };
+    const say = m => { const x = M[m]; return str ? (x.score ? `Score ${sc(x.score)}, ${whole(x.dev)} against your overall strength` : 'Not rated: no recent lift with a standard') : x.trend ? `${rate(x.trend)}, ${about(x.trend)}` : 'Not enough logged weights in this period'; };
+    const info = m => ({ cls: cls(m), tip: `${cap(m)}\n${say(m)}` }), x = muscle && M[muscle];
+    const key = str ? [['n2', '20%+ weaker'], ['n1', '10–20% weaker'], ['z0', 'In line'], ['p1', '10–20% stronger'], ['p2', '20%+ stronger'], ['na', 'Not rated']] : [['p2', 'Clear gain'], ['n2', 'Clear loss'], ['p1', 'Up, may be noise'], ['n1', 'Down, may be noise'], ['z0', 'Flat'], ['na', 'Too little data']];
+    let h = `<h2>Your body</h2>${segs([['strength', 'Strength'], ['improve', 'Improvement']], bodyMode, 'bodyMode')}<div class="card">${str ? '<p class="soft small">Each muscle against your own overall strength.</p>' : `<p class="soft small">How fast each muscle's lifts are changing. A change is clear when it's more than twice its error.</p>${segs([[182, '6 mo'], [365, '1 yr'], [100000, 'All']], bodyDays, 'bodyDays')}`}
+      ${Body(info, muscle)}<p class="small keys">${key.map(([c, t]) => `<span><i class="sw ${c}"></i>${t}</span>`).join('')}</p>`;
+    h += x ? `<div class="picked"><h3>${cap(muscle)}</h3><p class="small" style="margin:0">${say(muscle)}.${str ? (x.lifts.length ? ` From ${x.lifts.map(l => `${esc(l.label.toLowerCase())} ${est(l.e1)} (${sc(l.score)})`).join(', ')}.` : '') : x.from.length ? ` From ${[...x.from].sort((a, b) => b.n - a.n).slice(0, 5).map(t => `${esc(t.name)} ${t.slope > 0 ? '+' : t.slope < 0 ? '−' : ''}${Math.abs(t.slope).toFixed(1)}%`).join(', ')}${x.from.length > 5 ? ` and ${x.from.length - 5} more` : ''}.` : ''}</p></div>` : '<p class="soft small" style="margin:0">Tap a muscle for its numbers.</p>';
+    h += table(['Muscle', 'Score', 'Against overall', 'Change a month'], EX.MUSCLES.map(m => [cap(m), M[m].score ? sc(M[m].score) : '–', M[m].dev == null ? '–' : whole(M[m].dev), M[m].trend ? rate(M[m].trend).replace(' a month', '') : '–'])) + '</div>';
+    const G = B.groups, over = B.total;
+    h += `<h2>Strength by body part</h2><p class="soft">The average score of the rated muscles in each part. 100 is the median lifter.</p><div class="card chart">${Charts.bars(G.map(g => ({ label: g.label, value: g.score, note: 'Not rated', tip: g.score ? `${g.label}: ${sc(g.score)}\n${whole(g.dev)} against your overall ${sc(over)}\nFrom ${g.rated.join(', ')}` : `${g.label}\nNo recent lift with a standard` })), w, 'Strength score by body part', over < 100 ? [{ value: over, label: `You ${sc(over)}`, end: true }, { value: 100, label: 'Median' }] : [{ value: 100, label: 'Median', end: true }, { value: over, label: `You ${sc(over)}` }])}
+      <table class="data" style="margin-top:12px"><tr><th>Part</th><th class="n">Score</th><th class="n">vs you</th><th class="n">Monthly</th></tr>${G.map(g => `<tr><td>${g.label}</td><td class="n">${g.score ? sc(g.score) : '–'}</td><td class="n">${g.dev == null ? '–' : whole(g.dev)}</td><td class="n">${g.trend ? rate(g.trend).replace(' a month', '') : '–'}</td></tr>`).join('')}</table>
+      <p class="soft small" style="margin:10px 0 0">“vs you” compares with your overall score. Monthly is the change in 1RM a month over ${bodyDays === 182 ? 'the last 6 months' : bodyDays === 365 ? 'the last year' : 'your whole log'}; pick the period under Improvement.${G.some(g => g.score && g.missing.length) ? ` Not included, because they have no recent lift with a standard: ${G.filter(g => g.score).flatMap(g => g.missing).join(', ')}.` : ''}</p></div>`;
+    return h;
+  }
+  // ---------- how often records come
+  function prCard(S, first, from, t, w) {
+    const all = C.prEvents(S), kinds = [['e1', '1RM'], ['w', 'Weight'], ['vol', 'Volume']], ev = all.filter(e => e.kind === prKind), start = from < first ? first : from, days = C.daysBetween(start, t) + 1, n = C.countIn(ev, start, t);
+    const per = (n, d) => `${n1(n * 30 / d)} ± ${n1(Math.sqrt(n) * 30 / d)}`, b1 = C.dayKey(C.addDays(C.parseDay(start), -1)), b0 = C.dayKey(C.addDays(C.parseDay(start), -days)), had = range && b0 >= first, m = had ? C.countIn(ev, b0, b1) : 0, gap = n - m, clear = Math.abs(gap) > 2 * Math.sqrt(n + m);
+    const pts = C.prRate(ev, first, start, t, prWin), what = { e1: 'a best estimated 1RM', w: 'a heaviest set', vol: 'the most weight × reps in one session' }[prKind];
+    return `<h2>Record rate</h2>${segs(kinds, prKind, 'prKind')}<div class="card"><p class="total"><b>${n1(n * 30 / days)}</b><span>records a month in this period (${n} in ${pl(days, 'day')})</span></p>
+      ${had ? `<p>${clear ? (gap > 0 ? '<b class="up">Faster</b> than' : '<b class="down">Slower</b> than') : 'No clear difference from'} the ${pl(days, 'day')} before: ${per(n, days)} now, ${per(m, days)} then.</p>` : ''}
+      <label><span>Running rate over the last</span><select data-in="prWin">${[[28, '4 weeks'], [56, '8 weeks'], [84, '12 weeks'], [182, '6 months']].map(([v, x]) => `<option value="${v}"${v === prWin ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+      ${pts.length > 1 ? `<div class="chart">${Charts.line(pts.map(p => ({ t: Math.round(C.parseDay(p.date) / 864e5), y: p.rate, label: date(p.date), tip: `${date(p.date)}\n${n1(p.rate)} a month\n${pl(p.n, 'record')} in the ${prWin === 182 ? '6 months' : prWin / 7 + ' weeks'} before` })), w, 'Records a month, running rate')}</div>${table(['Date', 'A month', 'In window'], [...pts].reverse().map(p => [date(p.date), n1(p.rate), p.n]))}` : '<p class="soft">Your log is shorter than this window. Pick a shorter one.</p>'}
+      <p class="soft small" style="margin:10px 0 0">A record here is ${what} for an exercise, counted from its fourth session. The rate also falls when you train less, log fewer weights, or have trained an exercise for years.</p></div>`;
+  }
+  // ---------- what you train
+  function pieCard(S, from, t) {
+    const B = C.bodyShare(S, from, t), G = B.groups, days = range || 0, P = days ? C.bodyShare(S, C.dayKey(C.addDays(C.parseDay(from), -days)), C.dayKey(C.addDays(C.parseDay(from), -1))) : null; if (!B.total) return '<h2>What you train</h2><p class="soft">No sets in this period.</p>';
+    const p = v => v > 0 && v < 0.005 ? '<1%' : Math.round(v * 100) + '%', many = G.filter(g => g.muscles.length > 1), sel = many.find(g => g.id === pieOf) || [...many].sort((a, b) => b.sets - a.sets)[0];
+    const key = (c, name, share, sets, d) => `<div class="row between"><span><i class="sw ${c}"></i>${name}</span><span><b>${esc(p(share))}</b> <span class="soft small">${pl(sets, 'set')}, ${pl(d, 'day')}</span></span></div>`;
+    return `<h2>What you train</h2><p class="soft">Share of your sets by body part. A helping muscle counts half.</p><div class="card pies">${Charts.pie(G.map((g, i) => ({ value: g.sets, cls: 'c' + (i + 1), tip: `${g.label}: ${p(g.share)}\n${pl(g.sets, 'set')} on ${pl(g.days, 'day')}` })), 170, 'Share of sets by body part')}<div class="keylist">${G.map((g, i) => key('c' + (i + 1), g.label, g.share, g.sets, g.days)).join('')}</div></div>
+      <h3 style="margin-top:20px">Within one part</h3>${segs(many.map(g => [g.id, g.label]), sel.id, 'pieOf')}<div class="card pies">${sel.sets ? Charts.pie(sel.muscles.map((m, i) => ({ value: m.sets, cls: 'k' + (i + 1), tip: `${cap(m.muscle)}: ${p(m.share)}\n${pl(m.sets, 'set')}` })), 170, `Share of ${sel.label} sets by muscle`) : ''}<div class="keylist">${sel.muscles.map((m, i) => key('k' + (i + 1), cap(m.muscle), m.share, m.sets, m.days)).join('')}</div></div>
+      ${P && P.total ? table(['Part', 'Now', 'Period before'], G.map((g, i) => [g.label, p(g.share), p(P.groups[i].share)])) : ''}`;
   }
   function oneExercise(name, from, w) {
     const today = () => C.statsDay(S, C.dayKey(new Date()));
@@ -397,6 +457,10 @@
     <p><b>Sets per muscle.</b> Primary muscles count 1, secondary muscles 0.5, warm-ups 0. The <a href="https://sportrxiv.org/index.php/server/preprint/view/460" target="_blank" rel="noopener">Pelland et al. meta-regression</a> (a preprint) found this weighting had the strongest support of the three it compared. Which muscles are secondary is my assignment, and you can change it per exercise.</p>
     <p><b>Total strength.</b> Each lift's best of the last 12 months is divided by a reference median, so 100 is the median lifter. Lifts are averaged (geometric mean) within five movements, then the five count equally, so doing many chest exercises doesn't raise the score. The history steps back month by month using only lifts present at both ends of each step. Because it looks back a year, it is slow to show a loss.</p>
     <p><b>References.</b> Barbell lifts use <a href="https://gravitus.com/strength-standards/" target="_blank" rel="noopener">Gravitus strength standards</a> (CC BY, accessed December 26, 2026), measured from people who log workouts there. Following their method, these scores use the Brzycki formula, weight × 36 / (37 − reps), with reps capped at 10 and reps in reserve added from RPE. Lifts marked ≈ use ratios from the <a href="https://fitnessvolt.com/strength-standards/" target="_blank" rel="noopener">FitnessVolt model</a>, which is an editorial estimate and not measured data, so they count half.</p>
+    <p><b>Bell curve.</b> Single lifts use the measured 5th, 20th, 50th, 80th and 95th percentiles. No one has measured the spread of this combined score, so it uses the average log-spread of the eight measured lifts. People aren't equally strong at everything, so a combined score really varies less than one lift, and your true percentile is probably further from 50% than shown.</p>
+    <p><b>Body parts.</b> A muscle's score averages its compared lifts, and a body part averages its rated muscles equally. The body-part groupings are mine: traps and lower back count as back.</p>
+    <p><b>Improvement.</b> The slope of estimated 1RM for each exercise with four or more sessions over at least six weeks, averaged with weight by number of sessions. It counts as a change only beyond two standard errors. If you only log weights on record days, it will read high.</p>
+    <p><b>Record rate.</b> The ± is √n counting error. Records also get rarer the longer you train, even while you improve, and day-to-day noise produces a few on its own.</p>
     <p><b>Where to work.</b> A muscle's strength comes from the compared lifts that train it directly. 10% below your overall strength is "needs work" and 10% above is "overly strong". That cut-off is a judgement. Limb length and technique shift these ratios, and light training sets read low, so a heavy set of 3 to 6 is the best way to check a surprising result.</p>
     <p><b>Suggested sessions</b> use your plan first, then weight 75% on strength and 25% on missing sets. That split is a heuristic.</p>
     <p><b>Trend.</b> Ordinary least squares on each session's best 1RM. It counts as rising or falling only when the slope exceeds two standard errors. Sessions are treated as independent, which makes the error a little too small.</p>
@@ -493,7 +557,8 @@
     tick(b) { const p = S.plan.find(x => x.id === b.dataset.id); if (p.kind === 'exercise') { const l = C.planWeek(live(), today()).find(x => x.item === p), n = Object.keys(C.useCounts(live())).find(n => C.norm(n) === C.norm(p.name)) || p.name; return check(n, p.unit === 'sets' && l ? Math.max(1, Math.min(C.usualSets(S, n), Math.ceil(l.left))) : null); } S.ticks.push({ item: p.id, date: today() }); save(); draw(); toast(`Added one to ${p.name}. Tap its name under Week to undo.`); },
     addItem() { open(`<h2>Add one item</h2><label><span>Exercise, muscle or anything else</span><input id="one1" placeholder="Bench press 4x8"></label><div class="foot"><button data-act="close">Cancel</button><button class="main" data-act="ok">Next</button></div>`, { ok() { const v = $('#one1').value, r = C.readList(v, S); if (!r.items.length) return toast('Type a name first'); previewList(r, 'plan', v); } }); },
     async copyPlan() { const wk = C.weekOf(today(), S.settings.weekStart), t = C.writeList(S.plan.filter(p => !p.end).map(p => ({ ...p, n: C.targetAt(p, wk) }))); if (!t) return toast('Your plan is empty'); try { await navigator.clipboard.writeText(t); toast('Plan copied'); } catch (e) { open(`<h2>Your plan</h2><textarea readonly>${esc(t)}</textarea><div class="foot"><button class="main" data-act="close">Close</button></div>`); } },
-    range(b) { range = +b.dataset.v; draw(); }, see(b) { picked = b.dataset.v; draw(); $('#one').scrollIntoView(); },
+    range(b) { range = +b.dataset.v; draw(); }, stat(b) { stat = b.dataset.v; draw(); }, bodyMode(b) { bodyMode = b.dataset.v; draw(); }, bodyDays(b) { bodyDays = +b.dataset.v; draw(); }, muscle(b) { muscle = muscle === b.dataset.v ? null : b.dataset.v; draw(); }, prKind(b) { prKind = b.dataset.v; draw(); }, pieOf(b) { pieOf = b.dataset.v; draw(); },
+    see(b) { stat = 'progress'; picked = b.dataset.v; draw(); $('#one').scrollIntoView(); },
     backup() { download(`carryover-backup-${today()}.json`, JSON.stringify({ app: 'carryover', exported: C.stamp(new Date()), ...S }), 'application/json'); toast('Backup saved'); },
     csv() { download(`carryover-workouts-${today()}.csv`, C.writeCSV(S), 'text/csv'); toast('CSV exported'); },
     wipe() { confirmSheet('Delete everything?', `All ${pl(S.workouts.length, 'workout')}, your plan, templates and settings. Save a backup first if you might want them.`, 'Delete everything', () => { S = C.blankState(); A = null; stopTimer(); save(); saveA(); draw(true); }); },
@@ -502,6 +567,8 @@
     const b = e.target.closest('[data-act]'); if (!b) { if (e.target === sheet) close(); return; }
     const f = (sheet.contains(b) && sheetActs[b.dataset.act]) || acts[b.dataset.act]; if (f) f(b);
   });
+  // Muscles on the figure are SVG groups, which don't react to the keyboard by themselves.
+  document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('g[role=button]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const v = g.dataset.v, i = [...document.querySelectorAll('.muscle')].indexOf(g); acts.muscle(g); const n = document.querySelectorAll('.muscle')[i]; if (n && n.dataset.v === v) n.focus(); } });
   // Closing the exercise picker inside the paste preview returns to the preview.
   sheet.addEventListener('close', () => { if (sheet.open) return; document.body.append($('#toast'), tipEl); const f = sheetActs.cancelled; sheetActs = {}; if (f) f(); });
   document.addEventListener('input', e => {
@@ -516,7 +583,7 @@
   document.addEventListener('change', async e => {
     const b = e.target;
     if (b.dataset.file) { const f = b.files[0]; b.value = ''; if (!f) return; try { await (b.dataset.file === 'strong' ? importStrong : importBackup)(f); } catch (x) { open(`<h2>Can't import this file</h2><p>${esc(x.message)}</p><div class="foot"><button class="main" data-act="close">Close</button></div>`); } return; }
-    if (b.tagName === 'SELECT' && b.dataset.in) { if (sheet.contains(b)) { const f = sheetActs[b.dataset.in]; if (f) f(b.value, b); } else if (b.dataset.in === 'picked') { picked = b.value; const y = scrollY; draw(); scrollTo(0, y); } return; }
+    if (b.tagName === 'SELECT' && b.dataset.in) { if (sheet.contains(b)) { const f = sheetActs[b.dataset.in]; if (f) f(b.value, b); } else if (['picked', 'bell', 'prWin'].includes(b.dataset.in)) { if (b.dataset.in === 'picked') picked = b.value; else if (b.dataset.in === 'bell') bellOf = b.value; else prWin = +b.value; const y = scrollY; draw(); scrollTo(0, y); } return; }
     const k = b.dataset.set; if (!k) return; const s = S.settings;
     if (setSetting[k]) s[k] = setSetting[k](b.value); else if (k === 'bodyweight') { const v = C.num(b.value); s.bodyweight = v > 0 ? C.toKg(v, s.unit) : null; }
     else { const v = C.num(b.value); if (v != null) s[k] = C.clamp(Math.round(v), ...LIMITS[k]); if (s.repHigh < s.repLow) { if (k === 'repLow') s.repHigh = s.repLow; else s.repLow = s.repHigh; } }
