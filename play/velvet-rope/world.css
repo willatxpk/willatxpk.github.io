@@ -1,7 +1,7 @@
 #main.wm{overflow:hidden;touch-action:pan-y}
 #scn{isolation:isolate;z-index:0;position:absolute;inset:0;overflow:hidden;background:#1a1026;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.layer>svg.bgx{position:absolute;left:0;top:0;display:block}
+.layer>svg.bgx{filter:saturate(.8) brightness(1.03);position:absolute;left:0;top:0;display:block}
 .top{position:absolute;left:10px;right:10px;top:8px;z-index:900;display:flex;justify-content:space-between;gap:8px;align-items:flex-start;pointer-events:none;text-shadow:0 2px 6px #000c}
 .top>*{pointer-events:auto}.top h2{font-size:20px;line-height:1.15;pointer-events:none}
 .top small{display:block;font:600 11px system-ui;letter-spacing:.12em;text-transform:uppercase;opacity:.9}
@@ -29,11 +29,11 @@
 .door .zone{position:absolute;left:50%;transform:translateX(-50%)}
 .door b{position:relative;background:var(--cream);color:#2a1838;border-radius:16px;padding:5px 12px;font-size:12px;box-shadow:0 3px 0 #0005;white-space:nowrap}
 .door.hot b{background:linear-gradient(#ffd977,#e6a92c);animation:bob 1.6s ease-in-out infinite}
-.prm{position:absolute;z-index:700;transform:translate(-50%,0);background:#fff8ec;color:#2a1838;border-radius:14px;padding:6px 10px 7px;font:700 12px/1.2 system-ui;text-align:center;width:104px;box-shadow:0 3px 0 #0006,0 0 0 2.5px var(--gold);animation:pop .25s}
+.prm{position:absolute;z-index:700;transform:translate(-50%,0);background:#fff8ec;color:#2a1838;border-radius:15px;padding:5px 9px;font:700 11.5px/1.15 system-ui;text-align:center;width:max-content;max-width:118px;box-shadow:0 2px 0 #0006,0 0 0 2px var(--gold);animation:pop .25s}
 .prm.date{box-shadow:0 3px 0 #0006,0 0 0 2.5px var(--rose)}
 .prm:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;border-top-color:var(--gold);border-bottom:0}
 .prm.date:after{border-top-color:var(--rose)}
-.prm i{display:block;width:max-content;margin:3px auto 0;font-style:normal;background:#2a1838;color:var(--gold);border-radius:9px;padding:1px 8px;font-size:11px}
+.prm i{display:inline-block;margin-left:5px;font-style:normal;background:#2a1838;color:var(--gold);border-radius:9px;padding:1px 8px;font-size:11px}
 .prm:disabled{opacity:.55;filter:grayscale(.7)}
 .prm.sel{opacity:.4}
 .dropx{position:absolute;left:0;top:0;width:26px;height:26px;margin:-26px 0 0 -13px;border-radius:50%;display:grid;place-items:center;font:800 13px system-ui;z-index:750;box-shadow:inset 0 2px 0 #fff8,0 2px 4px #0007}
@@ -56,24 +56,31 @@
 
 /* ---- rig poses ---- */
 .actor .j{transform-origin:0 0}
-.av .open{opacity:0}
+.av .open{opacity:0}.av .face{transform:translateX(2.2px)}
 .actor .hip0,.actor .hip1,.actor .kn0,.actor .kn1,.actor .sho0,.actor .sho1,.actor .elb0,.actor .elb1,.actor .torso,.actor .head,.actor .face,.actor .all{transition:transform .22s ease-out}
-.actor .sho0{transform:rotate(5deg)}.actor .sho1{transform:rotate(-5deg)}.actor .elb0{transform:rotate(-7deg)}.actor .elb1{transform:rotate(7deg)}
+.actor .sho0{transform:rotate(9deg)}.actor .sho1{transform:rotate(-4deg)}.actor .elb0{transform:rotate(-15deg)}.actor .elb1{transform:rotate(-10deg)}.actor .wri0{transform:rotate(-6deg)}.actor .wri1{transform:rotate(8deg)}
+.actor .wri0,.actor .wri1{transition:transform .22s ease-out}
+/* weight on the near leg, far knee loose */
+.actor .hip0{transform:rotate(3deg)}.actor .hip1{transform:rotate(-8deg)}.actor .kn1{transform:rotate(5deg)}
+/* resting variants, overridden by any pose below */
+.actor.r1 .sho0{transform:rotate(42deg)}.actor.r1 .elb0{transform:rotate(-88deg)}.actor.r1 .wri0{transform:rotate(38deg)}
+.actor.r2 .sho0{transform:rotate(14deg)}.actor.r2 .elb0{transform:rotate(-112deg)}.actor.r2 .wri0{transform:rotate(16deg)}
+.actor.r3 .hip0{transform:rotate(8deg)}.actor.r3 .hip1{transform:rotate(-3deg)}.actor.r3 .kn1{transform:rotate(4deg)}.actor.r3 .sho1{transform:rotate(-14deg)}.actor.r3 .elb1{transform:rotate(-26deg)}
 .actor .torso{animation:breathe 3.4s ease-in-out var(--d,0s) infinite}
 .actor .eyes{animation:blink 4.3s linear var(--d,0s) infinite}
 .actor .head{animation:look 6.5s ease-in-out var(--d,0s) infinite}
 .actor .hair{animation:sway 3.4s ease-in-out var(--d,0s) infinite}
 .actor .hem{animation:sway 4s ease-in-out var(--d,0s) infinite}
-@keyframes breathe{50%{transform:translateY(-1px) rotate(.5deg)}}
+@keyframes breathe{0%,100%{transform:translateX(-1px) rotate(-2.2deg)}50%{transform:translate(-1px,-1px) rotate(-1.6deg)}}
 @keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
-@keyframes look{0%,40%,100%{transform:rotate(0)}55%,80%{transform:rotate(3deg)}}
+@keyframes look{0%,40%,100%{transform:rotate(3.5deg)}55%,80%{transform:rotate(6deg)}}
 @keyframes sway{0%,100%{transform:skewX(-.8deg)}50%{transform:skewX(1deg)}}
 .actor.walk .hip0{animation:lg .74s linear infinite}.actor.walk .hip1{animation:lg .74s linear -.37s infinite}
 .actor.walk .kn0{animation:kn .74s linear infinite}.actor.walk .kn1{animation:kn .74s linear -.37s infinite}
 .actor.walk .sho0{animation:am .74s ease-in-out -.37s infinite}.actor.walk .sho1{animation:am .74s ease-in-out infinite}
 .actor.walk .elb0,.actor.walk .elb1{transform:rotate(-16deg)}
 .actor.walk .all{animation:bobw .37s ease-in-out infinite}
-.actor.walk .face{transform:translateX(2.4px)}.actor.walk .head{animation:none;transform:rotate(1.5deg)}
+.actor.walk .wri0,.actor.walk .wri1{transform:rotate(-8deg)}.actor.walk .face{transform:translateX(3px)}.actor.walk .head{animation:none;transform:rotate(1.5deg)}
 .actor.walk .torso{animation:none;transform:rotate(1.5deg)}
 .actor.walk .hair{animation:hw .37s ease-in-out infinite alternate}.actor.walk .hem{animation:hmw .37s ease-in-out infinite alternate}
 @keyframes lg{0%{transform:rotate(-19deg)}50%{transform:rotate(17deg)}100%{transform:rotate(-19deg)}}
@@ -87,7 +94,7 @@
 @keyframes tk{from{transform:scale(.8,.3)}to{transform:scale(1,1.15)}}@keyframes gest{from{transform:rotate(-112deg)}to{transform:rotate(-140deg)}}
 .actor.wave .sho1{transform:rotate(-138deg)}.actor.wave .elb1{animation:wv .3s ease-in-out infinite alternate}
 @keyframes wv{from{transform:rotate(-38deg)}to{transform:rotate(12deg)}}
-.actor.pose .sho0{transform:rotate(44deg)}.actor.pose .elb0{transform:rotate(-92deg)}.actor.pose .sho1{transform:rotate(-12deg)}.actor.pose .hip1{transform:rotate(-9deg)}.actor.pose .torso{animation:none;transform:rotate(-4deg)}.actor.pose .head{animation:none;transform:rotate(7deg)}
+.actor.pose .sho0{transform:rotate(44deg)}.actor.pose .elb0{transform:rotate(-92deg)}.actor.pose .wri0,.actor.pose2 .wri0{transform:rotate(40deg)}.actor.pose2 .wri1{transform:rotate(-30deg)}.actor.wave .wri1{transform:rotate(-14deg)}.actor.reach .wri1{transform:rotate(-18deg)}.actor.pose .sho1{transform:rotate(-12deg)}.actor.pose .hip1{transform:rotate(-9deg)}.actor.pose .torso{animation:none;transform:rotate(-4deg)}.actor.pose .head{animation:none;transform:rotate(7deg)}
 .actor.pose2 .sho1{transform:rotate(-152deg)}.actor.pose2 .elb1{transform:rotate(-62deg)}.actor.pose2 .sho0{transform:rotate(40deg)}.actor.pose2 .elb0{transform:rotate(-88deg)}.actor.pose2 .hip0{transform:rotate(10deg)}.actor.pose2 .torso{animation:none;transform:rotate(5deg)}.actor.pose2 .head{animation:none;transform:rotate(-8deg)}
 .actor.laugh .torso{animation:lf .22s ease-in-out infinite alternate}.actor.laugh .head{animation:none;transform:rotate(-7deg)}.actor.laugh .eyes{animation:none;transform:scaleY(.25)}.actor.laugh .elb0{transform:rotate(-105deg)}
 @keyframes lf{from{transform:translateY(0)}to{transform:translateY(-2px) rotate(-1.5deg)}}

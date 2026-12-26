@@ -3,7 +3,7 @@
 const Wd={key:'',W:0,k:1,cam:0,pan:null,actors:[],me:null,drops:[],props:[],busy:0,queued:null,gen:0,last:0,walkT:0};
 const ASC=1.16;
 function sceneKey(){return[S.at,S.at=='session'?S.ses.start:S.hub,JSON.stringify(S.av),S.at=='home'?S.furn+'|'+S.pets+'|'+S.baby:'',S.at=='session'&&S.ses.co?S.ses.co:'',S.partner].join('~')}
-function mkActor(av,x,y,o){o=o||{};const e=document.createElement('div'),s=(o.s||1)*ASC;e.className='actor';e.style.setProperty('--d',(-Math.random()*5).toFixed(2)+'s');e.style.zIndex=Math.round(y);
+function mkActor(av,x,y,o){o=o||{};const e=document.createElement('div'),s=(o.s||1)*ASC;e.className='actor r'+(o.r!=null?o.r:Wd.actors.length%4);e.style.setProperty('--d',(-Math.random()*5).toFixed(2)+'s');e.style.zIndex=Math.round(y);
  e.innerHTML=`<div class="flip"><div>${avatar(av,100).replace('class="av"',`class="av" style="left:${-50*s}px;top:${-212*s}px;width:${100*s}px;height:${218*s}px"`)}</div></div>`+(o.tap?`<button class="hit" style="left:${-26*s}px;top:${-210*s}px;width:${52*s}px;height:${210*s}px" data-a="${o.tap}" data-v="${o.v}" aria-label="${o.label||'Person'}"></button>`:'')+(o.tag?`<span class="tag" style="top:6px">${o.tag}</span>`:'');
  $('#wl').appendChild(e);const a={e,x,y,tx:x,dir:o.dir||1,sp:o.sp||70,h:212*s,cb:null,o,pose:''};if(o.pose){a.rest=o.pose;setPose(a,o.pose)}Wd.actors.push(a);place(a);return a}
 function place(a){a.e.style.transform=`translate(${a.x.toFixed(1)}px,${a.y}px)`;a.e.firstChild.style.transform=`scaleX(${a.dir})`}
@@ -31,7 +31,7 @@ function buildWorld(){const m=$('#main'),keep=Wd.me&&Wd.base==S.at+S.hub?Wd.me.x
   if(ty=='date')Wd.ex=[mkActor(npcAv(NP[s.who].seed),start-75,486,{sp:150,tag:NP[s.who].name.split(' ')[0]})];else sp.ex.forEach(e=>Wd.ex.push(mkActor(npcAv(900+e[1]),e[0],470,{dir:-1})));
   if(s.o&&s.o.rv)mkActor(RVAV[s.o.rv],680,466,{pose:'cross',tag:RV[s.o.rv].n.split(' ')[0],dir:-1});
   (s.co||[]).forEach((id,i)=>{const a=mkActor(npcAv(NP[id].seed),[385,515][i],458,{tap:'co',v:id,tag:NP[id].name.split(' ')[0],label:NP[id].name});a.co=id})}
- Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215});Wd.me.e.style.zIndex=600;Wd.cam=null;fit();syncWorld()}
+ Wd.W=W;Wd.me=mkActor(S.av,keep==null?start:keep,S.at=='hub'?506:504,{sp:215,r:1});Wd.me.e.style.zIndex=600;Wd.cam=null;fit();syncWorld()}
 function door(x,a,t,dy){const b=document.createElement('div');b.className='door';b.style.left=x+'px';b.style.top=(FL-dy-70)+'px';b.innerHTML=`<button class="zone" style="top:20px;width:90px;height:${dy+50}px" data-a="${a}" aria-label="${t}"></button><b>${t}</b>`;$('#wl').appendChild(b)}
 function zone(x,y,w,h,v){const b=document.createElement('button');b.style.cssText=`position:absolute;left:${x-w/2}px;top:${y}px;width:${w}px;height:${h}px`;b.dataset.a='club1';b.dataset.v=v;b.setAttribute('aria-label',v=='bar'?'Bar':'Dance floor');$('#wl').appendChild(b)}
 function addProp(n,x,y,a,v,cd,s){const e=document.createElement('div');e.className='prop';e.style.cssText=`left:${x-40*s}px;top:${y-90*s}px;width:${80*s}px;height:${90*s}px;z-index:${Math.round(y)-1}`;e.innerHTML=propSvg(n,s)+(cd?'<span class="glint"></span>':'')+(a?`<button data-a="${a=='open'?'openAt':a}" data-v="${v}" aria-label="${n}"></button>`:'');$('#wl').appendChild(e);Wd.props.push({e,x,y,cd,n,v})}
@@ -61,7 +61,7 @@ function syncWorld(){if(!$('#scn'))return;const h=HUB[S.hub],top=(a,b,p)=>`<h2><
   sb=`<div class="stars ${g?'':'hearts'}">${starRow(s.prog,s.need)}</div><b>${dur((s.end-T())/SPEED)}</b> left · ${Math.min(s.need,Math.floor(s.prog))}/${s.need}${S.en<1?'<br>Out of energy. Step out and tap things on the street, or wait.':''}`;
   const ty=g?s.o.type:'date',acts=g?GIGS[s.o.type].a:DATEA,done=s.prog>=s.need;
   s.bub.forEach((b,i)=>{const k=acts.findIndex(a=>a[0]==b.l);let e=document.querySelector(`.prm[data-v="${i}"]`);if(e&&(e.dataset.k!=k||done)){e.remove();e=null}if(done)return;
-   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;e.style.left=SPOTS[ty].x[k]+'px';e.style.top=(k%2?168:206)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
+   if(!e){e=document.createElement('button');e.className='prm'+(g?'':' date');e.dataset.a='bub';e.dataset.v=i;e.dataset.k=k;const W=SPOTS[ty].who,own=g&&W[k]!=null&&W.indexOf(W[k])==k;e.style.left=(own?SPOTS[ty].ex[W[k]][0]:SPOTS[ty].x[k])+'px';e.style.top=(own?172:k%2?186:212)+'px';e.innerHTML=`${b.l}<i>⚡${b.c}</i>`;$('#wl').appendChild(e)}e.disabled=S.en<b.c});
   Wd.actors.forEach(a=>{if(a.co){const l=(s.coT[a.co]||0)-T(),g=a.e.querySelector('.tag');g.textContent=l>0?dur(l/SPEED):NP[a.co].name.split(' ')[0]+' ★';g.style.background=l>0?'':'#c8871a'}})}
  const T0=$('.top');if(T0.dataset.h!=t){T0.innerHTML=t;T0.dataset.h=t}$('.sb').innerHTML=sb;
  Wd.props.forEach(p=>{if(p.cd){const c=(S.cd[p.cd]||0)>T();p.e.classList.toggle('cd',c);if(!c)p.e.classList.remove('fly')
