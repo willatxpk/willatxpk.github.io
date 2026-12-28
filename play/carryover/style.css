@@ -63,7 +63,7 @@ label.check { display: flex; align-items: center; gap: 10px; } label.check > spa
 .sets .prev button { background: none; font-weight: 400; font-size: 15px; color: inherit; padding: 0; }
 .sets .prev { width: 24%; font-size: 15px; color: var(--soft); } .sets .rpe { width: 16%; }
 .sets input { text-align: center; padding: 8px 2px; font-weight: 600; } .sets ::placeholder { font-weight: 400; }
-.sets button { width: 100%; padding: 0; } .sets button.tick { color: var(--steel); } .sets tr.on button.tick { background: var(--blue); color: #fff; } .sets tr.on input { background: none; }
+.sets button { width: 100%; padding: 0; } .sets button.tick { color: var(--soft); } .sets tr.on button.tick { background: var(--blue); color: #fff; } .sets tr.on input { background: none; }
 #timer { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); background: var(--act); color: var(--on-act); padding: 6px 12px; z-index: 5; }
 #timer div { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 8px; } #timer b { flex: 1; font-size: 24px; } #timer button { background: none; color: inherit; }
 #mini { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 4; background: var(--act); }
@@ -77,7 +77,7 @@ label.check { display: flex; align-items: center; gap: 10px; } label.check > spa
 /* Stats */
 .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 14px 12px; } .nums b { display: block; font-size: 25px; line-height: 1.15; } .nums span { font-size: 15px; color: var(--soft); }
 .total { display: flex; align-items: center; gap: 14px; } .total b { font-size: 60px; line-height: 1; letter-spacing: -.02em; } .total span { color: var(--soft); font-size: 15px; }
-.fam { margin: 0; } .fam summary { color: var(--ink); font-size: 17px; padding: 0; list-style: none; position: relative; padding-right: 22px; } .fam summary::-webkit-details-marker { display: none; } .fam summary::after { content: ""; position: absolute; right: 4px; top: 8px; width: 8px; height: 8px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); } .fam[open] summary::after { transform: rotate(-135deg); top: 12px; } .fam .link { padding: 10px 0 0 14px; }
+.fam { margin: 0; } .list > .fam { padding: 0; } .fam summary { color: var(--ink); font-size: 17px; padding: 12px 22px 12px 0; list-style: none; position: relative; } .list > .fam[open] { padding-bottom: 12px; } .fam summary::-webkit-details-marker { display: none; } .fam summary::after { content: ""; position: absolute; right: 4px; top: 20px; width: 8px; height: 8px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); } .fam[open] summary::after { transform: rotate(-135deg); top: 24px; } .fam .link { padding: 10px 0 0 14px; }
 .data td { vertical-align: top; }
 .seg { display: flex; background: var(--card); border-radius: 8px; margin: 0 0 12px; } .seg button { flex: 1; background: none; padding: 8px 4px; color: var(--soft); } .seg button[aria-pressed=true] { background: var(--act); color: var(--on-act); }
 .chart { overflow: hidden; margin-top: 10px; } .chart svg { display: block; max-width: 100%; }
@@ -86,9 +86,9 @@ label.check { display: flex; align-items: center; gap: 10px; } label.check > spa
 .dot { fill: var(--blue); stroke: var(--card); stroke-width: 2; } .pt .dot, .cross { opacity: 0; } .cross { stroke: var(--steel); } .pt:hover .dot, .pt:hover .cross { opacity: 1; }
 .q0 { fill: var(--q0); } .q1 { fill: var(--q1); } .q2 { fill: var(--q2); } .q3 { fill: var(--q3); } .q4 { fill: var(--q4); } .q5 { fill: var(--q5); }
 #tip { position: fixed; z-index: 20; max-width: 250px; background: var(--ink); color: var(--card); border-radius: 6px; padding: 7px 10px; font-size: 15px; white-space: pre-line; pointer-events: none; }
-details { margin-top: 10px; } summary { color: var(--act); font-weight: 600; font-size: 15px; cursor: pointer; padding: 6px 0; }
+details { margin-top: 10px; } summary { color: var(--act); font-weight: 600; font-size: 15px; cursor: pointer; padding: 11px 0; min-height: 44px; }
 .scroll { overflow-x: auto; } table.data { width: 100%; border-collapse: collapse; font-size: 15px; } .data th { font-weight: 400; color: var(--soft); text-align: left; } .data td, .data th { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); } .data .n { text-align: right; white-space: nowrap; }
-.tag { font-size: 14px; font-weight: 600; border-radius: 5px; padding: 2px 8px; background: var(--well); white-space: nowrap; } .tag.behind { background: var(--orange); color: #1b0d04; } .tag.strong { background: var(--blue); color: #fff; }
+.tag { font-size: 14px; font-weight: 600; border-radius: 5px; padding: 2px 8px; background: var(--well); white-space: nowrap; } .tag.behind { background: var(--orange); color: #1b0d04; } .tag.strong { background: var(--act); color: var(--on-act); }
 
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--page); width: 100%; max-width: 640px; max-height: 92dvh; margin: auto auto 0; border-radius: 14px 14px 0 0; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(8 14 20 / .55); } .in { padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); } dialog h2 { margin-top: 0; }
@@ -121,6 +121,11 @@ button:disabled { opacity: .4; }
 .who label:first-child { grid-column: 1 / -1; margin-bottom: 0; }
 
 /* Details that stay out of the way */
-.more { margin-top: 8px; } .more > summary { color: var(--soft); font-weight: 400; } .more > p:last-child { margin-bottom: 0; } .list + .more { margin-top: -4px; }
+.more { margin-top: 2px; } .more > summary { font-weight: 400; } .more > p:last-child { margin-bottom: 0; } .list + .more { margin-top: -4px; }
 .four { grid-template-columns: repeat(4, 1fr); gap: 8px; } .big { font-size: 21px; white-space: nowrap; } .total .word { font-size: 16px; line-height: 1.3; letter-spacing: 0; color: var(--ink); } .total .word.up { color: var(--good); } .total .word.down { color: var(--bad); }
 .thirds { grid-template-columns: repeat(3, 1fr); }
+
+/* Every press shows, every slip can be taken back */
+button:active:not(:disabled), .file:active { transform: scale(.97); filter: brightness(.93); } button.link:active, #tabs button:active { transform: none; opacity: .6; }
+#toast { display: flex; align-items: center; gap: 6px; } #toast.show:has(button) { pointer-events: auto; padding: 4px 6px 4px 16px; } #toast button { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+[aria-invalid=true], .sets tr [aria-invalid=true] { border-color: var(--bad); }
