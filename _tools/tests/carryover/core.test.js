@@ -262,3 +262,12 @@ test('Pull-ups use the bodyweight of the day', () => {
   const s = st({ workouts: [W('2026-11-24', [['Pull Up', [null, 5]]]), W('2026-12-14', [['Pull Up', [null, 5]]])], body: C.readRenpho(REN).body }), h = C.historyOf(s, 'Pull Up');
   near(h[1].e1 / h[0].e1, 190 / 180, 1e-4); s.body = []; s.settings.bodyweight = 80; const g = C.historyOf(s, 'Pull Up'); near(g[0].e1, g[1].e1);
 });
+test('cardio keeps distance, incline or level, and time', () => {
+  assert.deepEqual(['25', '25:30', '1:05:00', '', ':', '0', 'x', '2.5'].map(C.toSec), [1500, 1530, 3900, null, null, null, null, 150]);
+  assert(C.usesIncline('Running (Treadmill)') && C.usesIncline('Walking') && !C.usesIncline('Cycling (Indoor)') && !C.usesIncline('Elliptical Machine'));
+  const a = st({ workouts: [{ id: 'a', start: '2026-12-01T10:00:00', name: 'W', notes: '', ex: [{ name: 'Running (Treadmill)', notes: '', sets: [{ dist: 3218.7, inc: 3, sec: 1200 }] }, { name: 'Cycling', notes: '', sets: [{ lvl: 8, sec: 1800 }] }] }] });
+  const back = C.readStrong(C.writeCSV(a), 'lb').workouts[0].ex; assert.deepEqual(back.map(e => e.sets), a.workouts[0].ex.map(e => e.sets));
+  assert.deepEqual(C.cleanState(JSON.parse(JSON.stringify(a))).workouts[0].ex.map(e => e.sets), a.workouts[0].ex.map(e => e.sets));
+  const b = C.cardioBests(a, 'Running (Treadmill)'); near(b.speed.v, 3218.7 / 1200); assert.equal(b.sec.v, 1200);
+  assert.equal(C.usualSets(st({}), 'Cycling'), 1); assert.equal(C.usualSets(st({}), 'Squat (Barbell)'), 3);
+});

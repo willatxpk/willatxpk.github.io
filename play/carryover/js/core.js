@@ -49,7 +49,7 @@
       id: id(w.id), start: (w.start + 'T12:00:00').slice(0, 19), name: str(w.name) || 'Workout', min: pos(w.min), notes: str(w.notes, 5000),
       ex: list(w.ex).filter(e => str(e.name).trim()).map(e => ({
         name: str(e.name).trim(), notes: str(e.notes, 5000),
-        sets: list(e.sets).map(x => cleanSet({ w: pos(x.w), r: pos(x.r), rpe: pos(x.rpe), tag: 'WDF'.includes(x.tag || '-') ? x.tag : '', sec: pos(x.sec), dist: pos(x.dist), ok: x.ok === true ? true : null })),
+        sets: list(e.sets).map(x => cleanSet({ w: pos(x.w), r: pos(x.r), rpe: pos(x.rpe), tag: 'WDF'.includes(x.tag || '-') ? x.tag : '', sec: pos(x.sec), dist: pos(x.dist), inc: pos(x.inc), lvl: pos(x.lvl), ok: x.ok === true ? true : null })),
       })),
     }));
     s.plan = list(raw.plan).filter(p => str(p.name).trim()).map(p => {
@@ -218,7 +218,7 @@
     const col = (...n) => { for (const x of n) { const i = head.indexOf(x); if (i >= 0) return i; } return -1; };
     const c = {
       date: col('date'), name: col('workout name'), ex: col('exercise name'), order: col('set order'), reps: col('reps'), rpe: col('rpe'),
-      weight: col('weight', 'weight (kg)', 'weight (lb)', 'weight (lbs)'), wu: col('weight unit'), dist: col('distance', 'distance (meters)', 'distance (km)', 'distance (miles)'), du: col('distance unit'),
+      weight: col('weight', 'weight (kg)', 'weight (lb)', 'weight (lbs)'), wu: col('weight unit'), dist: col('distance', 'distance (meters)', 'distance (km)', 'distance (miles)'), du: col('distance unit'), inc: col('incline %'), lvl: col('level'),
       sec: col('seconds'), dur: col('duration', 'duration (sec)', 'workout duration'), notes: col('notes'), wnotes: col('workout notes'),
     };
     if (c.date < 0 || c.ex < 0 || c.order < 0) throw new Error("This file doesn't have Strong's columns (Date, Exercise Name, Set Order). Set Strong to English and export again without editing the file.");
@@ -242,7 +242,7 @@
       const u = headUnit || (c.wu >= 0 ? (/^lb/i.test(g(c.wu)) ? 'lb' : /^kg/i.test(g(c.wu)) ? 'kg' : assumeUnit) : assumeUnit);
       const weight = num(g(c.weight)), dist = num(g(c.dist));
       const distUnit = c.du >= 0 ? g(c.du).toLowerCase() : dh.includes('km') ? 'km' : dh.includes('miles') ? 'mi' : dh.includes('meters') ? 'm' : assumeUnit === 'lb' ? 'mi' : 'km';
-      const s = cleanSet({ w: weight ? toKg(weight, u) : null, r: num(g(c.reps)) || null, rpe: num(g(c.rpe)) || null, sec: num(g(c.sec)) || null, dist: dist ? dist * (metres[distUnit] || 1) : null, tag: /^[WDF]$/i.test(order) ? order.toUpperCase() : '' });
+      const s = cleanSet({ w: weight ? toKg(weight, u) : null, r: num(g(c.reps)) || null, rpe: num(g(c.rpe)) || null, sec: num(g(c.sec)) || null, dist: dist ? dist * (metres[distUnit] || 1) : null, inc: num(g(c.inc)) || null, lvl: num(g(c.lvl)) || null, tag: /^[WDF]$/i.test(order) ? order.toUpperCase() : '' });
       if (/^C$/i.test(order) && !s.r && !s.sec && !s.dist) s.ok = true;
       if (!s.r && !s.sec && !s.dist && !s.ok) continue;
       e.sets.push(s); sets++;
@@ -253,10 +253,10 @@
 
   function writeCSV(state) {
     const u = state.settings.unit, q = v => { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const rows = [['Date', 'Workout Name', 'Duration', 'Exercise Name', 'Set Order', 'Weight', 'Weight Unit', 'Reps', 'RPE', 'Distance', 'Distance Unit', 'Seconds', 'Notes', 'Workout Notes']];
+    const rows = [['Date', 'Workout Name', 'Duration', 'Exercise Name', 'Set Order', 'Weight', 'Weight Unit', 'Reps', 'RPE', 'Distance', 'Distance Unit', 'Seconds', 'Notes', 'Workout Notes', 'Incline %', 'Level']];
     for (const w of state.workouts) for (const e of w.ex) {
       let n = 0;
-      e.sets.forEach((s, i) => rows.push([w.start.replace('T', ' '), w.name, w.min ? w.min + 'm' : '', e.name, s.ok ? 'C' : s.tag || ++n, s.w ? +(+fromKg(s.w, u)).toFixed(2) : 0, u === 'lb' ? 'lbs' : 'kg', s.r || 0, s.rpe || '', s.dist ? +s.dist.toFixed(1) : 0, 'm', s.sec || 0, i ? '' : e.notes, w.notes]));
+      e.sets.forEach((s, i) => rows.push([w.start.replace('T', ' '), w.name, w.min ? w.min + 'm' : '', e.name, s.ok ? 'C' : s.tag || ++n, s.w ? +(+fromKg(s.w, u)).toFixed(2) : 0, u === 'lb' ? 'lbs' : 'kg', s.r || 0, s.rpe || '', s.dist ? +s.dist.toFixed(1) : 0, 'm', s.sec || 0, i ? '' : e.notes, w.notes, s.inc || '', s.lvl || '']));
     }
     return rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
   }
@@ -556,8 +556,14 @@
     const e = entry(host, name);
     for (let k = 0; k < n; k++) { const x = active ? { tag: '', ...set, done: true } : { ...set }, i = e.sets.findIndex(s => s.ok && !s.r); if (i >= 0) e.sets.splice(i, 1, x); else e.sets.push(x); }
   }
+  // Cardio is set by its slope on foot and by a machine's level otherwise.
+  const usesIncline = name => /treadmill|\b(run|running|jog|jogging|walk|walking|hike|hiking)\b/i.test(name);
+  // "25" is minutes, "25:30" minutes and seconds, "1:05:00" hours too.
+  function toSec(t) { const a = String(t).trim().split(':'); if (a.length > 3 || !a[0] || a.some(x => x && !/^\d*\.?\d*$/.test(x))) return null; const n = a.map(x => +x || 0), v = n.length === 1 ? n[0] * 60 : n.reduce((s, x) => s * 60 + x, 0); return v > 0 ? Math.round(v) : null; }
+  // Farthest, longest and fastest (metres a second) sets.
+  function cardioBests(state, name, except) { const o = {}, up = (k, v, date) => { if (v > 0 && (!o[k] || v > o[k].v)) o[k] = { v, date }; }; for (const w of state.workouts) if (w.id !== except) for (const e of w.ex) if (e.name === name) for (const x of e.sets) { const d = w.start.slice(0, 10); up('dist', x.dist, d); up('sec', x.sec, d); if (x.dist && x.sec) up('speed', x.dist / x.sec, d); } return o; }
   // How many sets you did the last time, or 3 for something new.
-  function usualSets(state, name) { for (let i = state.workouts.length - 1; i >= 0; i--) { const e = state.workouts[i].ex.find(x => x.name === name); if (e) { const n = e.sets.filter(s => s.tag !== 'W').length; if (n) return Math.min(10, n); } } return 3; }
+  function usualSets(state, name) { for (let i = state.workouts.length - 1; i >= 0; i--) { const e = state.workouts[i].ex.find(x => x.name === name); if (e) { const n = e.sets.filter(s => s.tag !== 'W').length; if (n) return Math.min(10, n); } } return musclesOf(name, state.exercises).cardio ? 1 : 3; }
   // Heaviest set, most volume in one session, best 1RM estimate and most reps, optionally leaving one workout out.
   function bests(state, name, except) {
     const o = {}, up = (k, v, date, s) => { if (v > 0 && (!o[k] || v > o[k].v)) o[k] = { v, date, s }; };
@@ -793,6 +799,6 @@
   // Statistics look back from today. If the log stops earlier, as an old export does, look back from its last workout instead.
   function statsDay(state, today) { const past = state.workouts.filter(w => w.start.slice(0, 10) <= today), l = past[past.length - 1]; return l && daysBetween(l.start, today) >= 21 ? l.start.slice(0, 10) : today; }
 
-  const api = { mergeBody, readRenpho, dailyBody, weightOn, latestWeight, ageFactor, findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
+  const api = { usesIncline, toSec, cardioBests, mergeBody, readRenpho, dailyBody, weightOn, latestWeight, ageFactor, findCopies, removeCopies, BODY, liftCurve, scoreCurve, normCdf, spread, scoreZ, zScore, bodyStrength, bodyShare, prEvents, prRate, countIn, doneSets, checkOff, uncheck, logSets, usualSets, bests, withActive, isMarker, familyOf, brzycki, medianFor, percentileOf, liftScores, totalStrength, strengthHistory, fixSwapped, halve, isTimed, hardSets, volumeOf, renameExercise, checkData, repeats, mainMuscles, statsDay, GENERIC, LB, pad, clamp, sum, mean, median, uid, num, toKg, fromKg, stamp, dayKey, parseDay, addDays, weekOf, nextWeek, daysBetween, blankState, cleanState, cleanSet, mergeWorkouts, mergeState, readStrong, writeCSV, norm, matchExercise, musclesOf, useCounts, readList, writeList, isWork, loadOf, epley, bestSet, historyOf, trendOf, recent, weeklySets, weekKeys, targetAt, doneIn, planWeek, balance, muscleReport, plateaus, records, nextLoad, suggest, review };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

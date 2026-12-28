@@ -129,3 +129,11 @@ button:disabled { opacity: .4; }
 button:active:not(:disabled), .file:active { transform: scale(.97); filter: brightness(.93); } button.link:active, #tabs button:active { transform: none; opacity: .6; }
 #toast { display: flex; align-items: center; gap: 6px; } #toast.show:has(button) { pointer-events: auto; padding: 4px 6px 4px 16px; } #toast button { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 [aria-invalid=true], .sets tr [aria-invalid=true] { border-color: var(--bad); }
+
+/* Number pad. --pad is its height, and whatever sits at the bottom moves above it. */
+#pad { position: fixed; inset: auto 0 0; z-index: 10; background: var(--page); border-top: 1px solid var(--rule); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#pad div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } #pad button { min-height: 52px; font-size: 24px; background: var(--card); } #pad button.side, #pad button.main { font-size: 18px; } #pad button.side { background: var(--empty); } #pad button.main { background: var(--act); }
+input.fresh { background: var(--q1); } .sets tr.on input.fresh, dialog .card input.fresh, dialog .list input.fresh, dialog input.fresh { background: var(--q1); }
+.padded main { padding-bottom: calc(var(--pad) + 90px); } .padded #timer { bottom: var(--pad); } .padded #mini { display: none; } .padded #toast, body.padded:has(#timer:not([hidden]), #mini:not([hidden])) #toast { bottom: calc(var(--pad) + 12px); } body.padded:has(#timer:not([hidden])) main ~ #toast { bottom: calc(var(--pad) + 68px); }
+.padded dialog .in { padding-bottom: calc(var(--pad) + 8px); } .padded dialog .foot { bottom: var(--pad); padding-bottom: 8px; }
+dialog #toast, .padded dialog #toast, body.padded:has(#timer:not([hidden]), #mini:not([hidden])) dialog #toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
