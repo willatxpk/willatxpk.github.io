@@ -271,3 +271,14 @@ test('cardio keeps distance, incline or level, and time', () => {
   const b = C.cardioBests(a, 'Running (Treadmill)'); near(b.speed.v, 3218.7 / 1200); assert.equal(b.sec.v, 1200);
   assert.equal(C.usualSets(st({}), 'Cycling'), 1); assert.equal(C.usualSets(st({}), 'Squat (Barbell)'), 3);
 });
+test('machines and older lifts rate muscles nothing better rates, roughly', () => {
+  const set = (w, x = 8) => [{ w: w * C.LB, r: x }], day = (d, ...ex) => ({ id: d, start: d + 'T10:00:00', name: 'W', notes: '', ex: ex.map(([name, w]) => ({ name, notes: '', sets: set(w) })) });
+  const s = st({ workouts: [day('2024-10-01', ['Reverse Curl (Barbell)', 60]), day('2025-08-26', ['Shrug (Machine)', 200]), day('2026-10-01', ['Bench Press (Barbell)', 185], ['Squat (Barbell)', 225], ['Deadlift (Barbell)', 275], ['Overhead Press (Barbell)', 105], ['Seated Calf Raise (Machine)', 175], ['Rear Delt', 160], ['Crunch (Machine)', 150])] });
+  s.settings.reference = 'men'; s.settings.bodyweight = 180 * C.LB; const B = C.bodyStrength(s, '2026-11-27', 365), m = B.muscles;
+  assert(m.calves.score && m.abs.score && m.calves.rough && !m.calves.old); assert(m.traps.old && m.traps.rough && m.forearms.old); assert(m.shoulders.lifts.some(l => l.id === 'reardelt') && !m.shoulders.rough);
+  near(m.calves.score, 100 * (175 * 36 / 29) / (C.medianFor(require('../../../play/carryover/js/exercises.js').REFERENCE.find(r => r.id === 'calfseated'), 'men', 180 * C.LB) / C.LB), 0.01);
+  const bare = { ...s, workouts: s.workouts.map(w => ({ ...w, ex: w.ex.filter(e => /Barbell/.test(e.name)) })) }; near(C.totalStrength(bare, '2026-11-27').score, B.total, 1e-6);
+  assert.deepEqual(['traps', 'forearms'].map(k => C.muscleReport(s, '2026-11-27').find(r => r.muscle === k).status), ['old', 'old']);
+  s.settings.reference = 'women'; assert(!C.bodyStrength(s, '2026-11-27', 365).muscles.shoulders.lifts.some(l => l.id === 'reardelt'));
+  assert(!C.bodyStrength(s, '2027-11-27', 365).muscles.forearms.score, 'over three years is too old');
+});

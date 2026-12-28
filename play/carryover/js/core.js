@@ -494,13 +494,33 @@
     return out;
   }
   const YEAR = 365, PATTERNS = { push: 'Horizontal press', overhead: 'Overhead press', pull: 'Pull', squat: 'Squat', hinge: 'Hinge' };
+  function scored(ref, b, peak, { reference: sex, bodyweight: bw, age }) {
+    const m = medianFor(ref, sex, bw, age); if (!m) return null; // no standard for this sex
+    return { id: ref.id, label: ref.label, pattern: ref.pattern, modelled: !!ref.ratio, machine: !!ref.machine, weight: ref.machine ? 0.25 : ref.ratio ? 0.5 : 1, ...b, peak, median: m, score: 100 * b.e1 / m, pct: percentileOf(ref, sex, bw, b.e1, age) };
+  }
+  // Lifts last done one to three years ago, from the best of their final year. They only rate a muscle with nothing newer.
+  function oldLifts(state, today, hist) {
+    const out = [];
+    for (const ref of EX.REFERENCE) {
+      const h = (hist[ref.id] || []).filter(p => p.date <= today), last = h[h.length - 1]; if (!last) continue;
+      const ago = daysBetween(last.date, today); if (ago < YEAR || ago >= 3 * YEAR) continue;
+      let b = null; for (const p of h) if (daysBetween(p.date, last.date) < YEAR && (!b || p.e1 >= b.e1)) b = p;
+      const l = scored(ref, b, Math.max(...h.map(p => p.e1)), state.settings); if (l) out.push({ ...l, old: true, weight: l.weight / 2 });
+    }
+    return out;
+  }
+  // The lifts that rate a muscle, and whether they are only rough evidence.
+  function liftsFor(state, bal, m) {
+    const on = a => a.filter(l => musclesOf(l.name, state.exercises).p.includes(m)), now = on(bal.lifts), lifts = now.length ? now : on(bal.old || []);
+    return { lifts, trust: Math.min(1, sum(lifts.map(l => l.weight))), old: !now.length && lifts.length > 0 };
+  }
   // Best of the last 12 months for each lift, scored so that 100 is the median lifter.
   function liftScores(state, today, hist) {
-    hist = hist || refHistory(state); const { reference: sex, bodyweight: bw, age } = state.settings, out = [];
+    hist = hist || refHistory(state); const out = [];
     for (const ref of EX.REFERENCE) {
       let b = null, peak = 0; for (const p of hist[ref.id] || []) if (p.date <= today) peak = Math.max(peak, p.e1);
       for (const p of hist[ref.id] || []) if (p.date <= today && daysBetween(p.date, today) < YEAR && (!b || p.e1 >= b.e1)) b = p;
-      if (b) { const m = medianFor(ref, sex, bw, age); out.push({ id: ref.id, label: ref.label, pattern: ref.pattern, modelled: !!ref.ratio, weight: ref.ratio ? 0.5 : 1, ...b, peak, median: m, score: 100 * b.e1 / m, pct: percentileOf(ref, sex, bw, b.e1, age) }); }
+      const l = b && scored(ref, b, peak, state.settings); if (l) out.push(l);
     }
     return out;
   }
@@ -528,8 +548,9 @@
   }
   // Each lift against your own overall level.
   function balance(state, today) {
-    const t = totalStrength(state, today); if (!t.score) return { lifts: [], have: t.patterns.length, total: t };
-    return { have: t.patterns.length, total: t, lifts: t.lifts.map(l => ({ ...l, expected: l.median * t.score / 100, dev: l.score / t.score - 1 })).sort((a, b) => b.dev - a.dev) };
+    const hist = refHistory(state), t = totalStrength(state, today, hist); if (!t.score) return { lifts: [], have: t.patterns.length, total: t };
+    const against = l => ({ ...l, expected: l.median * t.score / 100, dev: l.score / t.score - 1 });
+    return { have: t.patterns.length, total: t, lifts: t.lifts.map(against).sort((a, b) => b.dev - a.dev), old: oldLifts(state, today, hist).map(against) };
   }
 
   // These get steady indirect work from heavy pulling, so their default target is halved.
@@ -593,13 +614,13 @@
     return EX.MUSCLES.map(m => {
       const own = plan.filter(p => p.item.kind === 'muscle' && p.item.unit === 'sets' && p.item.muscles.length === 1 && p.item.muscles[0] === m);
       const target = own.length ? sum(own.map(p => p.target)) : state.settings.defaultSets * (MINOR.includes(m) ? 0.5 : 1), sets = (got[m] || 0) / span;
-      const lifts = bal.lifts.filter(l => musclesOf(l.name, state.exercises).p.includes(m)), dev = lifts.length ? wgeo(lifts) / bal.total.score - 1 : null;
+      const { lifts, trust, old } = liftsFor(state, bal, m), rough = trust < 0.5, gap = rough ? 0.2 : 0.1, dev = lifts.length ? wgeo(lifts) / bal.total.score - 1 : null;
       const ts = Object.keys(trends).filter(n => musclesOf(n, state.exercises).p.includes(m)).map(n => trends[n]);
       const slope = mean(ts.map(t => t.slope)), ups = ts.filter(t => t.dir === 'up').length, downs = ts.filter(t => t.dir === 'down').length;
       const dir = !ts.length ? null : ups > downs ? 'up' : downs > ups ? 'down' : 'flat';
-      const few = marks[m] ? 0 : clamp(1 - sets / target, 0, 1), score = 0.75 * (dev == null ? 0 : clamp(-dev / 0.2, 0, 1)) + 0.25 * few;
-      const status = dev == null ? 'unrated' : dev <= -0.1 ? 'behind' : dev >= 0.1 ? 'strong' : 'ok';
-      return { muscle: m, sets, week: thisWeek[m] || 0, today: thisDay[m] || 0, target, dev, lifts, slope, dir, score, few, marks: marks[m] || 0, status, fresh: (seen[m] || 0) < 4 };
+      const few = marks[m] ? 0 : clamp(1 - sets / target, 0, 1), score = 0.75 * (dev == null || old ? 0 : clamp(-dev / 0.2, 0, 1)) + 0.25 * few;
+      const status = dev == null ? 'unrated' : old ? 'old' : dev <= -gap ? 'behind' : dev >= gap ? 'strong' : 'ok';
+      return { muscle: m, sets, week: thisWeek[m] || 0, today: thisDay[m] || 0, target, dev, lifts, rough: lifts.length > 0 && rough, old, slope, dir, score, few, marks: marks[m] || 0, status, fresh: (seen[m] || 0) < 4 };
     }).sort((a, b) => (a.dev == null) - (b.dev == null) || (a.dev == null ? b.few - a.few : a.dev - b.dev));
   }
 
@@ -618,11 +639,11 @@
       if (t) trends.push({ name: n, p: musclesOf(n, state.exercises).p, ...t });
     }
     for (const m of EX.MUSCLES) {
-      const lifts = bal.lifts.filter(l => musclesOf(l.name, state.exercises).p.includes(m)), score = lifts.length ? wgeo(lifts) : null, mine = trends.filter(t => t.p.includes(m));
-      muscles[m] = { muscle: m, lifts, score, dev: score ? score / total - 1 : null, trend: poolTrends(mine), from: mine };
+      const { lifts, trust, old } = liftsFor(state, bal, m), score = lifts.length ? wgeo(lifts) : null, mine = trends.filter(t => t.p.includes(m));
+      muscles[m] = { muscle: m, lifts, trust, old, rough: lifts.length > 0 && trust < 0.5, score, dev: score ? score / total - 1 : null, trend: poolTrends(mine), from: mine };
     }
     const groups = Object.keys(BODY).map(id => {
-      const g = BODY[id], rated = g.muscles.filter(m => muscles[m].score), score = rated.length ? geo(rated.map(m => muscles[m].score)) : null;
+      const g = BODY[id], rated = g.muscles.filter(m => muscles[m].score), score = rated.length ? wgeo(rated.map(m => ({ weight: muscles[m].trust, score: muscles[m].score }))) : null;
       // An exercise that trains two muscles of a group still counts once here.
       return { id, label: g.label, muscles: g.muscles, score, dev: score ? score / total - 1 : null, rated, missing: g.muscles.filter(m => !muscles[m].score), trend: poolTrends(trends.filter(t => t.p.some(m => g.muscles.includes(m)))) };
     });

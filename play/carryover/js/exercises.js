@@ -84,7 +84,9 @@
   // lifters. `men` starts at 120 lb bodyweight and `women` at 100 lb, one row per 10 lb: 5th, 20th, 50th, 80th, 95th percentile.
   // The rest are modelled, not measured: `ratio` is the lift over the geometric mean of bench, squat, deadlift, row and
   // overhead press [men, women] in the FitnessVolt standards model (fitnessvolt.com/strength-standards), so they count half.
-  // Machines are left out on purpose, because the same number means different things on different machines.
+  // FitnessVolt's tables are CC BY 4.0 (read 2026-12-28; intermediate level at 180 lb for men and 140 lb for women).
+  // `machine` lifts count a quarter, because the same number means different things on different machines. The women's
+  // rear delt table is left out: at 31 lb against 149 lb for men, it doesn't fit the rest of the model.
   const REFERENCE = [
     { id: 'bench', label: 'Bench press', pattern: 'push', test: /^bench press( \(barbell\))?$/, med: [206, 88],
       men: [[80,120,155,190,225],[85,130,165,200,240],[90,135,175,215,255],[110,150,190,230,270],[120,160,205,245,285],[130,175,220,255,300],[135,180,225,265,310],[140,185,235,275,320],[140,190,240,290,330],[140,190,245,295,335],[140,190,245,300,340],[140,190,250,300,355],[140,190,250,310,370],[140,190,250,310,370],[140,190,250,315,375],[145,195,260,325,385],[150,200,265,335,400],[150,205,275,340,410],[155,210,280,350,420]],
@@ -122,7 +124,23 @@
     { id: 'hammer', label: 'Hammer curl', pattern: '', test: /^hammer curl \(dumbbell\)$/, ratio: [0.238, 0.240] },
     { id: 'preacher', label: 'Preacher curl', pattern: '', test: /^preacher curl \(barbell\)$/, ratio: [0.458, 0.471] },
     { id: 'skull', label: 'Skullcrusher', pattern: '', test: /^skullcrusher \(barbell\)$/, ratio: [0.440, 0.411] },
-    { id: 'pushdown', label: 'Pushdown', pattern: '', test: /^triceps pushdown \(cable/, ratio: [0.572, 0.582] },
+    { id: 'pushdown', label: 'Pushdown', pattern: '', test: /^(triceps? push ?down|cable push ?down|triceps? extension \(cable\))/, ratio: [0.572, 0.582] },
+    { id: 'trimachine', label: 'Triceps machine', pattern: '', test: /^triceps? extension (\(machine\)|machine)/, ratio: [0.647, 0.437], machine: true },
+    { id: 'dipmachine', label: 'Dip machine', pattern: '', test: /^(seated dip|(seated )?triceps? dip machine|dip machine)/, ratio: [1.056, 1.027], machine: true },
+    { id: 'calfseated', label: 'Seated calf raise', pattern: '', test: /^seated calf raise( \(machine\))?$/, ratio: [1.008, 1.267], machine: true },
+    { id: 'calfmachine', label: 'Standing calf raise', pattern: '', test: /^standing calf raise \(machine\)$/, ratio: [1.364, 1.541], machine: true },
+    { id: 'calfbar', label: 'Barbell calf raise', pattern: '', test: /^standing calf raise \(barbell\)$/, ratio: [1.241, 1.412] },
+    { id: 'shrug', label: 'Barbell shrug', pattern: '', test: /^shrug( \(barbell\))?$/, ratio: [1.285, 1.216] },
+    { id: 'dbshrug', label: 'Dumbbell shrug', pattern: '', test: /^shrug \(dumbbell\)$/, ratio: [0.467, 0.497] },
+    { id: 'shrugmachine', label: 'Machine shrug', pattern: '', test: /^(shrug \(machine\)|shrug machine)/, ratio: [0.902, 0.779], machine: true },
+    { id: 'reardelt', label: 'Rear delt', pattern: '', test: /^(rear delt|reverse fly|reverse pec deck)(?!.*(dumbbell|cable|raise|row))/, ratio: [0.656, null], machine: true },
+    { id: 'latraise', label: 'Lateral raise', pattern: '', test: /^lateral raise \(dumbbell\)$/, ratio: [0.158, 0.171] },
+    { id: 'latcable', label: 'Cable lateral raise', pattern: '', test: /^lateral raise \(cable\)$/, ratio: [0.189, 0.180], machine: true },
+    { id: 'latmachine', label: 'Machine lateral raise', pattern: '', test: /^lateral raise (\(machine\)|machine)/, ratio: [0.585, 0.402], machine: true },
+    { id: 'crunch', label: 'Crunch machine', pattern: '', test: /^(crunch \(machine\)|crunch machine|machine crunch|ab(dominal)? crunch)/, ratio: [0.845, 0.711], machine: true },
+    { id: 'cablecrunch', label: 'Cable crunch', pattern: '', test: /^(cable crunch|crunch \(cable\))/, ratio: [0.783, 1.053], machine: true },
+    { id: 'reversecurl', label: 'Reverse curl', pattern: '', test: /^reverse curl( \(barbell\))?$/, ratio: [0.427, 0.497] },
+    { id: 'wristcurl', label: 'Wrist curl', pattern: '', test: /^(seated )?wrist curl( \(barbell\))?$/, ratio: [0.537, 0.591] },
   ];
 
   // Movements that group the many names one exercise collects across gyms.
