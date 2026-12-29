@@ -57,7 +57,8 @@ test('pasted list prefers the version you already log', () => {
 test('muscle rules', () => {
   const p = n => C.musclesOf(n, {}).p.join();
   for (const [n, m] of [['Seated Leg Curl (Machine)', 'hamstrings'], ['Bicep Curl (Cable)', 'biceps'], ['Seated Row (Cable)', 'back'], ['Triceps Extension (Cable)', 'triceps'], ['Leg Extension (Machine)', 'quads'], ['Running', ''], ['Walking Lunge (Dumbbell)', 'quads,glutes'], ['Upright Row (Barbell)', 'shoulders,traps'], ['Calf Press on Leg Press', 'calves'], ['Reverse Fly (Machine)', 'shoulders'], ['Bench Press - Close Grip (Barbell)', 'triceps'], ['Back Extension', 'lower back'], ['Lat Pulldown - Wide Grip (Cable)', 'back'], ['Chest Supported Row (Machine)', 'back'], ['Split Jerk (Barbell)', 'shoulders'], ['Single Leg Bridge', 'glutes'], ['Step-up', 'quads,glutes'], ['Cable Twist', 'abs'], ['Box Jump', ''], ['Rowing (Machine)', ''], ["Farmer's Walk (Dumbbell)", 'forearms,traps'], ['Lat Pulldown (Cable)', 'back']]) assert.equal(p(n), m, n);
-  const EX = require('../../../play/carryover/js/exercises.js'); for (const n of EX.NAMES) assert.ok(C.musclesOf(n).p.length || C.musclesOf(n).cardio, n);
+  const EX = require('../../../play/carryover/js/exercises.js'); for (const n of EX.NAMES) assert.ok(C.musclesOf(n).p.length || C.musclesOf(n).cardio || C.musclesOf(n).small, n);
+  for (const k of ['STRENGTHEN', 'SUPPORT']) for (const m of EX.MUSCLES) { assert.ok(EX[k][m].length, k + m); for (const [n] of EX[k][m]) { assert.ok(EX.NAMES.includes(n), n); if (k === 'STRENGTHEN') assert.ok(C.musclesOf(n).p.includes(m), `${n} trains ${m}`); } }
 });
 test('Epley', () => { assert.equal(C.epley(100, 1), 100); near(C.epley(90, 10), 120); assert.equal(C.epley(100, 11), null); });
 test('lb and kg convert cleanly', () => { for (const v of [45, 137.5, 185, 226.25]) assert.equal(C.fromKg(C.toKg(v, 'lb'), 'lb'), v); assert.equal(C.fromKg(83.91, 'lb'), 185); });
@@ -281,4 +282,15 @@ test('machines and older lifts rate muscles nothing better rates, roughly', () =
   assert.deepEqual(['traps', 'forearms'].map(k => C.muscleReport(s, '2026-11-27').find(r => r.muscle === k).status), ['old', 'old']);
   s.settings.reference = 'women'; assert(!C.bodyStrength(s, '2026-11-27', 365).muscles.shoulders.lifts.some(l => l.id === 'reardelt'));
   assert(!C.bodyStrength(s, '2027-11-27', 365).muscles.forearms.score, 'over three years is too old');
+});
+test('planned sets: the goal survives saving, and shows what is left today', () => {
+  const s = C.cleanState(JSON.parse(JSON.stringify(st({ workouts: [{ id: 'a', start: '2026-12-02T10:00:00', name: 'x', min: null, notes: '', ex: [{ name: BP, notes: '', goal: 4, sets: [{ tag: '', ok: true }] }, { name: 'Squat (Barbell)', notes: '', sets: [{ tag: '', ok: true }, { tag: 'W', ok: true }] }] }] }))));
+  assert.deepEqual(C.dayList(s, '2026-12-02').map(o => [o.name, o.sets.length, o.goal]), [[BP, 1, 4], ['Squat (Barbell)', 1, 1]]); assert.deepEqual(C.dayList(s, '2026-12-03'), []);
+  const d = C.doneSets({ ex: [{ name: BP, sets: [{ tag: '', ok: true, done: true }, { tag: '' }] }, { name: 'B', sets: [{ tag: '', ok: true, done: true }] }] }); assert.equal(d[0].goal, 2); assert.equal(d[1].goal, undefined);
+});
+test('suggestions: a usable weight, and your own version only when you do it regularly', () => {
+  const D = 'Romanian Deadlift (Dumbbell)', day = i => `2026-11-${String(i + 1).padStart(2, '0')}`, mk = n => st({ workouts: Array.from({ length: n }, (_, i) => W(day(i), [[D, [40, 8]], [BP, [100, 5]]])) });
+  assert.equal(C.ideas(mk(1), 'hamstrings', 'behind', '2026-12-01')[0].name, 'Romanian Deadlift (Barbell)'); assert.equal(C.ideas(mk(6), 'hamstrings', 'behind', '2026-12-01')[0].name, D);
+  const b = C.ideas(mk(3), 'chest', 'behind', '2026-12-01')[0]; assert.equal(b.name, BP); assert.ok(b.w > 80 && b.w < 100, String(b.w)); assert.deepEqual(C.ideas(mk(3), 'chest', 'even', '2026-12-01'), []);
+  assert.ok(C.ideas(mk(3), 'chest', 'strong', '2026-12-01').every(i => i.works));
 });

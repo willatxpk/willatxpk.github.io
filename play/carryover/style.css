@@ -137,3 +137,14 @@ input.fresh { background: var(--q1); } .sets tr.on input.fresh, dialog .card inp
 .padded main { padding-bottom: calc(var(--pad) + 90px); } .padded #timer { bottom: var(--pad); } .padded #mini { display: none; } .padded #toast, body.padded:has(#timer:not([hidden]), #mini:not([hidden])) #toast { bottom: calc(var(--pad) + 12px); } body.padded:has(#timer:not([hidden])) main ~ #toast { bottom: calc(var(--pad) + 68px); }
 .padded dialog .in { padding-bottom: calc(var(--pad) + 8px); } .padded dialog .foot { bottom: var(--pad); padding-bottom: 8px; }
 dialog #toast, .padded dialog #toast, body.padded:has(#timer:not([hidden]), #mini:not([hidden])) dialog #toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+
+/* One box per set */
+.boxes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } button.box { width: 44px; padding: 0; background: none; color: var(--soft); font-weight: 400; box-shadow: inset 0 0 0 2px var(--steel); } .list button.box, .card button.box { background: none; }
+button.box.c { box-shadow: inset 0 0 0 2px var(--orange); } .list button.box.on, .card button.box.on { background: var(--act); color: var(--on-act); font-weight: 600; box-shadow: none; } .list button.box.on.c { background: var(--orange); color: #1b0d04; }
+/* Swipe left to delete. touch-action does nothing on table rows, so it sits on the cells. */
+[data-swipe], [data-swipe] td { touch-action: pan-y; } #bin { position: fixed; z-index: 3; background: var(--neutral); color: #fff; font-weight: 600; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; border-radius: 8px; pointer-events: none; } #bin.go { background: #b3261e; }
+/* Suggestions */
+h3.sub { margin: 14px 0 0; font-size: 17px; } h4 { margin: 10px 0 2px; font-size: 15px; font-weight: 600; color: var(--ink); } .idea { padding: 8px 0; } .idea + .idea { border-top: 1px solid var(--rule); } .idea b { color: var(--ink); font-weight: 600; } .try { display: block; font-weight: 400; padding-right: 8px; }
+/* An exercise's name in the workout opens its PRs */
+button.exname { background: none; color: var(--act); font: inherit; text-align: left; justify-content: flex-start; padding: 6px 0; width: 100%; white-space: normal; } .card button.exname { background: none; } .prv { text-align: right; white-space: nowrap; }
+@media (max-width: 350px) { .card:has(table.sets) { padding-inline: 8px; } table.sets td, table.sets th { padding-inline: 1px; } table.sets input { padding-inline: 0; } table.sets .prev button { padding-inline: 0; } table.sets th.rpe, table.sets td.rpe { width: 34px; } }

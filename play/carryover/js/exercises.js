@@ -14,8 +14,12 @@
     calves: ['calves'], calf: ['calves'], abs: ['abs'], core: ['abs'], 'lower back': ['lower back'],
   };
 
-  // [pattern, primary muscles, secondary muscles]
+  // [pattern, primary muscles, secondary muscles, small]. Small ones train muscles outside the 13 tracked here.
   const RULES = [
+    [/external rotation|push ?-?up plus|tibialis|copenhagen|\bneck\b/, [], [], true],
+    [/y raise/, ['traps'], ['shoulders']],
+    [/pronation|supination/, ['forearms'], []],
+    [/bird ?dog/, ['lower back'], ['glutes', 'abs']],
     [/farmer|suitcase|\bcarry\b/, ['forearms', 'traps'], ['abs']],
     [/supported.*\brow/, ['back'], ['biceps']],
     [/cable kickback|leg kickback|donkey kick/, ['glutes'], ['hamstrings']],
@@ -44,7 +48,7 @@
     [/skull|tri(cep)?s? |triceps?|push ?down|jm press|kickback/, ['triceps'], []],
     [/close grip.*(bench|press)|bench.*close grip/, ['triceps'], ['chest', 'shoulders']],
     [/\bdips?\b/, ['chest', 'triceps'], ['shoulders']],
-    [/lateral raise|front raise|side raise|delt|shoulder (raise|fly)|y raise/, ['shoulders'], []],
+    [/lateral raise|front raise|side raise|delt|shoulder (raise|fly)/, ['shoulders'], []],
     [/overhead press|shoulder press|military|arnold|push press|landmine press|handstand|seated press|z press|jerk|press under|cuban|get[- ]?up|\bohp\b/, ['shoulders'], ['triceps']],
     [/incline.*(press|bench|push)|mts incline/, ['chest'], ['shoulders', 'triceps']],
     [/bench|chest press|decline.*press|push ?-?ups?|floor press|iso-lateral.*press|press ?up|larsen/, ['chest'], ['triceps', 'shoulders']],
@@ -59,7 +63,7 @@
     [/quad|leg/, ['quads'], []],
   ];
 
-  const NAMES = `Bench Press (Barbell)|Bench Press (Dumbbell)|Bench Press (Smith Machine)|Bench Press - Close Grip (Barbell)|Incline Bench Press (Barbell)|Incline Bench Press (Dumbbell)|Decline Bench Press (Barbell)|Chest Press (Machine)|Incline Chest Press (Machine)|Chest Fly (Dumbbell)|Cable Crossover|Pec Deck (Machine)|Push Up|Chest Dip|Triceps Dip|Overhead Press (Barbell)|Overhead Press (Dumbbell)|Shoulder Press (Machine)|Arnold Press (Dumbbell)|Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)|Front Raise (Dumbbell)|Face Pull (Cable)|Reverse Fly (Machine)|Reverse Fly (Dumbbell)|Upright Row (Barbell)|Bent Over Row (Barbell)|Bent Over One Arm Row (Dumbbell)|Seated Row (Cable)|Seated Row (Machine)|T Bar Row|Pendlay Row (Barbell)|Chest Supported Row (Machine)|Lat Pulldown (Cable)|Lat Pulldown (Machine)|Straight Arm Pulldown (Cable)|Pullover (Dumbbell)|Pull Up|Pull Up (Assisted)|Pull Up (Weighted)|Chin Up|Shrug (Dumbbell)|Shrug (Barbell)|Bicep Curl (Barbell)|Bicep Curl (Dumbbell)|Bicep Curl (Cable)|Hammer Curl (Dumbbell)|Hammer Curl (Cable)|Preacher Curl (Barbell)|Preacher Curl (Machine)|Incline Curl (Dumbbell)|Concentration Curl (Dumbbell)|Reverse Curl (Barbell)|Triceps Pushdown (Cable)|Triceps Extension (Cable)|Triceps Extension (Dumbbell)|Skullcrusher (Barbell)|Wrist Curl (Dumbbell)|Farmer's Walk (Dumbbell)|Squat (Barbell)|Squat (Smith Machine)|Front Squat (Barbell)|Hack Squat (Machine)|Goblet Squat (Dumbbell)|Bulgarian Split Squat (Dumbbell)|Leg Press|Leg Extension (Machine)|Lunge (Dumbbell)|Walking Lunge (Dumbbell)|Step Up (Dumbbell)|Deadlift (Barbell)|Deadlift (Trap Bar)|Sumo Deadlift (Barbell)|Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)|Good Morning (Barbell)|Lying Leg Curl (Machine)|Seated Leg Curl (Machine)|Hip Thrust (Barbell)|Glute Bridge|Hip Abduction (Machine)|Hip Adduction (Machine)|Back Extension|Standing Calf Raise (Machine)|Seated Calf Raise (Machine)|Calf Press on Leg Press|Hanging Leg Raise|Hanging Knee Raise|Cable Crunch|Crunch|Sit Up|Plank|Ab Wheel|Russian Twist|Kettlebell Swing|Power Clean (Barbell)|Running|Cycling|Stationary Bike|Treadmill|Incline Walk (Treadmill)|Stair Climber|Elliptical|Swimming|Hiking|Rowing (Machine)`.split('|');
+  const NAMES = `Bench Press (Barbell)|Bench Press (Dumbbell)|Bench Press (Smith Machine)|Bench Press - Close Grip (Barbell)|Incline Bench Press (Barbell)|Incline Bench Press (Dumbbell)|Decline Bench Press (Barbell)|Chest Press (Machine)|Incline Chest Press (Machine)|Chest Fly (Dumbbell)|Cable Crossover|Pec Deck (Machine)|Push Up|Chest Dip|Triceps Dip|Overhead Press (Barbell)|Overhead Press (Dumbbell)|Shoulder Press (Machine)|Arnold Press (Dumbbell)|Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)|Front Raise (Dumbbell)|Face Pull (Cable)|Reverse Fly (Machine)|Reverse Fly (Dumbbell)|Upright Row (Barbell)|Bent Over Row (Barbell)|Bent Over One Arm Row (Dumbbell)|Seated Row (Cable)|Seated Row (Machine)|T Bar Row|Pendlay Row (Barbell)|Chest Supported Row (Machine)|Lat Pulldown (Cable)|Lat Pulldown (Machine)|Straight Arm Pulldown (Cable)|Pullover (Dumbbell)|Pull Up|Pull Up (Assisted)|Pull Up (Weighted)|Chin Up|Shrug (Dumbbell)|Shrug (Barbell)|Bicep Curl (Barbell)|Bicep Curl (Dumbbell)|Bicep Curl (Cable)|Hammer Curl (Dumbbell)|Hammer Curl (Cable)|Preacher Curl (Barbell)|Preacher Curl (Machine)|Incline Curl (Dumbbell)|Concentration Curl (Dumbbell)|Reverse Curl (Barbell)|Triceps Pushdown (Cable)|Triceps Extension (Cable)|Triceps Extension (Dumbbell)|Skullcrusher (Barbell)|Wrist Curl (Dumbbell)|Farmer's Walk (Dumbbell)|Squat (Barbell)|Squat (Smith Machine)|Front Squat (Barbell)|Hack Squat (Machine)|Goblet Squat (Dumbbell)|Bulgarian Split Squat (Dumbbell)|Leg Press|Leg Extension (Machine)|Lunge (Dumbbell)|Walking Lunge (Dumbbell)|Step Up (Dumbbell)|Deadlift (Barbell)|Deadlift (Trap Bar)|Sumo Deadlift (Barbell)|Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)|Good Morning (Barbell)|Lying Leg Curl (Machine)|Seated Leg Curl (Machine)|Hip Thrust (Barbell)|Glute Bridge|Hip Abduction (Machine)|Hip Adduction (Machine)|Back Extension|Standing Calf Raise (Machine)|Seated Calf Raise (Machine)|Calf Press on Leg Press|Hanging Leg Raise|Hanging Knee Raise|Cable Crunch|Crunch|Sit Up|Plank|Ab Wheel|Russian Twist|Kettlebell Swing|Power Clean (Barbell)|Running|Cycling|Stationary Bike|Treadmill|Incline Walk (Treadmill)|Stair Climber|Elliptical|Swimming|Hiking|Rowing (Machine)|External Rotation (Cable)|Push Up Plus|Prone Y Raise|Tibialis Raise|Copenhagen Plank|Side Plank|Neck Extension|Forearm Pronation (Dumbbell)|Forearm Supination (Dumbbell)|Reverse Wrist Curl (Dumbbell)|Bird Dog|Pallof Press (Cable)|Suitcase Carry|Dead Hang|Overhead Triceps Extension (Cable)`.split('|');
 
   // Logged by time held rather than reps.
   const TIMED = /plank|dead hang|l[- ]?sit\b|wall sit|hollow hold|\bhold\b|farmer|suitcase|\bcarry\b/i;
@@ -155,6 +159,39 @@
 
   // Powerlifting age coefficients for ages 14 to 80: Foster to 22, none from 23 to 40, McCulloch from 41.
   const AGE = [1.23, 1.18, 1.13, 1.08, 1.06, 1.04, 1.03, 1.02, 1.01, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.01, 1.02, 1.031, 1.043, 1.055, 1.068, 1.082, 1.097, 1.113, 1.13, 1.147, 1.165, 1.184, 1.204, 1.225, 1.246, 1.268, 1.291, 1.315, 1.34, 1.366, 1.393, 1.421, 1.45, 1.48, 1.511, 1.543, 1.576, 1.61, 1.645, 1.681, 1.718, 1.756, 1.795, 1.835, 1.876, 1.918, 1.961, 2.005, 2.05];
-  const api = { AGE, MUSCLES, GROUPS, RULES, NAMES, ALIASES, REFERENCE, FAMILIES, TIMED };
+  // What to do about a muscle that is behind: [exercise, sets, reps]. Heavy compound work first, then something that isolates it.
+  const STRENGTHEN = {
+    chest: [['Bench Press (Barbell)', 4, '4-6'], ['Incline Bench Press (Dumbbell)', 3, '6-10'], ['Chest Dip', 3, '6-10']],
+    back: [['Bent Over Row (Barbell)', 4, '5-8'], ['Pull Up', 4, '5-8'], ['Seated Row (Cable)', 3, '8-12']],
+    shoulders: [['Overhead Press (Barbell)', 4, '4-6'], ['Overhead Press (Dumbbell)', 3, '6-10'], ['Lateral Raise (Dumbbell)', 3, '10-15']],
+    biceps: [['Bicep Curl (Barbell)', 4, '6-8'], ['Preacher Curl (Barbell)', 3, '6-10'], ['Incline Curl (Dumbbell)', 3, '8-12']],
+    triceps: [['Bench Press - Close Grip (Barbell)', 4, '5-8'], ['Skullcrusher (Barbell)', 3, '8-10'], ['Triceps Extension (Cable)', 3, '8-12']],
+    forearms: [['Wrist Curl (Dumbbell)', 3, '10-15'], ['Reverse Curl (Barbell)', 3, '8-12'], ["Farmer's Walk (Dumbbell)", 3, '30-45 s']],
+    traps: [['Shrug (Barbell)', 4, '6-10'], ["Farmer's Walk (Dumbbell)", 3, '30-45 s'], ['Prone Y Raise', 3, '10-15']],
+    quads: [['Squat (Barbell)', 4, '4-6'], ['Leg Press', 3, '6-10'], ['Bulgarian Split Squat (Dumbbell)', 3, '8-10']],
+    hamstrings: [['Romanian Deadlift (Barbell)', 4, '5-8'], ['Seated Leg Curl (Machine)', 3, '8-12'], ['Deadlift (Barbell)', 3, '3-5']],
+    glutes: [['Hip Thrust (Barbell)', 4, '6-8'], ['Deadlift (Barbell)', 3, '3-5'], ['Bulgarian Split Squat (Dumbbell)', 3, '8-10']],
+    calves: [['Standing Calf Raise (Machine)', 4, '6-10'], ['Seated Calf Raise (Machine)', 3, '10-15'], ['Calf Press on Leg Press', 3, '10-15']],
+    abs: [['Cable Crunch', 3, '8-12'], ['Hanging Leg Raise', 3, '8-12'], ['Ab Wheel', 3, '6-10']],
+    'lower back': [['Deadlift (Barbell)', 3, '3-5'], ['Back Extension', 3, '8-12'], ['Good Morning (Barbell)', 3, '8-10']],
+  };
+  // What to do beside a muscle that is ahead: smaller muscles that steady or assist its lifts. [exercise, sets, reps, what it works]
+  const cuff = 'Rotator cuff, which steadies the shoulder', serratus = 'Serratus anterior, which moves the shoulder blade as you press', lower = 'Lower traps, which control the shoulder blade';
+  const SUPPORT = {
+    chest: [['External Rotation (Cable)', 3, '12-15', cuff], ['Push Up Plus', 3, '12-15', serratus], ['Face Pull (Cable)', 3, '12-15', 'Rear delts and mid traps, opposite the bench press']],
+    back: [['Prone Y Raise', 3, '10-15', lower], ['Hammer Curl (Dumbbell)', 3, '8-12', 'Brachialis, which bends the elbow in rows and pull-ups'], ['Dead Hang', 3, '30-45 s', 'Grip, which often gives out first on pulls']],
+    shoulders: [['External Rotation (Cable)', 3, '12-15', cuff], ['Prone Y Raise', 3, '10-15', lower], ['Push Up Plus', 3, '12-15', serratus]],
+    biceps: [['Reverse Curl (Barbell)', 3, '10-12', 'Brachioradialis, on top of the forearm'], ['Hammer Curl (Dumbbell)', 3, '8-12', 'Brachialis, under the biceps'], ['Forearm Supination (Dumbbell)', 2, '12-15', 'Supinator, which turns the palm up']],
+    triceps: [['Overhead Triceps Extension (Cable)', 3, '10-12', 'Long head, which works harder with the arm overhead'], ['Reverse Wrist Curl (Dumbbell)', 3, '12-15', 'Wrist extensors, which keep the wrist steady when you press'], ['External Rotation (Cable)', 3, '12-15', cuff]],
+    forearms: [['Reverse Wrist Curl (Dumbbell)', 3, '12-15', 'Wrist extensors, opposite your grip'], ['Forearm Pronation (Dumbbell)', 2, '12-15', 'Pronators, which turn the palm down']],
+    traps: [['Prone Y Raise', 3, '10-15', lower], ['Face Pull (Cable)', 3, '12-15', 'Rear delts and mid traps'], ['Neck Extension', 2, '12-15', 'Neck extensors, which share work with the upper traps']],
+    quads: [['Hip Abduction (Machine)', 3, '12-15', 'Gluteus medius, which stops the knees caving in'], ['Copenhagen Plank', 3, '15-30 s', 'Adductors, which help you out of a deep squat'], ['Tibialis Raise', 3, '15-20', 'Shin muscles, which steady the ankle']],
+    hamstrings: [['Hip Adduction (Machine)', 3, '10-15', 'Adductor magnus, which helps extend the hip'], ['Side Plank', 3, '30-45 s', 'Obliques and side of the lower back'], ['Bird Dog', 3, '8-12', 'Small muscles along the spine']],
+    glutes: [['Hip Abduction (Machine)', 3, '12-15', 'Gluteus medius, which steadies the pelvis'], ['Copenhagen Plank', 3, '15-30 s', 'Adductors, opposite the gluteus medius'], ['Pallof Press (Cable)', 3, '10-12', 'Obliques, which resist twisting']],
+    calves: [['Tibialis Raise', 3, '15-20', 'Shin muscles, opposite the calves'], ['Seated Calf Raise (Machine)', 3, '12-15', 'Soleus, which works most with the knee bent']],
+    abs: [['Pallof Press (Cable)', 3, '10-12', 'Obliques, which resist twisting'], ['Side Plank', 3, '30-45 s', 'Obliques and quadratus lumborum'], ['Suitcase Carry', 3, '30-45 s', 'Side of the trunk, plus grip']],
+    'lower back': [['Bird Dog', 3, '8-12', 'Small muscles along the spine'], ['Side Plank', 3, '30-45 s', 'Quadratus lumborum, beside the spine'], ['Suitcase Carry', 3, '30-45 s', 'Side of the trunk, plus grip']],
+  };
+  const api = { STRENGTHEN, SUPPORT, AGE, MUSCLES, GROUPS, RULES, NAMES, ALIASES, REFERENCE, FAMILIES, TIMED };
   if (typeof module !== 'undefined') module.exports = api; else root.EX = api;
 })(this);
